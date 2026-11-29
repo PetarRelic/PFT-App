@@ -36,3 +36,18 @@ MAC-C shows the fat minimum winning: 25% of 1200 kcal is only 33.3 g, below 0.6 
 | MAC-E | same | rest | 1200 | 120 | 60 | 53 | `SHIFT_LIMITED` |
 
 MAC-D check: 4 × 2372 + 3 × 1994 = 15,470 = 7 × 2210. In MAC-E the rest day would be 1200 − 3 × 120 / 4 = 1110 kcal, below the 1,200 floor.
+
+## Added for milestone 2 (29 Nov 2026, Claude, for Petar's review)
+
+Extra cases for rules that had no worked example. Macros take the rounded CAL target as input (as in MAC-A to MAC-E).
+
+| Case | Input | Expected |
+| --- | --- | --- |
+| MAC-5a | male, 200 cm, 120 kg (reference 100 kg), 1500 kcal, balanced | protein 2.0 g/kg gives 40 g carbs, so protein drops to 160 g; fat 60 g, carbs 80 g, no flag |
+| MAC-5b | female, 190 cm, 100 kg (reference 90.25 kg), 1200 kcal, balanced | still under 50 g after the drop: protein 144 g, fat 54 g, carbs 34 g, `LOW_CARB` |
+| MAC-6a | MAC-C with 5 meal slots | 240 kcal and 24.0 g protein per meal, `LOW_PROTEIN_MEAL` |
+| MAC-6b | meal slots 2 or 6 | refused (3 to 5 only) |
+| MAC-7a | MAC-A, 95 kg | water 3,325 ml |
+
+- **MAC-6 rounding.** The per-meal guide is shown to 0.1 (kcal and grams). **\[ASSUMPTION\]**
+- **MAC-8 fat minimum.** "The MAC-3 minimum" means 0.6 g × reference weight. **\[ASSUMPTION\]**

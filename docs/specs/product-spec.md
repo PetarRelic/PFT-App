@@ -113,7 +113,7 @@ Each story has an ID, a priority (Must / Should for v1) and Given / When / Then 
 
 **PRF-03 Training preferences (Must).** As a user, I want to set my gym days and experience so that the plan fits my week.
 
-- Given onboarding, when I choose 2 to 5 training days per week, a session length (45, 60 or 90 min) and experience (beginner, intermediate), then these are saved and used by the gym plan.
+- Given onboarding, when I choose 2 to 6 training days per week, a session length (30 to 120 min, Petar 29 Nov 2026) and experience (beginner, intermediate), then these are saved and used by the gym plan.
 - Given I mark equipment as unavailable, when a plan is generated, then no exercise needs that equipment.
 
 **PRF-04 Food preferences (Must).** As a user, I want to set my diet type, allergies and foods I dislike so that suggested meals suit me.

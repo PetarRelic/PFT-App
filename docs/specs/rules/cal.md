@@ -34,3 +34,14 @@ BMR = 10 \cdot weightKg + 6.25 \cdot heightCm - 5 \cdot age + s, \quad s = +5 \t
 | CAL-D | M, 30, 190 cm, 160 kg, extra, 0.5 | 2642.5 | 5020.75 | 880.00 | 4140 | none | 0.80 |
 
 Expected loss uses the deficit actually applied after the cap and floor, with the unrounded target: CAL-A is 738.19 × 7 / 7700 = 0.671, CAL-C is (1329.30 − 1200) × 7 / 7700 = 0.118. Tests compare intermediate values to 2 decimals.
+
+## Added for milestone 2 (29 Nov 2026, Claude, for Petar's review)
+
+**CAL-6 Estimated goal date** (product spec, domain formula 5). Weeks to goal = (weightKg − goalWeightKg) ÷ expected loss per week (CAL-5, unrounded). Goal date = today + weeks × 7 days, rounded **up** to a whole day. With no goal weight there is no date. "Today" is an input, so the rule stays pure. **\[ASSUMPTION: round up\]**
+
+| Case | Profile | Goal | Today | Expected loss (unrounded) | Days | Goal date |
+| --- | --- | --- | --- | --- | --- | --- |
+| CAL-6a | CAL-A | 85 kg | 1 Dec 2026 | 0.67108 kg/wk | 104.31 → 105 | 16 Mar 2027 |
+| CAL-6b | CAL-C (floor applied) | 55 kg | 1 Dec 2026 | 0.11755 kg/wk | 297.76 → 298 | 25 Sep 2027 |
+| CAL-6c | CAL-B | none | 1 Dec 2026 | | | no date |
+| CAL-6d | female, 70, 150 cm, 45 kg, sedentary (TDEE 1051.8, below the 1,200 floor) | 44 kg | 1 Dec 2026 | none (the floor leaves no deficit) | | no date |
