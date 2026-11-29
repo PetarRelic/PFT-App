@@ -3,11 +3,6 @@
     "name": "PFT",
     "tagline": "Lični fitnes trener"
   },
-  "shell": {
-    "eyebrow": "Faza 1",
-    "headline": "Tvoj plan počinje ovde",
-    "body": "Registracija, plan treninga, obroci i napredak stižu u sledećim fazama."
-  },
   "language": {
     "switch": "English"
   },
@@ -19,5 +14,219 @@
     "checking": "Proveravam server",
     "up": "Server je dostupan",
     "down": "Server nije dostupan"
+  },
+  "common": {
+    "next": "Dalje",
+    "back": "Nazad",
+    "save": "Sačuvaj",
+    "cancel": "Otkaži",
+    "edit": "Izmeni",
+    "loading": "Učitavam",
+    "kg": "kg",
+    "cm": "cm",
+    "kcal": "kcal",
+    "min": "min",
+    "g": "g",
+    "networkError": "Server se nije javio. Možda se budi, pokušaj ponovo za minut.",
+    "unknownError": "Nešto nije u redu. Pokušaj ponovo."
+  },
+  "auth": {
+    "headline": "Skini salo, zadrži snagu",
+    "body": "Plan treninga i ciljevi ishrane napravljeni za tebe, u nekoliko kratkih koraka.",
+    "signUpTab": "Napravi nalog",
+    "logInTab": "Prijavi se",
+    "email": "Imejl",
+    "password": "Lozinka",
+    "passwordHint": "Od 10 do 128 znakova",
+    "signUp": "Napravi nalog",
+    "logIn": "Prijavi se",
+    "acceptNotice": "Pravljenjem naloga prihvataš",
+    "disclaimerLink": "odricanje od odgovornosti",
+    "errors": {
+      "EMAIL_TAKEN": "Nalog sa ovim imejlom već postoji",
+      "BAD_CREDENTIALS": "Imejl ili lozinka nisu tačni",
+      "TOO_MANY_ATTEMPTS": "Previše pokušaja. Pokušaj ponovo za 15 minuta",
+      "emailFormat": "Unesi ispravan imejl",
+      "passwordLength": "Lozinka mora imati od {{min}} do {{max}} znakova"
+    }
+  },
+  "onboarding": {
+    "stepOf": "Korak {{step}} od {{total}}",
+    "errors": {
+      "range": "Dozvoljeno: od {{min}} do {{max}}",
+      "required": "Obavezno",
+      "goalBelowWeight": "Cilj mora biti ispod tvoje trenutne težine",
+      "goalTooLow": "Najniži zdrav cilj za tvoju visinu je {{min}} kg",
+      "disclaimer": "Prihvati odricanje od odgovornosti"
+    },
+    "body": {
+      "eyebrow": "Telo",
+      "title": "Reci nam nešto o sebi",
+      "sex": "Pol",
+      "MALE": "Muški",
+      "FEMALE": "Ženski",
+      "birthDate": "Datum rođenja",
+      "height": "Visina",
+      "weight": "Trenutna težina",
+      "activity": "Aktivnost van teretane",
+      "SEDENTARY": "Sedeći",
+      "SEDENTARY_hint": "Kancelarijski posao, malo hodanja",
+      "LIGHT": "Lagana",
+      "LIGHT_hint": "Kancelarijski posao, 30 do 60 minuta hoda dnevno",
+      "MODERATE": "Umerena",
+      "MODERATE_hint": "Mnogo na nogama, ili aktivnost 3 do 5 dana nedeljno",
+      "VERY": "Visoka",
+      "VERY_hint": "Naporna aktivnost 6 do 7 dana nedeljno",
+      "EXTRA": "Vrlo visoka",
+      "EXTRA_hint": "Fizički posao i težak trening"
+    },
+    "goal": {
+      "eyebrow": "Cilj i tempo",
+      "title": "Gde želiš da stigneš, i kojom brzinom?",
+      "goalWeight": "Ciljna težina",
+      "now": "Sada {{weight}} kg",
+      "pace": "Nedeljni tempo",
+      "HALF_PERCENT": "Postepeno, 0,5%",
+      "HALF_PERCENT_hint": "Preporučeno, najlakše za čuvanje mišića",
+      "THREE_QUARTERS_PERCENT": "Brže, 0,75%",
+      "THREE_QUARTERS_PERCENT_hint": "Teže, ali održivo za većinu",
+      "ONE_PERCENT": "Agresivno, 1,0%",
+      "ONE_PERCENT_hint": "Glad i umor su verovatniji",
+      "dailyTarget": "Dnevni cilj",
+      "goalReached": "Cilj dostignut",
+      "perWeek": "{{kg}} kg nedeljno",
+      "noDate": "Još nema datuma"
+    },
+    "training": {
+      "eyebrow": "Trening",
+      "title": "Kako treniraš?",
+      "days": "Dana u teretani nedeljno",
+      "session": "Trajanje treninga",
+      "experience": "Iskustvo",
+      "BEGINNER": "Početnik",
+      "BEGINNER_hint": "Manje od godinu dana redovnog treninga",
+      "INTERMEDIATE": "Srednji nivo",
+      "INTERMEDIATE_hint": "Od jedne do tri godine",
+      "ADVANCED": "Napredni",
+      "ADVANCED_hint": "Više od tri godine",
+      "equipment": "Oprema u tvojoj teretani",
+      "BARBELL": "Šipka",
+      "DUMBBELLS": "Bučice",
+      "BENCH": "Klupa",
+      "CABLE_MACHINE": "Sajla",
+      "WEIGHT_MACHINES": "Sprave",
+      "PULL_UP_BAR": "Vratilo"
+    },
+    "food": {
+      "eyebrow": "Ishrana",
+      "title": "Šta voliš da jedeš?",
+      "diet": "Ishrana",
+      "OMNIVORE": "Jedem sve",
+      "VEGETARIAN": "Vegetarijanska",
+      "allergies": "Alergije i netolerancije",
+      "LACTOSE": "Laktoza",
+      "GLUTEN": "Gluten",
+      "EGGS": "Jaja",
+      "NUTS": "Orašasti plodovi",
+      "FISH": "Riba",
+      "SHELLFISH": "Školjke i rakovi",
+      "SOY": "Soja",
+      "SESAME": "Susam",
+      "dislikes": "Grupe namirnica koje ne voliš",
+      "dislikesHint": "Pojedinačne namirnice i izuzeci, kao tunjevina iz konzerve, stižu kasnije",
+      "groups": {
+        "FISH": "Riba",
+        "SEAFOOD": "Morski plodovi",
+        "RED_MEAT": "Crveno meso",
+        "PORK": "Svinjetina",
+        "POULTRY": "Piletina i ćuretina",
+        "OFFAL": "Iznutrice",
+        "MUSHROOMS": "Pečurke",
+        "DAIRY": "Mlečni proizvodi",
+        "EGGS": "Jaja",
+        "LEGUMES": "Mahunarke"
+      },
+      "notNeeded": "nije potrebno uz vegetarijansku ishranu",
+      "meals": "Obroka dnevno",
+      "carbStyle": "Ugljeni hidrati",
+      "BALANCED": "Uravnoteženo",
+      "BALANCED_hint": "Ugljeni hidrati popunjavaju ostatak posle proteina i masti",
+      "LOW_CARB": "Malo ugljenih hidrata",
+      "LOW_CARB_hint": "Manje ugljenih hidrata, nešto više na dane treninga"
+    },
+    "health": {
+      "eyebrow": "Zdravlje",
+      "title": "Pre nego što počneš",
+      "conditionsLabel": "Označi ako se nešto odnosi na tebe",
+      "PREGNANCY": "Trudna sam",
+      "BREASTFEEDING": "Dojim",
+      "EATING_DISORDER": "Dijagnostikovan mi je poremećaj ishrane",
+      "KIDNEY_DISEASE": "Imam bolest bubrega",
+      "accept": "Pročitao/la sam i prihvatam"
+    },
+    "summary": {
+      "eyebrow": "Pregled",
+      "title": "Tvoj plan",
+      "dailyTarget": "Dnevne kalorije",
+      "protein": "Proteini",
+      "fat": "Masti",
+      "carbs": "Ugljeni hidrati",
+      "trainingDay": "Dan treninga",
+      "restDay": "Dan odmora",
+      "goalDate": "Procenjen datum cilja",
+      "weeklyLoss": "Očekivani gubitak",
+      "trainingDays": "Dana u teretani",
+      "create": "Napravi moj plan",
+      "flags": {
+        "PACE_CAPPED": "Tempo je ograničen na 25% ispod održavanja, da bi se sačuvali mišići.",
+        "FLOOR_APPLIED": "Cilj je podignut na bezbedni minimum, pa do cilja treba duže.",
+        "LOW_CARB": "Ugljenih hidrata je malo uz ovaj cilj; proteini su malo smanjeni da bi bilo mesta.",
+        "LOW_PROTEIN_MEAL": "Uz ovoliko obroka, svaki ima manje od 25 g proteina. Manje obroka bi ti možda više odgovaralo.",
+        "SHIFT_LIMITED": "Dani odmora bi pali ispod bezbednog minimuma, pa svaki dan ima iste kalorije."
+      }
+    },
+    "stop": {
+      "title": "Ne možemo da ti napravimo plan",
+      "UNDERAGE": "PFT je samo za punoletne. Moraš imati 18 ili više godina.",
+      "UNDERWEIGHT": "Uz tvoju visinu i težinu plan za mršavljenje nije bezbedan, pa ga aplikacija ne nudi.",
+      "NEEDS_PROFESSIONAL": "Uz ovo zdravstveno stanje, plan treba da ti napravi lekar ili nutricionista.",
+      "change": "Promeni odgovore"
+    }
+  },
+  "disclaimer": {
+    "title": "Pročitajte pre početka",
+    "p1": "PFT App je besplatan hobi projekat koji su napravila privatna lica. Nismo lekari, nutricionisti niti sertifikovani lični treneri, i ništa u ovoj aplikaciji nije medicinski, nutricionistički niti stručni savet.",
+    "p2": "Kalorijski ciljevi, makronutrijenti, predlozi obroka i planovi treninga su opšte procene zasnovane na objavljenim formulama. Nisu prilagođeni vašem zdravstvenom stanju i mogu biti pogrešni za vas.",
+    "p3": "Posavetujte se sa lekarom pre nego što počnete novu ishranu ili trening, naročito ako imate zdravstveni problem, pijete lekove ili ste imali povredu. Prekinite vežbanje i potražite lekarsku pomoć ako osetite bol, vrtoglavicu, bol u grudima ili nedostatak vazduha.",
+    "p4": "Aplikaciju koristite svojom voljom i na sopstveni rizik. Sami ste odgovorni za svoje odluke o ishrani, treningu i zdravlju. U meri u kojoj to zakon dozvoljava, autori PFT App ne odgovaraju za povrede, zdravstvene probleme, gubitke, rezultate ili izostanak rezultata nastale korišćenjem aplikacije.",
+    "p5": "Aplikacija se nudi „takva kakva jeste\", bez garancije da je tačna, potpuna ili uvek dostupna.",
+    "close": "Zatvori"
+  },
+  "nav": {
+    "today": "Danas",
+    "profile": "Profil"
+  },
+  "today": {
+    "eyebrow": "Danas",
+    "title": "Tvoji dnevni ciljevi",
+    "comingSoon": "Plan treninga i predlozi obroka stižu ovde u sledećim fazama."
+  },
+  "profile": {
+    "title": "Profil",
+    "saved": "Sačuvano. Tvoj novi dnevni cilj je {{kcal}} kcal.",
+    "sections": {
+      "BODY": "Telo",
+      "GOAL": "Cilj i tempo",
+      "TRAINING": "Trening",
+      "FOOD": "Ishrana",
+      "HEALTH": "Zdravlje"
+    },
+    "readDisclaimer": "Pročitaj odricanje od odgovornosti",
+    "logOut": "Odjavi se",
+    "deleteTitle": "Obriši nalog",
+    "deleteBody": "Ovo briše tvoj nalog i sve tvoje podatke i odjavljuje te svuda. Ne može se poništiti.",
+    "deleteConfirm": "Upiši svoj imejl da potvrdiš",
+    "delete": "Obriši moj nalog",
+    "deleted": "Tvoj nalog i podaci su obrisani."
   }
 }

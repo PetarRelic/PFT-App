@@ -1,30 +1,33 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useTranslation } from 'react-i18next';
 import { AppShell } from './AppShell';
-import type { ApiStatus } from '../api/health';
 import { createI18n } from '../i18n/i18n';
 import type { Language } from '../i18n/language';
 
-interface ShellOptions {
-  language?: Language;
-  systemPrefersDark?: boolean;
-  apiStatus?: Promise<ApiStatus>;
+function Headline() {
+  const { t } = useTranslation();
+  return <h1>{t('auth.headline')}</h1>;
 }
 
-async function renderShell({ language = 'en', systemPrefersDark = false, apiStatus = Promise.resolve('UP') }: ShellOptions = {}) {
+async function renderShell({ language = 'en', systemPrefersDark = false }: { language?: Language; systemPrefersDark?: boolean } = {}) {
   const i18n = await createI18n(language);
-  render(<AppShell i18n={i18n} systemPrefersDark={systemPrefersDark} loadApiStatus={() => apiStatus} />);
+  render(
+    <AppShell i18n={i18n} systemPrefersDark={systemPrefersDark}>
+      <Headline />
+    </AppShell>,
+  );
 }
 
 describe('AppShell', () => {
   describe('SKL-08: language can be switched and is remembered', () => {
-    it('SKL-08: switches all shell text and the page language to Serbian', async () => {
+    it('SKL-08: switches all text and the page language to Serbian', async () => {
       await renderShell({ language: 'en' });
-      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Your plan starts here');
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Lose fat, keep your strength');
 
       await userEvent.click(screen.getByRole('button', { name: 'Srpski' }));
 
-      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Tvoj plan počinje ovde');
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Skini salo, zadrži snagu');
       expect(document.documentElement.lang).toBe('sr-Latn');
       expect(localStorage.getItem('pft.language')).toBe('sr-Latn');
     });
@@ -34,7 +37,7 @@ describe('AppShell', () => {
 
       await userEvent.click(screen.getByRole('button', { name: 'English' }));
 
-      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Your plan starts here');
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Lose fat, keep your strength');
       expect(document.documentElement.lang).toBe('en');
       expect(localStorage.getItem('pft.language')).toBe('en');
     });
@@ -63,26 +66,6 @@ describe('AppShell', () => {
       await renderShell({ systemPrefersDark: true });
 
       expect(document.documentElement.dataset.theme).toBe('light');
-    });
-  });
-
-  describe('SKL-10: shell shows whether the API is reachable', () => {
-    it('SKL-10: says it is checking while the call is pending', async () => {
-      await renderShell({ apiStatus: new Promise(() => {}) });
-
-      expect(screen.getByRole('status')).toHaveTextContent('Checking the server');
-    });
-
-    it('SKL-10: says the server is reachable when the API is UP', async () => {
-      await renderShell({ apiStatus: Promise.resolve('UP') });
-
-      expect(await screen.findByText('Server is reachable')).toBeInTheDocument();
-    });
-
-    it('SKL-10: says the server is not reachable when the API is DOWN', async () => {
-      await renderShell({ apiStatus: Promise.resolve('DOWN') });
-
-      expect(await screen.findByText('Server is not reachable')).toBeInTheDocument();
     });
   });
 });

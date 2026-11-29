@@ -13,11 +13,11 @@ public class ProfileValidator {
     private static final double MIN_HEALTHY_BMI = 18.5;
 
     private static final List<Range> RANGES = List.of(
-            new Range(ProfileField.AGE, 18, 80, Profile::age),
-            new Range(ProfileField.HEIGHT_CM, 100, 250, Profile::heightCm),
-            new Range(ProfileField.WEIGHT_KG, 35, 300, Profile::weightKg),
-            new Range(ProfileField.DAYS_PER_WEEK, 2, 6, Profile::daysPerWeek),
-            new Range(ProfileField.SESSION_MINUTES, 30, 120, Profile::sessionMinutes));
+            new Range(ProfileField.AGE, Profile::age),
+            new Range(ProfileField.HEIGHT_CM, Profile::heightCm),
+            new Range(ProfileField.WEIGHT_KG, Profile::weightKg),
+            new Range(ProfileField.DAYS_PER_WEEK, Profile::daysPerWeek),
+            new Range(ProfileField.SESSION_MINUTES, Profile::sessionMinutes));
 
     public ValidationResult validate(Profile profile) {
         List<ValidationError> errors = new ArrayList<>();
@@ -76,11 +76,10 @@ public class ProfileValidator {
         }
     }
 
-    private record Range(ProfileField field, double min, double max, ToDoubleFunction<Profile> value) {
+    private record Range(ProfileField field, ToDoubleFunction<Profile> value) {
 
         boolean contains(Profile profile) {
-            double actual = value.applyAsDouble(profile);
-            return actual >= min && actual <= max;
+            return field.range().orElseThrow().contains(value.applyAsDouble(profile));
         }
     }
 }

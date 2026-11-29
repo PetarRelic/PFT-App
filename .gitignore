@@ -7,6 +7,8 @@ node_modules/
 dist/
 *.tsbuildinfo
 *.local
+test-results/
+playwright-report/
 
 # Environment and secrets
 .env

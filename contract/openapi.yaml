@@ -1,16 +1,21 @@
 openapi: 3.1.0
 info:
   title: PFT App API
-  version: 0.1.0
+  version: 0.2.0
   description: >
     API of the PFT App. This file is written before the controllers (contract first).
-    Specs: docs/specs/skeleton.md (SKL) and docs/specs/product-spec.md.
+    Specs: docs/specs/skeleton.md (SKL), docs/specs/accounts-onboarding.md (ACC, AUT, PRF, ONB)
+    and docs/specs/product-spec.md. Errors use RFC 9457 problem details with a `code`.
+    Every endpoint except health and /api/auth/* needs a bearer access token (AUT-5).
 servers:
   - url: http://localhost:8080
     description: Local
+security:
+  - bearerAuth: []
 paths:
   /api/health:
     get:
+      security: []
       operationId: getHealth
       summary: Reports whether the API and its database are reachable (SKL-01, SKL-02)
       tags: [health]
@@ -33,8 +38,621 @@ paths:
               example:
                 status: DOWN
                 database: DOWN
+  /api/auth/sign-up:
+    post:
+      operationId: signUp
+      summary: Creates an account and logs it in (ACC-01)
+      tags: [auth]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Credentials"
+      responses:
+        "201":
+          description: Account created. Sets the refresh cookie (AUT-2).
+          headers:
+            Set-Cookie:
+              $ref: "#/components/headers/RefreshCookie"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+        "400":
+          $ref: "#/components/responses/InvalidInput"
+        "409":
+          description: An account with this email already exists (ACC-01b). code EMAIL_TAKEN.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/auth/login:
+    post:
+      operationId: logIn
+      summary: Logs in with email and password (ACC-02)
+      tags: [auth]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Credentials"
+      responses:
+        "200":
+          description: Logged in. Sets the refresh cookie (AUT-2).
+          headers:
+            Set-Cookie:
+              $ref: "#/components/headers/RefreshCookie"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+        "401":
+          description: Email or password is incorrect (ACC-02b). code BAD_CREDENTIALS.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: Too many failed attempts for this email (ACC-02c). code TOO_MANY_ATTEMPTS.
+          headers:
+            Retry-After:
+              description: Seconds until login is allowed again.
+              schema:
+                type: integer
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/auth/refresh:
+    post:
+      operationId: refreshSession
+      summary: Swaps the refresh cookie for a new access token and a new refresh cookie (AUT-3, AUT-4)
+      tags: [auth]
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/RefreshCookie"
+      responses:
+        "200":
+          description: New session. The old refresh token no longer works.
+          headers:
+            Set-Cookie:
+              $ref: "#/components/headers/RefreshCookie"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+        "401":
+          description: Missing, expired or reused refresh token. code SESSION_EXPIRED.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/auth/logout:
+    post:
+      operationId: logOut
+      summary: Ends this device's session (ACC-02e)
+      tags: [auth]
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/RefreshCookie"
+      responses:
+        "204":
+          description: Logged out. The refresh cookie is cleared.
+  /api/me:
+    get:
+      operationId: getAccount
+      summary: The caller's account and questionnaire progress (PRF-00a, PRF-00c, PRF-06d)
+      tags: [account]
+      responses:
+        "200":
+          description: The account.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Account"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/me/deletion:
+    post:
+      operationId: deleteAccount
+      summary: Deletes the account and all its data, and ends every session (ACC-03)
+      tags: [account]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirmEmail]
+              properties:
+                confirmEmail:
+                  type: string
+                  description: Must match the account's email (ACC-03b), compared as in ACC-01d.
+      responses:
+        "204":
+          description: Deleted. The refresh cookie is cleared.
+        "400":
+          description: The email does not match. code CONFIRMATION_MISMATCH. Nothing is deleted.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/profile:
+    get:
+      operationId: getProfile
+      summary: All saved answers; sections not answered yet are missing (PRF-00c, PRF-00d, PRF-05a)
+      tags: [profile]
+      responses:
+        "200":
+          description: The answers.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfileAnswers"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/profile/body:
+    put:
+      operationId: saveBody
+      summary: Step 1, body data (PRF-01)
+      tags: [profile]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BodyData"
+      responses:
+        "200":
+          $ref: "#/components/responses/SavedAnswers"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/RuleViolation"
+  /api/profile/goal:
+    put:
+      operationId: saveGoal
+      summary: Step 2, goal weight and pace (PRF-02). Needs step 1.
+      tags: [profile]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GoalChoice"
+      responses:
+        "200":
+          $ref: "#/components/responses/SavedAnswers"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/StepMissing"
+        "422":
+          $ref: "#/components/responses/RuleViolation"
+  /api/profile/training:
+    put:
+      operationId: saveTraining
+      summary: Step 3, training days, session length, experience and equipment (PRF-03)
+      tags: [profile]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TrainingChoice"
+      responses:
+        "200":
+          $ref: "#/components/responses/SavedAnswers"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/StepMissing"
+        "422":
+          $ref: "#/components/responses/RuleViolation"
+  /api/profile/food:
+    put:
+      operationId: saveFood
+      summary: Step 4, diet type, allergies, disliked groups, meals and carb style (PRF-04)
+      tags: [profile]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FoodChoice"
+      responses:
+        "200":
+          $ref: "#/components/responses/SavedAnswers"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/StepMissing"
+        "422":
+          $ref: "#/components/responses/RuleViolation"
+  /api/profile/health:
+    put:
+      operationId: saveHealth
+      summary: Step 5, health conditions and the accepted disclaimer version (PRF-06)
+      tags: [profile]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HealthChoice"
+      responses:
+        "200":
+          $ref: "#/components/responses/SavedAnswers"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/StepMissing"
+        "422":
+          $ref: "#/components/responses/RuleViolation"
+  /api/targets/preview:
+    post:
+      operationId: previewTargets
+      summary: Targets for a goal and pace the user is still choosing, from the saved body data; nothing is saved (PRF-02a)
+      tags: [targets]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GoalChoice"
+      responses:
+        "200":
+          description: The targets.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Targets"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/StepMissing"
+        "422":
+          $ref: "#/components/responses/RuleViolation"
+  /api/targets:
+    get:
+      operationId: getTargets
+      summary: Targets from the saved answers, for the summary step, Today and Profile (PRF-00e, PRF-05b)
+      tags: [targets]
+      responses:
+        "200":
+          description: The targets.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Targets"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/StepMissing"
+  /api/onboarding/completion:
+    post:
+      operationId: completeOnboarding
+      summary: Create my plan. Saves the goal and marks the questionnaire complete (PRF-00f)
+      tags: [profile]
+      responses:
+        "200":
+          description: Complete. Returns the saved targets.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Targets"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/StepMissing"
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token from sign-up, login or refresh, valid for 15 minutes (AUT-1).
+  parameters:
+    RefreshCookie:
+      name: pft_refresh
+      in: cookie
+      required: false
+      description: Refresh token (AUT-2). HttpOnly, Secure, SameSite=Strict, Path=/api/auth.
+      schema:
+        type: string
+  headers:
+    RefreshCookie:
+      description: "pft_refresh=<token>; HttpOnly; Secure; SameSite=Strict; Path=/api/auth; Max-Age=2592000"
+      schema:
+        type: string
+  responses:
+    Unauthorized:
+      description: No valid access token (AUT-5). code UNAUTHORIZED.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    InvalidInput:
+      description: The request is malformed or a field is invalid, for example a short password (ACC-01c, ACC-01e). code INVALID_INPUT.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    StepMissing:
+      description: An earlier questionnaire step is not saved yet. code STEP_MISSING.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    RuleViolation:
+      description: >
+        One or more domain rules failed (VAL, ONB-2). code RULE_VIOLATION. Nothing is saved.
+        UNDERAGE, UNDERWEIGHT and NEEDS_PROFESSIONAL make the web app stop the questionnaire (PRF-01c, PRF-01d, PRF-06a).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: about:blank
+            title: Some answers are not allowed
+            status: 422
+            code: RULE_VIOLATION
+            errors:
+              - rule: OUT_OF_RANGE
+                field: heightCm
+                min: 100
+                max: 250
+    SavedAnswers:
+      description: Saved. Returns all answers and the questionnaire progress.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ProfileAnswers"
   schemas:
+    Problem:
+      type: object
+      required: [title, status, code]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        code:
+          type: string
+          enum: [INVALID_INPUT, EMAIL_TAKEN, BAD_CREDENTIALS, TOO_MANY_ATTEMPTS, SESSION_EXPIRED, UNAUTHORIZED, CONFIRMATION_MISMATCH, STEP_MISSING, RULE_VIOLATION]
+        errors:
+          type: array
+          items:
+            $ref: "#/components/schemas/FieldError"
+    FieldError:
+      type: object
+      required: [rule]
+      properties:
+        rule:
+          type: string
+          description: >
+            A VAL error code, or LENGTH / FORMAT / REQUIRED for INVALID_INPUT. For OUT_OF_RANGE, min and max are
+            the allowed range; for GOAL_TOO_LOW, min is the lowest goal allowed (PRF-02b).
+          enum: [UNDERAGE, OUT_OF_RANGE, UNDERWEIGHT, NEEDS_PROFESSIONAL, GOAL_TOO_LOW, DISCLAIMER_NOT_ACCEPTED, LENGTH, FORMAT, REQUIRED]
+        field:
+          type: string
+          description: Request field the error belongs to, for example heightCm or birthDate.
+        min:
+          type: number
+        max:
+          type: number
+    Credentials:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 10
+          maxLength: 128
+    Session:
+      type: object
+      required: [accessToken, expiresInSeconds]
+      properties:
+        accessToken:
+          type: string
+        expiresInSeconds:
+          type: integer
+          example: 900
+    Account:
+      type: object
+      required: [email, onboarding, currentDisclaimerVersion]
+      properties:
+        email:
+          type: string
+        onboarding:
+          $ref: "#/components/schemas/OnboardingProgress"
+        acceptedDisclaimerVersion:
+          type: integer
+          description: Missing until the user accepts. Lower than currentDisclaimerVersion means accept again (PRF-06d).
+        currentDisclaimerVersion:
+          type: integer
+          example: 1
+    OnboardingProgress:
+      type: object
+      required: [nextStep, complete]
+      properties:
+        nextStep:
+          $ref: "#/components/schemas/OnboardingStep"
+        complete:
+          type: boolean
+    OnboardingStep:
+      type: string
+      enum: [BODY, GOAL, TRAINING, FOOD, HEALTH, SUMMARY]
+    ProfileAnswers:
+      type: object
+      required: [onboarding]
+      properties:
+        onboarding:
+          $ref: "#/components/schemas/OnboardingProgress"
+        body:
+          $ref: "#/components/schemas/BodyData"
+        goal:
+          $ref: "#/components/schemas/GoalChoice"
+        training:
+          $ref: "#/components/schemas/TrainingChoice"
+        food:
+          $ref: "#/components/schemas/FoodChoice"
+        health:
+          $ref: "#/components/schemas/HealthChoice"
+    BodyData:
+      type: object
+      required: [sex, birthDate, heightCm, weightKg, activityLevel]
+      properties:
+        sex:
+          type: string
+          enum: [MALE, FEMALE]
+        birthDate:
+          type: string
+          format: date
+        heightCm:
+          type: number
+          minimum: 100
+          maximum: 250
+        weightKg:
+          type: number
+          minimum: 35
+          maximum: 300
+        activityLevel:
+          type: string
+          enum: [SEDENTARY, LIGHT, MODERATE, VERY, EXTRA]
+    GoalChoice:
+      type: object
+      required: [goalWeightKg, pace]
+      properties:
+        goalWeightKg:
+          type: number
+        pace:
+          $ref: "#/components/schemas/Pace"
+    Pace:
+      type: string
+      description: Weekly loss as a share of body weight, 0.5%, 0.75% or 1.0% (CAL-3).
+      enum: [HALF_PERCENT, THREE_QUARTERS_PERCENT, ONE_PERCENT]
+    TrainingChoice:
+      type: object
+      required: [daysPerWeek, sessionMinutes, experience, equipment]
+      properties:
+        daysPerWeek:
+          type: integer
+          minimum: 2
+          maximum: 6
+        sessionMinutes:
+          type: integer
+          minimum: 30
+          maximum: 120
+        experience:
+          type: string
+          enum: [BEGINNER, INTERMEDIATE, ADVANCED]
+        equipment:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            enum: [BARBELL, DUMBBELLS, BENCH, CABLE_MACHINE, WEIGHT_MACHINES, PULL_UP_BAR]
+    FoodChoice:
+      type: object
+      required: [dietType, allergies, dislikedGroups, mealsPerDay, carbStyle]
+      properties:
+        dietType:
+          type: string
+          enum: [OMNIVORE, VEGETARIAN]
+        allergies:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            enum: [LACTOSE, GLUTEN, EGGS, NUTS, FISH, SHELLFISH, SOY, SESAME]
+        dislikedGroups:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            enum: [FISH, SEAFOOD, RED_MEAT, PORK, POULTRY, OFFAL, MUSHROOMS, DAIRY, EGGS, LEGUMES]
+        mealsPerDay:
+          type: integer
+          minimum: 3
+          maximum: 5
+        carbStyle:
+          type: string
+          enum: [BALANCED, LOW_CARB]
+    HealthChoice:
+      type: object
+      required: [conditions, acceptedDisclaimerVersion]
+      properties:
+        conditions:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            enum: [PREGNANCY, BREASTFEEDING, EATING_DISORDER, KIDNEY_DISEASE]
+        acceptedDisclaimerVersion:
+          type: integer
+          description: Must equal the current disclaimer version (PRF-06b).
+    Targets:
+      type: object
+      required: [targetKcal, expectedWeeklyLossKg, trainingDay, restDay, perMeal, fiberG, waterMl, flags]
+      properties:
+        targetKcal:
+          type: integer
+          description: Daily calorie target, rounded to 10 (CAL-4).
+        expectedWeeklyLossKg:
+          type: number
+          description: CAL-5, to 0.01 kg.
+        goalDate:
+          type: string
+          format: date
+          description: Estimated goal date (CAL-6). Missing when there is no deficit.
+        trainingDay:
+          $ref: "#/components/schemas/DayMacros"
+        restDay:
+          $ref: "#/components/schemas/DayMacros"
+        perMeal:
+          type: object
+          required: [kcal, proteinG]
+          properties:
+            kcal:
+              type: number
+            proteinG:
+              type: number
+        fiberG:
+          type: integer
+        waterMl:
+          type: integer
+        flags:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            enum: [PACE_CAPPED, FLOOR_APPLIED, LOW_CARB, LOW_PROTEIN_MEAL, SHIFT_LIMITED]
+    DayMacros:
+      type: object
+      required: [kcal, proteinG, fatG, carbsG]
+      properties:
+        kcal:
+          type: integer
+        proteinG:
+          type: integer
+        fatG:
+          type: integer
+        carbsG:
+          type: integer
     HealthStatus:
       type: string
       enum: [UP, DOWN]

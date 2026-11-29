@@ -1,0 +1,22 @@
+package com.pftapp.adapters.rest.error;
+
+import com.pftapp.domain.profile.ProfileField;
+
+/** The request field each rule field belongs to; age comes from birthDate. */
+final class RequestFieldNames {
+
+    private RequestFieldNames() {
+    }
+
+    static String of(ProfileField field) {
+        return switch (field) {
+            case AGE -> "birthDate";
+            case HEIGHT_CM -> "heightCm";
+            case WEIGHT_KG -> "weightKg";
+            case DAYS_PER_WEEK -> "daysPerWeek";
+            case SESSION_MINUTES -> "sessionMinutes";
+            case GOAL_WEIGHT_KG -> "goalWeightKg";
+            case MEALS_PER_DAY -> "mealsPerDay";
+        };
+    }
+}

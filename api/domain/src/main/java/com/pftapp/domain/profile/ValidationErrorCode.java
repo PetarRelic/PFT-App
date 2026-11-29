@@ -5,5 +5,7 @@ public enum ValidationErrorCode {
     OUT_OF_RANGE,
     UNDERWEIGHT,
     NEEDS_PROFESSIONAL,
-    GOAL_TOO_LOW
+    GOAL_TOO_LOW,
+    /** PRF-06b: the current disclaimer version was not accepted. */
+    DISCLAIMER_NOT_ACCEPTED
 }

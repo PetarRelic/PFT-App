@@ -1,0 +1,55 @@
+import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { answers, CAL_A_BODY, CAL_A_TARGETS, fakeApi } from '../test/fakeApi';
+import { renderWithI18n } from '../test/renderWithI18n';
+import { ProfileScreen } from './ProfileScreen';
+
+const complete = answers({
+  onboarding: { nextStep: 'SUMMARY', complete: true },
+  body: CAL_A_BODY,
+  goal: { goalWeightKg: 85, pace: 'THREE_QUARTERS_PERCENT' },
+});
+
+function renderProfile(api = fakeApi({ getProfile: vi.fn(async () => complete) })) {
+  return renderWithI18n(
+    <ProfileScreen api={api} email="petar@mail.com" disclaimerVersion={1} onLogOut={vi.fn()} onDeleted={vi.fn()} />,
+  );
+}
+
+describe('ProfileScreen', () => {
+  it('PRF-05a, PRF-05b: a changed weight is saved and the new daily target is shown', async () => {
+    const api = fakeApi({
+      getProfile: vi.fn(async () => complete),
+      saveBody: vi.fn(async () => complete),
+      getTargets: vi.fn(async () => ({ ...CAL_A_TARGETS, targetKcal: 2190 })),
+    });
+    await renderProfile(api);
+
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Edit' }))[0] as HTMLElement);
+    await userEvent.clear(screen.getByLabelText('Current weight'));
+    await userEvent.type(screen.getByLabelText('Current weight'), '93');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(api.saveBody).toHaveBeenCalledWith({ ...CAL_A_BODY, weightKg: 93 });
+    expect(await screen.findByRole('status')).toHaveTextContent('Saved. Your new daily target is 2,190 kcal.');
+  });
+
+  it('ACC-03b: Delete stays disabled until the exact email is typed', async () => {
+    await renderProfile();
+
+    const confirm = await screen.findByLabelText('Type your email to confirm');
+    await userEvent.type(confirm, 'petar@mail.co');
+    expect(screen.getByRole('button', { name: 'Delete my account' })).toBeDisabled();
+
+    await userEvent.type(confirm, 'm');
+    expect(screen.getByRole('button', { name: 'Delete my account' })).toBeEnabled();
+  });
+
+  it('PRF-06c: the disclaimer can be read from Profile', async () => {
+    await renderProfile();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Read the disclaimer' }));
+
+    expect(screen.getByRole('heading', { name: 'Please read before you start' })).toBeInTheDocument();
+  });
+});

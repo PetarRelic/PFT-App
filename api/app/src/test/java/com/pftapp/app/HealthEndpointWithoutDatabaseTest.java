@@ -17,7 +17,8 @@ import static org.skyscreamer.jsonassert.JSONAssert.assertEquals;
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {
                 "spring.datasource.url=jdbc:postgresql://localhost:1/unreachable",
-                "spring.datasource.hikari.connection-timeout=500"
+                "spring.datasource.hikari.connection-timeout=500",
+                "spring.flyway.enabled=false"
         })
 class HealthEndpointWithoutDatabaseTest {
 

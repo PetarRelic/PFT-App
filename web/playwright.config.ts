@@ -1,0 +1,40 @@
+import { defineConfig, devices } from '@playwright/test';
+
+/**
+ * E2E-1, E2E-2: the sign-up and onboarding journey against the real API and PostgreSQL.
+ * The API jar must be built first (cd api && ./mvnw package -DskipTests) and PostgreSQL must be running.
+ */
+const API_JAR = '../api/app/target/pft-api.jar';
+
+export default defineConfig({
+  testDir: './e2e',
+  testMatch: '**/*.e2e.ts',
+  fullyParallel: true,
+  forbidOnly: !!process.env.CI,
+  retries: process.env.CI ? 1 : 0,
+  reporter: process.env.CI ? 'github' : 'list',
+  use: {
+    baseURL: 'http://localhost:4173',
+    locale: 'en-US',
+    trace: 'off',
+  },
+  projects: [
+    { name: 'phone-390', use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 } } },
+    { name: 'desktop-1280', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } } },
+  ],
+  webServer: [
+    {
+      command: `java -jar ${API_JAR}`,
+      url: 'http://localhost:8080/api/health',
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+      env: { WEB_ALLOWED_ORIGINS: 'http://localhost:4173' },
+    },
+    {
+      command: 'npm run build && npm run preview -- --port 4173 --strictPort',
+      url: 'http://localhost:4173',
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+    },
+  ],
+});

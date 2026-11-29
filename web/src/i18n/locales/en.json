@@ -3,11 +3,6 @@
     "name": "PFT",
     "tagline": "Personal fitness trainer"
   },
-  "shell": {
-    "eyebrow": "Milestone 1",
-    "headline": "Your plan starts here",
-    "body": "Sign-up, your gym plan, meals and progress arrive in the next milestones."
-  },
   "language": {
     "switch": "Srpski"
   },
@@ -19,5 +14,219 @@
     "checking": "Checking the server",
     "up": "Server is reachable",
     "down": "Server is not reachable"
+  },
+  "common": {
+    "next": "Next",
+    "back": "Back",
+    "save": "Save",
+    "cancel": "Cancel",
+    "edit": "Edit",
+    "loading": "Loading",
+    "kg": "kg",
+    "cm": "cm",
+    "kcal": "kcal",
+    "min": "min",
+    "g": "g",
+    "networkError": "The server did not answer. It may be waking up, so try again in a minute.",
+    "unknownError": "Something went wrong. Try again."
+  },
+  "auth": {
+    "headline": "Lose fat, keep your strength",
+    "body": "A gym plan and meal targets made for you, in a few short steps.",
+    "signUpTab": "Create account",
+    "logInTab": "Log in",
+    "email": "Email",
+    "password": "Password",
+    "passwordHint": "10 to 128 characters",
+    "signUp": "Create account",
+    "logIn": "Log in",
+    "acceptNotice": "By creating an account you accept the",
+    "disclaimerLink": "disclaimer",
+    "errors": {
+      "EMAIL_TAKEN": "An account with this email already exists",
+      "BAD_CREDENTIALS": "Email or password is incorrect",
+      "TOO_MANY_ATTEMPTS": "Too many attempts. Try again in 15 minutes",
+      "emailFormat": "Enter a valid email",
+      "passwordLength": "The password needs {{min}} to {{max}} characters"
+    }
+  },
+  "onboarding": {
+    "stepOf": "Step {{step}} of {{total}}",
+    "errors": {
+      "range": "Allowed: {{min}} to {{max}}",
+      "required": "Required",
+      "goalBelowWeight": "The goal must be below your current weight",
+      "goalTooLow": "The lowest healthy goal for your height is {{min}} kg",
+      "disclaimer": "Please accept the disclaimer"
+    },
+    "body": {
+      "eyebrow": "Body data",
+      "title": "Tell us about your body",
+      "sex": "Sex",
+      "MALE": "Male",
+      "FEMALE": "Female",
+      "birthDate": "Birth date",
+      "height": "Height",
+      "weight": "Current weight",
+      "activity": "Activity outside the gym",
+      "SEDENTARY": "Sedentary",
+      "SEDENTARY_hint": "Desk job, little walking",
+      "LIGHT": "Light",
+      "LIGHT_hint": "Desk job, walking 30 to 60 minutes a day",
+      "MODERATE": "Moderate",
+      "MODERATE_hint": "On your feet a lot, or active 3 to 5 days a week",
+      "VERY": "Very active",
+      "VERY_hint": "Hard activity 6 to 7 days a week",
+      "EXTRA": "Extra active",
+      "EXTRA_hint": "Physical job plus hard training"
+    },
+    "goal": {
+      "eyebrow": "Goal and pace",
+      "title": "Where do you want to be, and how fast?",
+      "goalWeight": "Goal weight",
+      "now": "Now {{weight}} kg",
+      "pace": "Weekly pace",
+      "HALF_PERCENT": "Steady, 0.5%",
+      "HALF_PERCENT_hint": "Recommended, easiest to keep muscle",
+      "THREE_QUARTERS_PERCENT": "Faster, 0.75%",
+      "THREE_QUARTERS_PERCENT_hint": "Harder, still sustainable for most",
+      "ONE_PERCENT": "Aggressive, 1.0%",
+      "ONE_PERCENT_hint": "Hunger and fatigue are more likely",
+      "dailyTarget": "Daily target",
+      "goalReached": "Goal reached",
+      "perWeek": "{{kg}} kg a week",
+      "noDate": "No date yet"
+    },
+    "training": {
+      "eyebrow": "Training",
+      "title": "How do you train?",
+      "days": "Gym days a week",
+      "session": "Session length",
+      "experience": "Experience",
+      "BEGINNER": "Beginner",
+      "BEGINNER_hint": "Less than a year of regular training",
+      "INTERMEDIATE": "Intermediate",
+      "INTERMEDIATE_hint": "One to three years",
+      "ADVANCED": "Advanced",
+      "ADVANCED_hint": "More than three years",
+      "equipment": "Equipment in your gym",
+      "BARBELL": "Barbell",
+      "DUMBBELLS": "Dumbbells",
+      "BENCH": "Bench",
+      "CABLE_MACHINE": "Cable machine",
+      "WEIGHT_MACHINES": "Weight machines",
+      "PULL_UP_BAR": "Pull-up bar"
+    },
+    "food": {
+      "eyebrow": "Food",
+      "title": "What do you like to eat?",
+      "diet": "Diet",
+      "OMNIVORE": "I eat everything",
+      "VEGETARIAN": "Vegetarian",
+      "allergies": "Allergies and intolerances",
+      "LACTOSE": "Lactose",
+      "GLUTEN": "Gluten",
+      "EGGS": "Eggs",
+      "NUTS": "Nuts",
+      "FISH": "Fish",
+      "SHELLFISH": "Shellfish",
+      "SOY": "Soy",
+      "SESAME": "Sesame",
+      "dislikes": "Food groups you dislike",
+      "dislikesHint": "Single foods and exceptions, like canned tuna, come later",
+      "groups": {
+        "FISH": "Fish",
+        "SEAFOOD": "Seafood",
+        "RED_MEAT": "Red meat",
+        "PORK": "Pork",
+        "POULTRY": "Poultry",
+        "OFFAL": "Offal",
+        "MUSHROOMS": "Mushrooms",
+        "DAIRY": "Dairy",
+        "EGGS": "Eggs",
+        "LEGUMES": "Legumes"
+      },
+      "notNeeded": "not needed when vegetarian",
+      "meals": "Meals a day",
+      "carbStyle": "Carb style",
+      "BALANCED": "Balanced",
+      "BALANCED_hint": "Carbs fill what protein and fat leave",
+      "LOW_CARB": "Low carb",
+      "LOW_CARB_hint": "Fewer carbs, a bit more on training days"
+    },
+    "health": {
+      "eyebrow": "Health",
+      "title": "Before you start",
+      "conditionsLabel": "Tick anything that applies to you",
+      "PREGNANCY": "I am pregnant",
+      "BREASTFEEDING": "I am breastfeeding",
+      "EATING_DISORDER": "I have been diagnosed with an eating disorder",
+      "KIDNEY_DISEASE": "I have kidney disease",
+      "accept": "I have read and accept this"
+    },
+    "summary": {
+      "eyebrow": "Summary",
+      "title": "Your plan",
+      "dailyTarget": "Daily calories",
+      "protein": "Protein",
+      "fat": "Fat",
+      "carbs": "Carbs",
+      "trainingDay": "Training day",
+      "restDay": "Rest day",
+      "goalDate": "Estimated goal date",
+      "weeklyLoss": "Expected loss",
+      "trainingDays": "Gym days",
+      "create": "Create my plan",
+      "flags": {
+        "PACE_CAPPED": "Your pace was capped at 25% below maintenance, to protect muscle.",
+        "FLOOR_APPLIED": "Your target was raised to the safe minimum, so the goal takes longer.",
+        "LOW_CARB": "Carbs are low at this target; protein was lowered a little to make room.",
+        "LOW_PROTEIN_MEAL": "Spread over this many meals, each meal has under 25 g of protein. Fewer meals may suit you better.",
+        "SHIFT_LIMITED": "Rest days would drop below the safe minimum, so every day gets the same calories."
+      }
+    },
+    "stop": {
+      "title": "We can't make a plan for you",
+      "UNDERAGE": "PFT is for adults only. You must be 18 or older to use it.",
+      "UNDERWEIGHT": "At your height and weight, a weight-loss plan is not safe, so the app does not offer one.",
+      "NEEDS_PROFESSIONAL": "With this health situation, please get a plan from a doctor or a registered dietitian.",
+      "change": "Change my answers"
+    }
+  },
+  "disclaimer": {
+    "title": "Please read before you start",
+    "p1": "PFT App is a free hobby project made by private individuals. We are not doctors, dietitians, or certified personal trainers, and nothing in this app is medical, nutritional, or professional advice.",
+    "p2": "The calorie targets, macros, meal suggestions, and training plans are general estimates from published formulas. They are not made for your personal health situation and may be wrong for you.",
+    "p3": "Talk to a doctor before you start a new diet or training plan, especially if you have a health condition, take medication, or have had an injury. Stop exercising and get medical help if you feel pain, dizziness, chest pain, or shortness of breath.",
+    "p4": "You use this app of your own free will and at your own risk. You are responsible for your own decisions about food, training, and health. To the extent the law allows, the makers of PFT App are not liable for any injury, health problem, loss, or result, or lack of result, that comes from using the app.",
+    "p5": "The app is offered \"as is\", without any guarantee that it is correct, complete, or always available.",
+    "close": "Close"
+  },
+  "nav": {
+    "today": "Today",
+    "profile": "Profile"
+  },
+  "today": {
+    "eyebrow": "Today",
+    "title": "Your daily targets",
+    "comingSoon": "Your gym plan and meal suggestions arrive here in the next milestones."
+  },
+  "profile": {
+    "title": "Profile",
+    "saved": "Saved. Your new daily target is {{kcal}} kcal.",
+    "sections": {
+      "BODY": "Body data",
+      "GOAL": "Goal and pace",
+      "TRAINING": "Training",
+      "FOOD": "Food",
+      "HEALTH": "Health"
+    },
+    "readDisclaimer": "Read the disclaimer",
+    "logOut": "Log out",
+    "deleteTitle": "Delete account",
+    "deleteBody": "This deletes your account and all your data, and logs you out everywhere. It cannot be undone.",
+    "deleteConfirm": "Type your email to confirm",
+    "delete": "Delete my account",
+    "deleted": "Your account and data were deleted."
   }
 }

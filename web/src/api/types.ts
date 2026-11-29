@@ -1,0 +1,133 @@
+/** Request and response shapes of contract/openapi.yaml (milestone 3). Keep in step with the contract. */
+
+export type OnboardingStep = 'BODY' | 'GOAL' | 'TRAINING' | 'FOOD' | 'HEALTH' | 'SUMMARY';
+export const QUESTIONNAIRE_STEPS: readonly OnboardingStep[] = ['BODY', 'GOAL', 'TRAINING', 'FOOD', 'HEALTH', 'SUMMARY'];
+
+export type Sex = 'MALE' | 'FEMALE';
+export const ACTIVITY_LEVELS = ['SEDENTARY', 'LIGHT', 'MODERATE', 'VERY', 'EXTRA'] as const;
+export type ActivityLevel = (typeof ACTIVITY_LEVELS)[number];
+export const PACES = ['HALF_PERCENT', 'THREE_QUARTERS_PERCENT', 'ONE_PERCENT'] as const;
+export type Pace = (typeof PACES)[number];
+export const EXPERIENCES = ['BEGINNER', 'INTERMEDIATE', 'ADVANCED'] as const;
+export type Experience = (typeof EXPERIENCES)[number];
+export const EQUIPMENT = ['BARBELL', 'DUMBBELLS', 'BENCH', 'CABLE_MACHINE', 'WEIGHT_MACHINES', 'PULL_UP_BAR'] as const;
+export type Equipment = (typeof EQUIPMENT)[number];
+export type DietType = 'OMNIVORE' | 'VEGETARIAN';
+export const ALLERGENS = ['LACTOSE', 'GLUTEN', 'EGGS', 'NUTS', 'FISH', 'SHELLFISH', 'SOY', 'SESAME'] as const;
+export type Allergen = (typeof ALLERGENS)[number];
+export const FOOD_GROUPS = [
+  'FISH', 'SEAFOOD', 'RED_MEAT', 'PORK', 'POULTRY', 'OFFAL', 'MUSHROOMS', 'DAIRY', 'EGGS', 'LEGUMES',
+] as const;
+export type FoodGroup = (typeof FOOD_GROUPS)[number];
+export type CarbStyle = 'BALANCED' | 'LOW_CARB';
+export const HEALTH_CONDITIONS = ['PREGNANCY', 'BREASTFEEDING', 'EATING_DISORDER', 'KIDNEY_DISEASE'] as const;
+export type HealthCondition = (typeof HEALTH_CONDITIONS)[number];
+
+export interface Session {
+  accessToken: string;
+  expiresInSeconds: number;
+}
+
+export interface OnboardingProgress {
+  nextStep: OnboardingStep;
+  complete: boolean;
+}
+
+export interface Account {
+  email: string;
+  onboarding: OnboardingProgress;
+  acceptedDisclaimerVersion?: number;
+  currentDisclaimerVersion: number;
+}
+
+export interface BodyData {
+  sex: Sex;
+  birthDate: string;
+  heightCm: number;
+  weightKg: number;
+  activityLevel: ActivityLevel;
+}
+
+export interface GoalChoice {
+  goalWeightKg: number;
+  pace: Pace;
+}
+
+export interface TrainingChoice {
+  daysPerWeek: number;
+  sessionMinutes: number;
+  experience: Experience;
+  equipment: Equipment[];
+}
+
+export interface FoodChoice {
+  dietType: DietType;
+  allergies: Allergen[];
+  dislikedGroups: FoodGroup[];
+  mealsPerDay: number;
+  carbStyle: CarbStyle;
+}
+
+export interface HealthChoice {
+  conditions: HealthCondition[];
+  acceptedDisclaimerVersion: number;
+}
+
+export interface ProfileAnswers {
+  onboarding: OnboardingProgress;
+  body?: BodyData;
+  goal?: GoalChoice;
+  training?: TrainingChoice;
+  food?: FoodChoice;
+  health?: HealthChoice;
+}
+
+export interface DayMacros {
+  kcal: number;
+  proteinG: number;
+  fatG: number;
+  carbsG: number;
+}
+
+export type TargetFlag = 'PACE_CAPPED' | 'FLOOR_APPLIED' | 'LOW_CARB' | 'LOW_PROTEIN_MEAL' | 'SHIFT_LIMITED';
+
+export interface Targets {
+  targetKcal: number;
+  expectedWeeklyLossKg: number;
+  goalDate?: string;
+  trainingDay: DayMacros;
+  restDay: DayMacros;
+  perMeal: { kcal: number; proteinG: number };
+  fiberG: number;
+  waterMl: number;
+  flags: TargetFlag[];
+}
+
+export type ProblemCode =
+  | 'INVALID_INPUT'
+  | 'EMAIL_TAKEN'
+  | 'BAD_CREDENTIALS'
+  | 'TOO_MANY_ATTEMPTS'
+  | 'SESSION_EXPIRED'
+  | 'UNAUTHORIZED'
+  | 'CONFIRMATION_MISMATCH'
+  | 'STEP_MISSING'
+  | 'RULE_VIOLATION';
+
+export type FieldRule =
+  | 'UNDERAGE'
+  | 'OUT_OF_RANGE'
+  | 'UNDERWEIGHT'
+  | 'NEEDS_PROFESSIONAL'
+  | 'GOAL_TOO_LOW'
+  | 'DISCLAIMER_NOT_ACCEPTED'
+  | 'LENGTH'
+  | 'FORMAT'
+  | 'REQUIRED';
+
+export interface FieldError {
+  rule: FieldRule;
+  field?: string;
+  min?: number;
+  max?: number;
+}

@@ -26,6 +26,7 @@
   --color-carbs: #a86e00;
   --color-fat: #7d4da8;
   --color-good: #2e7d32;
+  --color-tint: #ffe7dc;
 }
 
 :root[data-theme="dark"] {
@@ -43,6 +44,7 @@
   --color-carbs: #f0b43c;
   --color-fat: #be93ea;
   --color-good: #7bcb7f;
+  --color-tint: #2e1c12;
 }
 
 @layer base {

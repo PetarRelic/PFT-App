@@ -16,3 +16,6 @@ server:
 pft:
   web:
     allowed-origins: ${WEB_ALLOWED_ORIGINS:http://localhost:5173}
+  auth:
+    # AUT-7: at least 32 bytes in production (Render generates it). Empty locally: a random key per start.
+    jwt-secret: ${JWT_SECRET:}

@@ -19,6 +19,8 @@ services:
         sync: false
       - key: WEB_ALLOWED_ORIGINS
         sync: false # the pft-web URL, e.g. https://pft-web.onrender.com
+      - key: JWT_SECRET
+        generateValue: true # AUT-7: Render makes a random secret once; it never lives in the repo
 
   - type: web
     name: pft-web
@@ -28,9 +30,11 @@ services:
     staticPublishPath: dist
     autoDeployTrigger: checksPass
     routes:
+      # AUT-6: the web calls /api on its own origin, so the refresh cookie is first party.
+      # This rule must stay before the /* rule.
+      - type: rewrite
+        source: /api/*
+        destination: https://pft-api-ut4j.onrender.com/api/*
       - type: rewrite
         source: /*
         destination: /index.html
-    envVars:
-      - key: VITE_API_BASE_URL
-        sync: false # the pft-api URL, e.g. https://pft-api.onrender.com
