@@ -1,0 +1,22 @@
+# Java / Maven
+target/
+*.class
+
+# Node / Vite
+node_modules/
+dist/
+*.tsbuildinfo
+*.local
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# IDEs and OS
+.idea/
+*.iml
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db

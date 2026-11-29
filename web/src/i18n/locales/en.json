@@ -1,0 +1,23 @@
+{
+  "app": {
+    "name": "PFT",
+    "tagline": "Personal fitness trainer"
+  },
+  "shell": {
+    "eyebrow": "Milestone 1",
+    "headline": "Your plan starts here",
+    "body": "Sign-up, your gym plan, meals and progress arrive in the next milestones."
+  },
+  "language": {
+    "switch": "Srpski"
+  },
+  "theme": {
+    "switchToDark": "Switch to dark theme",
+    "switchToLight": "Switch to light theme"
+  },
+  "api": {
+    "checking": "Checking the server",
+    "up": "Server is reachable",
+    "down": "Server is not reachable"
+  }
+}

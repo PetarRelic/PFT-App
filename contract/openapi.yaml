@@ -1,0 +1,48 @@
+openapi: 3.1.0
+info:
+  title: PFT App API
+  version: 0.1.0
+  description: >
+    API of the PFT App. This file is written before the controllers (contract first).
+    Specs: docs/specs/skeleton.md (SKL) and docs/specs/product-spec.md.
+servers:
+  - url: http://localhost:8080
+    description: Local
+paths:
+  /api/health:
+    get:
+      operationId: getHealth
+      summary: Reports whether the API and its database are reachable (SKL-01, SKL-02)
+      tags: [health]
+      responses:
+        "200":
+          description: The API and the database are up.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthReport"
+              example:
+                status: UP
+                database: UP
+        "503":
+          description: The API is up but a dependency is down.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthReport"
+              example:
+                status: DOWN
+                database: DOWN
+components:
+  schemas:
+    HealthStatus:
+      type: string
+      enum: [UP, DOWN]
+    HealthReport:
+      type: object
+      required: [status, database]
+      properties:
+        status:
+          $ref: "#/components/schemas/HealthStatus"
+        database:
+          $ref: "#/components/schemas/HealthStatus"

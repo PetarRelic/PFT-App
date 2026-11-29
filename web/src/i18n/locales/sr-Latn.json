@@ -1,0 +1,23 @@
+{
+  "app": {
+    "name": "PFT",
+    "tagline": "Lični fitnes trener"
+  },
+  "shell": {
+    "eyebrow": "Faza 1",
+    "headline": "Tvoj plan počinje ovde",
+    "body": "Registracija, plan treninga, obroci i napredak stižu u sledećim fazama."
+  },
+  "language": {
+    "switch": "English"
+  },
+  "theme": {
+    "switchToDark": "Uključi tamnu temu",
+    "switchToLight": "Uključi svetlu temu"
+  },
+  "api": {
+    "checking": "Proveravam server",
+    "up": "Server je dostupan",
+    "down": "Server nije dostupan"
+  }
+}

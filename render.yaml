@@ -1,0 +1,36 @@
+# SKL-14: Render Blueprint. In Render choose New > Blueprint and pick this repository.
+# Values marked sync: false are asked for once in the Render dashboard; they never live in the repo.
+services:
+  - type: web
+    name: pft-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerContext: ./api
+    dockerfilePath: ./api/Dockerfile
+    healthCheckPath: /api/health
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: DATABASE_URL
+        sync: false # Neon JDBC URL, e.g. jdbc:postgresql://<host>.neon.tech/pft?sslmode=require
+      - key: DATABASE_USERNAME
+        sync: false
+      - key: DATABASE_PASSWORD
+        sync: false
+      - key: WEB_ALLOWED_ORIGINS
+        sync: false # the pft-web URL, e.g. https://pft-web.onrender.com
+
+  - type: web
+    name: pft-web
+    runtime: static
+    rootDir: web
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    autoDeployTrigger: checksPass
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: VITE_API_BASE_URL
+        sync: false # the pft-api URL, e.g. https://pft-api.onrender.com
