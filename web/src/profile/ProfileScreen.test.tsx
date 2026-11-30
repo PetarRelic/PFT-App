@@ -1,6 +1,8 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { answers, CAL_A_BODY, CAL_A_TARGETS, fakeApi } from '../test/fakeApi';
+import { NO_UPDATES } from '../pwa/updates';
+import { PwaProvider } from '../pwa/PwaContext';
 import { renderWithI18n } from '../test/renderWithI18n';
 import { ProfileScreen } from './ProfileScreen';
 
@@ -51,5 +53,19 @@ describe('ProfileScreen', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Read the disclaimer' }));
 
     expect(screen.getByRole('heading', { name: 'Please read before you start' })).toBeInTheDocument();
+  });
+
+  it('PWA-2: Profile offers to install the app when the browser allows it', async () => {
+    const install = vi.fn(async () => undefined);
+    const offer = { kind: 'prompt', install } as const;
+    await renderWithI18n(
+      <PwaProvider install={{ current: () => offer, subscribe: () => () => undefined }} updates={NO_UPDATES}>
+        <ProfileScreen api={fakeApi({ getProfile: vi.fn(async () => complete) })} email="petar@mail.com" disclaimerVersion={1} onLogOut={vi.fn()} onDeleted={vi.fn()} />
+      </PwaProvider>,
+    );
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Install the app' }));
+
+    expect(install).toHaveBeenCalled();
   });
 });

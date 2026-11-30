@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ApiError } from '../api/ApiError';
 import { fakeApi } from '../test/fakeApi';
@@ -32,6 +32,41 @@ describe('Home', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Progress' }));
 
     expect(await screen.findByRole('heading', { name: 'Progress' })).toBeInTheDocument();
+  });
+
+  it('LOOK-1: the tab bar comes after the screen, each tab with an icon, the current one marked', async () => {
+    setUp();
+
+    const nav = await screen.findByRole('navigation', { name: 'Main' });
+    const title = await screen.findByRole('heading', { level: 1, name: 'Today' });
+    expect(title.compareDocumentPosition(nav) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const today = within(nav).getByRole('button', { name: 'Today' });
+    expect(today).toHaveAttribute('aria-current', 'page');
+    expect(today.querySelector('svg')).not.toBeNull();
+  });
+
+  it("A11Y-4: changing tab moves focus to the screen's title", async () => {
+    setUp();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Progress' }));
+
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Progress' })).toHaveFocus());
+  });
+
+  it('HOME-01e: Pick on Today opens Meals on that slot', async () => {
+    setUp();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Pick Dinner' }));
+
+    expect(await screen.findByRole('tab', { name: 'Dinner' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('HOME-01h: Profile starts with your targets', async () => {
+    setUp();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Profile' }));
+
+    expect(await screen.findByRole('heading', { name: 'Your targets' })).toBeInTheDocument();
   });
 
   it('GYM-02a, WRK-1: Start opens the session with a new id, and Finish saves it', async () => {

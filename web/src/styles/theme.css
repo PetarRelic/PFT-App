@@ -1,7 +1,6 @@
 /* Colours, fonts and radii from design/tokens.json (SKL-11). Light is the default; dark overrides the same variables. */
 @import 'tailwindcss';
-@import '@fontsource-variable/inter';
-@import '@fontsource-variable/space-grotesk';
+@import './fonts.css';
 
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
@@ -23,10 +22,11 @@
   --color-accent-ink: #171714;
   --color-link: #b83a0b;
   --color-protein: #0b7a75;
-  --color-carbs: #a86e00;
+  --color-carbs: #8f5d00;
   --color-fat: #7d4da8;
   --color-good: #2e7d32;
   --color-tint: #ffe7dc;
+  --color-focus: #dd4e14;
 }
 
 :root[data-theme="dark"] {
@@ -45,6 +45,7 @@
   --color-fat: #be93ea;
   --color-good: #7bcb7f;
   --color-tint: #2e1c12;
+  --color-focus: #dd4e14;
 }
 
 @layer base {
@@ -52,10 +53,157 @@
     color-scheme: light;
   }
 
+  /* A11Y-3: every focusable thing shows where the keyboard is. */
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
   body {
     background-color: var(--color-bg);
     color: var(--color-ink);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
+  }
+}
+
+/* MOT-1: motion tokens from design/tokens.json. Motion explains a change and never moves layout (MOT-4). */
+:root {
+  --motion-press: 120ms;
+  --motion-enter: 200ms;
+  --motion-fill: 600ms;
+  --motion-stagger: 40ms;
+  --motion-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@layer components {
+  /* MOT-2: buttons give a little while pressed. */
+  .motion-press {
+    transition-property: transform, background-color, color;
+    transition-duration: var(--motion-press);
+    transition-timing-function: var(--motion-ease-out);
+  }
+
+  .motion-press:active {
+    transform: scale(0.97);
+  }
+
+  /* MOT-2: a new screen fades in and rises 8 px; its first cards follow one after another. */
+  .motion-enter > * {
+    animation: motion-rise var(--motion-enter) var(--motion-ease-out) both;
+  }
+
+  .motion-enter > * > * {
+    animation: motion-rise var(--motion-enter) var(--motion-ease-out) both;
+  }
+
+  .motion-enter > * > :nth-child(2) {
+    animation-delay: calc(var(--motion-stagger) * 1);
+  }
+
+  .motion-enter > * > :nth-child(3) {
+    animation-delay: calc(var(--motion-stagger) * 2);
+  }
+
+  .motion-enter > * > :nth-child(4) {
+    animation-delay: calc(var(--motion-stagger) * 3);
+  }
+
+  .motion-enter > * > :nth-child(n + 5) {
+    animation-delay: calc(var(--motion-stagger) * 4);
+  }
+
+  /* MOT-2: the ring and the macro bars fill from empty, then move to new values. */
+  .motion-ring {
+    animation: motion-ring var(--motion-fill) var(--motion-ease-out) both;
+    transition-property: stroke-dasharray;
+    transition-duration: var(--motion-fill);
+    transition-timing-function: var(--motion-ease-out);
+  }
+
+  .motion-bar {
+    transform-origin: left;
+    animation: motion-grow var(--motion-fill) var(--motion-ease-out) both;
+    transition-property: transform;
+    transition-duration: var(--motion-fill);
+    transition-timing-function: var(--motion-ease-out);
+  }
+
+  /* MOT-2: sheets slide up over a fading backdrop. */
+  .motion-backdrop {
+    animation: motion-fade var(--motion-enter) var(--motion-ease-out) both;
+  }
+
+  .motion-sheet {
+    animation: motion-slide-up var(--motion-enter) var(--motion-ease-out) both;
+  }
+
+  /* MOT-2: a saved set gets a short tick. */
+  .motion-tick {
+    animation: motion-pop var(--motion-enter) var(--motion-ease-out) both;
+  }
+
+  /* HOME-01i: a skeleton breathes while it waits. */
+  .skeleton {
+    animation: motion-breathe 1.2s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes motion-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes motion-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes motion-slide-up {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+
+@keyframes motion-pop {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+}
+
+@keyframes motion-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes motion-ring {
+  from {
+    stroke-dasharray: 0 400;
+  }
+}
+
+@keyframes motion-breathe {
+  to {
+    opacity: 0.55;
+  }
+}
+
+/* MOT-3: when the phone asks for less motion, nothing moves; values change at once. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .motion-press:active {
+    transform: none;
   }
 }

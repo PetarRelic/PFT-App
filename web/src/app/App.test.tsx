@@ -5,6 +5,11 @@ import type { ApiStatus } from '../api/health';
 import { account, answers, fakeApi } from '../test/fakeApi';
 import { renderWithI18n } from '../test/renderWithI18n';
 import { memoryStore } from '../workout/localWorkouts';
+import { mealDay } from '../meals/mealsFixtures';
+import { memoryTodayCache, type TodaySnapshot } from '../offline/todayCache';
+import { progress } from '../progress/progressFixtures';
+import { belgradeToday } from '../workout/gymText';
+import { today } from '../workout/gymFixtures';
 import { App } from './App';
 
 const up = () => Promise.resolve<ApiStatus>('UP');
@@ -50,7 +55,7 @@ describe('App', () => {
 
     await renderWithI18n(<App workoutStore={memoryStore()} api={api} loadApiStatus={up} />);
 
-    expect(await screen.findByRole('heading', { name: 'Your daily targets' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeInTheDocument();
   });
 
   it('ACC-02a: a completed account lands on Today after login', async () => {
@@ -62,7 +67,7 @@ describe('App', () => {
     await userEvent.type(screen.getByLabelText('Password'), 'squat-every-day');
     await userEvent.click(screen.getByRole('button', { name: 'Log in' }));
 
-    expect(await screen.findByRole('heading', { name: 'Your daily targets' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeInTheDocument();
     expect((await screen.findAllByText(/2,210/)).length).toBeGreaterThan(0);
   });
 
@@ -118,5 +123,90 @@ describe('App', () => {
     await renderWithI18n(<App workoutStore={memoryStore()} api={api} loadApiStatus={up} />);
 
     expect(await screen.findByRole('heading', { name: 'Lose fat, keep your strength' })).toBeInTheDocument();
+  });
+
+  describe('PWA-5 to PWA-7: opening the app offline', () => {
+    const completed = () => account({ onboarding: { nextStep: 'SUMMARY', complete: true } });
+
+    function copy(overrides: Partial<TodaySnapshot> = {}): TodaySnapshot {
+      const date = belgradeToday();
+      return {
+        owner: 'petar@mail.com',
+        disclaimerVersion: 1,
+        savedAt: '2026-12-01T07:14:00.000Z',
+        date,
+        today: today({ date, day: { ...today().day, date } }),
+        mealDay: mealDay({ date, today: date }),
+        progress: progress({ today: date }),
+        ...overrides,
+      };
+    }
+
+    it('PWA-5: offline with a copy on this phone, Today opens from the copy and says so', async () => {
+      await renderWithI18n(<App workoutStore={memoryStore()} todayCache={memoryTodayCache(copy())} isOnline={() => false} api={fakeApi()} loadApiStatus={up} />);
+
+      expect(await screen.findByText('Offline, showing data from 08:14')).toBeInTheDocument();
+      expect(await screen.findByText('Upper body')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Start' })).toBeEnabled();
+    });
+
+    it('PWA-5: offline, the weight and the other tabs need a connection', async () => {
+      await renderWithI18n(<App workoutStore={memoryStore()} todayCache={memoryTodayCache(copy())} isOnline={() => false} api={fakeApi()} loadApiStatus={up} />);
+
+      const save = await screen.findByRole('button', { name: 'Save' });
+      expect(save).toBeDisabled();
+      expect(screen.getAllByText('Needs a connection').length).toBeGreaterThan(0);
+      expect(screen.getByRole('button', { name: 'Meals' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Today' })).toBeEnabled();
+    });
+
+    it('PWA-6: a copy from an earlier day is shown as last seen, never as today', async () => {
+      const old = copy({ date: '2026-11-20', today: today({ date: '2026-11-20' }) });
+      await renderWithI18n(<App workoutStore={memoryStore()} todayCache={memoryTodayCache(old)} isOnline={() => false} api={fakeApi()} loadApiStatus={up} />);
+
+      expect(await screen.findByText('Offline, showing Friday, November 20 as last seen')).toBeInTheDocument();
+    });
+
+    it('PWA-5: offline without a copy shows sign-up', async () => {
+      await renderWithI18n(<App workoutStore={memoryStore()} todayCache={memoryTodayCache()} isOnline={() => false} api={fakeApi()} loadApiStatus={up} />);
+
+      expect(await screen.findByRole('heading', { name: 'Lose fat, keep your strength' })).toBeInTheDocument();
+    });
+
+    it('PWA-7: when the connection comes back the session is restored', async () => {
+      let online = false;
+      const restoreSession = vi.fn(async () => online);
+      const api = fakeApi({ restoreSession, getAccount: vi.fn(async () => completed()) });
+      await renderWithI18n(<App workoutStore={memoryStore()} todayCache={memoryTodayCache(copy())} isOnline={() => online} api={api} loadApiStatus={up} />);
+      await screen.findByText('Offline, showing data from 08:14');
+
+      online = true;
+      window.dispatchEvent(new Event('online'));
+
+      await vi.waitFor(() => expect(screen.queryByText(/^Offline/)).not.toBeInTheDocument());
+      expect(await screen.findByRole('button', { name: 'Meals' })).toBeEnabled();
+    });
+
+    it('PWA-5: signed in, the Today reads are kept on this phone', async () => {
+      const todayCache = memoryTodayCache();
+      const api = fakeApi({ restoreSession: vi.fn(async () => true), getAccount: vi.fn(async () => completed()) });
+      await renderWithI18n(<App workoutStore={memoryStore()} todayCache={todayCache} api={api} loadApiStatus={up} />);
+
+      await screen.findByText('Upper body');
+
+      await vi.waitFor(async () => expect((await todayCache.load())?.today).toBeDefined());
+      expect((await todayCache.load())?.owner).toBe('petar@mail.com');
+    });
+
+    it('PWA-6: logging out removes the copy', async () => {
+      const todayCache = memoryTodayCache(copy());
+      const api = fakeApi({ restoreSession: vi.fn(async () => true), getAccount: vi.fn(async () => completed()) });
+      await renderWithI18n(<App workoutStore={memoryStore()} todayCache={todayCache} api={api} loadApiStatus={up} />);
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Profile' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'Log out' }));
+
+      await vi.waitFor(async () => expect(await todayCache.load()).toBeUndefined());
+    });
   });
 });

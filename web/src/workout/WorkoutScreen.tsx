@@ -212,7 +212,8 @@ export function WorkoutScreen({ initial, sync, api, onClose, now = () => new Dat
             {...actions(current)}
           />
           <ExerciseList draft={draft} current={current} onSelect={goTo} />
-          <div className="flex gap-3">
+          {/* LOOK-3: as in the mock-up, the next step stays at the thumb while the sets scroll. */}
+          <div className="sticky bottom-0 z-10 flex gap-3 bg-bg pt-3 pb-[max(env(safe-area-inset-bottom),16px)]">
             {own ? (
               <Button variant="secondary" onClick={() => setPanel('add')}>
                 {t('gym.workout.addExercise')}

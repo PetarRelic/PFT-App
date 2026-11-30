@@ -6,6 +6,7 @@ import com.pftapp.domain.food.DayTarget;
 import com.pftapp.domain.food.Food;
 import com.pftapp.domain.food.MealDays;
 import com.pftapp.domain.food.MealSlots;
+import com.pftapp.domain.food.MealType;
 import com.pftapp.domain.food.Nutrients;
 import com.pftapp.domain.onboarding.FoodChoice;
 
@@ -14,6 +15,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 /** The Meals screen for one day (MEAL-02a, MEAL-03c, DAY-2), filled from a template the first time (MEAL-10b). */
 public class ShowMealDay {
@@ -39,13 +41,26 @@ public class ShowMealDay {
 
         List<FoodEntry> dayEntries = entries.between(userId, date, date);
         DayTarget target = MealData.target(user, kind);
-        return new MealDayView(date, data.today(), kind, target, MealSlots.forMealsPerDay(user.food().mealsPerDay()),
-                DayCheck.of(target, total(dayEntries, false)),
+        List<MealType> slots = MealSlots.forMealsPerDay(user.food().mealsPerDay());
+        return new MealDayView(date, data.today(), kind, target, slots,
+                DayCheck.of(target, total(dayEntries, false), completeness(date, slots, dayEntries)),
                 EatenTotals.of(total(dayEntries, true)),
                 dayEntries,
                 days.filledFromTemplate(userId, date).orElse(false),
                 template.isPresent(),
                 filters(user.food()));
+    }
+
+    /** POL-1: every slot has an entry (repeated slots need as many), or the day has passed. */
+    private DayCheck.Completeness completeness(LocalDate date, List<MealType> slots, List<FoodEntry> dayEntries) {
+        boolean passed = date.isBefore(data.today());
+        boolean allSlotsFilled = slots.stream().distinct()
+                .allMatch(slot -> count(dayEntries.stream().map(FoodEntry::mealType), slot) >= count(slots.stream(), slot));
+        return passed || allSlotsFilled ? DayCheck.Completeness.COMPLETE : DayCheck.Completeness.OPEN;
+    }
+
+    private static long count(Stream<MealType> types, MealType wanted) {
+        return types.filter(wanted::equals).count();
     }
 
     static Nutrients total(List<FoodEntry> dayEntries, boolean eatenOnly) {

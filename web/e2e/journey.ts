@@ -79,5 +79,48 @@ export async function createPlanAndSeeToday(page: Page) {
   await expect(page.getByText(/2,210/).first()).toBeVisible();
   await expect(page.getByText('162 g').first()).toBeVisible();
   await page.getByRole('button', { name: 'Create my plan' }).click();
-  await expect(page.getByRole('heading', { name: 'Your daily targets' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+}
+
+const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+/** GYM-02e: the weekday of today in Belgrade, 0 for Monday. */
+function todayInBelgrade(): number {
+  const name = new Intl.DateTimeFormat('en-US', { weekday: 'long', timeZone: 'Europe/Belgrade' }).format(new Date());
+  return WEEKDAYS.indexOf(name);
+}
+
+/** Today and two days apart after it, so no two full-body days follow each other (SPL-3). */
+function trainingDaysWithToday(): string[] {
+  const today = todayInBelgrade();
+  return [0, 2, 4].map((offset) => WEEKDAYS[(today + offset) % 7] ?? 'Monday');
+}
+
+/** GYM-06: moves the training days so that today is one, whatever weekday the test runs. */
+export async function moveDaysSoTodayIsTraining(page: Page) {
+  await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  await page.getByRole('button', { name: 'Move days' }).click();
+  const form = page.getByRole('group', { name: 'Move days' });
+  const wanted = trainingDaysWithToday();
+  for (const day of WEEKDAYS) {
+    await form.getByRole('checkbox', { name: day }).setChecked(wanted.includes(day));
+  }
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Training days moved.')).toBeVisible();
+}
+
+/** Fills every set's weight, exercise by exercise, until the last one (where Finish is). */
+export async function logEverySet(page: Page, weightKg: string) {
+  for (;;) {
+    const weights = page.getByRole('textbox', { name: /weight in kg/ });
+    await expect(weights.first()).toBeVisible();
+    for (const weight of await weights.all()) {
+      await weight.fill(weightKg);
+    }
+    const nextExercise = page.getByRole('button', { name: 'Next exercise' });
+    if (!(await nextExercise.isVisible())) {
+      return;
+    }
+    await nextExercise.click();
+  }
 }

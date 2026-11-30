@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CHART_RANGES, type ChartRange, type Progress } from '../api/progressTypes';
-import { Button } from '../ui/Button';
 import { formatNumber } from '../ui/numbers';
 import { CheckInCard } from './CheckInCard';
+import { WaistCard } from './WaistCard';
 import { LogForm } from './LogForm';
 import type { ProgressApi } from './progressApi';
 import { signedNumber } from './progressText';
@@ -124,18 +124,5 @@ function Tile({ label, value, empty }: { label: string; value?: string; empty: s
       <span className="text-xs text-muted">{label}</span>
       {value === undefined ? <span className="text-sm font-semibold text-muted">{empty}</span> : <span className="font-display text-lg font-bold">{value}</span>}
     </div>
-  );
-}
-
-function WaistCard({ onLog }: { onLog: () => void }) {
-  const { t } = useTranslation();
-  return (
-    <section aria-label={t('progress.waistCard.title')} className="flex flex-col gap-2 rounded-card bg-surface p-5">
-      <h2 className="text-[15px] font-semibold">{t('progress.waistCard.title')}</h2>
-      <p className="text-sm text-muted">{t('progress.waistCard.howTo')}</p>
-      <Button variant="secondary" onClick={onLog} className="self-start">
-        {t('progress.waistCard.action')}
-      </Button>
-    </section>
   );
 }

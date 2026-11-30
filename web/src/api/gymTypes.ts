@@ -101,6 +101,12 @@ export interface Today {
   deload: boolean;
   followPlan: boolean;
   stepTarget: number;
+  /** HOME-01a: missing when the app's plan is off. */
+  weekNumber?: number;
+  /** HOME-01d: missing on rest and cardio days. */
+  sessionOfWeek?: number;
+  sessionsInWeek?: number;
+  sessionMinutes: number;
 }
 
 export interface ExerciseItem {

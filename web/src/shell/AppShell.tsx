@@ -1,6 +1,6 @@
 import type { i18n } from 'i18next';
 import type { ReactNode } from 'react';
-import { I18nextProvider } from 'react-i18next';
+import { I18nextProvider, useTranslation } from 'react-i18next';
 import { useLanguage } from '../i18n/useLanguage';
 import { useTheme } from '../theme/useTheme';
 import { Header } from './Header';
@@ -18,15 +18,31 @@ export function AppShell({ i18n, systemPrefersDark, children }: AppShellProps) {
 
   return (
     <I18nextProvider i18n={i18n}>
-      <div className="mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-6 px-5 pt-5 pb-8 sm:pt-10">
+      <SkipLink />
+      <div className="mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-4 px-5 pt-[max(env(safe-area-inset-top),16px)] pb-8 sm:pt-8">
         <Header
           nextLanguage={nextLanguage}
           onSwitchLanguage={switchLanguage}
           theme={theme}
           onSwitchTheme={switchTheme}
         />
-        <main className="flex flex-col gap-4">{children}</main>
+        <main id="main" tabIndex={-1} className="flex flex-col gap-4 focus:outline-none">
+          {children}
+        </main>
       </div>
     </I18nextProvider>
+  );
+}
+
+/** A11Y-4: the first stop for the keyboard jumps past the header. */
+function SkipLink() {
+  const { t } = useTranslation();
+  return (
+    <a
+      href="#main"
+      className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-20 focus:rounded-pill focus:bg-ink focus:px-4 focus:py-3 focus:font-semibold focus:text-bg"
+    >
+      {t('nav.skip')}
+    </a>
   );
 }

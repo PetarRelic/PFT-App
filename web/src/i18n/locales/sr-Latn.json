@@ -1,7 +1,6 @@
 {
   "app": {
-    "name": "PFT",
-    "tagline": "Lični fitnes trener"
+    "name": "PFT"
   },
   "language": {
     "switch": "English"
@@ -217,11 +216,41 @@
     "plan": "Plan",
     "meals": "Obroci",
     "progress": "Napredak",
-    "profile": "Profil"
+    "profile": "Profil",
+    "skip": "Preskoči na sadržaj",
+    "label": "Glavni meni"
   },
   "today": {
-    "eyebrow": "Danas",
-    "title": "Tvoji dnevni ciljevi"
+    "weekLine": "{{day}} · {{week}}. nedelja",
+    "calories": {
+      "label": "Kalorije danas",
+      "left": "kcal preostalo",
+      "over": "kcal preko",
+      "alt": "Pojedeno {{eaten}} od {{target}} kcal, preostalo {{left}}",
+      "altOver": "Pojedeno {{eaten}} od {{target}} kcal, {{over}} preko",
+      "grams": "{{eaten}} / {{target}} g"
+    },
+    "meals": {
+      "title": "Obroci",
+      "add": "Dodaj obrok",
+      "state": {
+        "eaten": "pojedeno",
+        "planned": "planirano",
+        "empty": "još nije planirano"
+      },
+      "pickFrom": "Izaberi od preostalih {{kcal}} kcal",
+      "pick": "Izaberi",
+      "pickLabel": "Izaberi: {{meal}}"
+    },
+    "weight": {
+      "label": "Jutarnja težina",
+      "saved": "Sačuvano",
+      "more": "Koraci i struk",
+      "entry": "Brz upis težine"
+    },
+    "failed": "Učitavanje nije uspelo.",
+    "retry": "Pokušaj ponovo",
+    "waking": "Server se budi, to može da potraje do jednog minuta."
   },
   "profile": {
     "title": "Profil",
@@ -239,7 +268,8 @@
     "deleteBody": "Ovo briše tvoj nalog i sve tvoje podatke i odjavljuje te svuda. Ne može se poništiti.",
     "deleteConfirm": "Upiši svoj imejl da potvrdiš",
     "delete": "Obriši moj nalog",
-    "deleted": "Tvoj nalog i podaci su obrisani."
+    "deleted": "Tvoj nalog i podaci su obrisani.",
+    "targets": "Tvoji ciljevi"
   },
   "gym": {
     "session": {
@@ -288,7 +318,10 @@
       "nothingYet": "Danas još ništa nije upisano.",
       "deload": "Nedelja rasterećenja: manje serija, manje kilograma i više ponavljanja u rezervi.",
       "start": "Počni",
-      "continue": "Nastavi"
+      "continue": "Nastavi",
+      "place": "Dan treninga · {{number}}. od {{count}}",
+      "length": "Vežbi: {{exercises}} · oko {{minutes}} min",
+      "badge": "+{{kg}} kg na {{exercise}}"
     },
     "plan": {
       "title": "Plan",
@@ -502,14 +535,6 @@
       },
       "withinTargetValue": "{{days}} od 7 dana ({{logged}} upisano)",
       "noFood": "Ove nedelje nije upisana hrana"
-    },
-    "today": {
-      "title": "Težina i koraci",
-      "weight": "Težina danas",
-      "logWeight": "Upiši težinu",
-      "steps": "{{steps}} od {{target}} koraka",
-      "noSteps": "Koraci: {{target}} dnevno",
-      "edit": "Izmeni danas"
     }
   },
   "meals": {
@@ -561,7 +586,7 @@
     "less": "Manje: {{name}}",
     "more": "Više: {{name}}",
     "remove": "Ukloni: {{name}}",
-    "eaten": "Pojedeno ✓",
+    "eaten": "Pojedeno",
     "markEaten": "Označi kao pojedeno",
     "allergenWarning": "Sadrži nešto na šta si alergičan",
     "problem": "Nije sačuvano. Proveri dan i količinu.",
@@ -626,16 +651,23 @@
       "gramsOf": "Grama: {{name}}",
       "addFood": "Dodaj namirnicu",
       "perServing": "Jedna porcija"
+    }
+  },
+  "offline": {
+    "since": "Van mreže, podaci od {{time}}",
+    "lastSeen": "Van mreže, prikazan {{day}} kao poslednji viđen dan",
+    "needsConnection": "Potrebna je veza"
+  },
+  "pwa": {
+    "install": {
+      "title": "Instaliraj aplikaciju",
+      "button": "Instaliraj aplikaciju",
+      "why": "Otvori PFT sa početnog ekrana, čak i bez mreže.",
+      "ios": "Na iPhone-u: dodirni Deli, pa Dodaj na početni ekran."
     },
-    "today": {
-      "title": "Obroci danas",
-      "eaten": "Pojedeno",
-      "planned": "Planirano",
-      "protein": "Pojedeno proteina",
-      "ofTarget": "{{value}} od {{target}} kcal",
-      "kcal": "{{value}} kcal",
-      "grams": "{{value}} od {{target}} g",
-      "open": "Otvori obroke"
+    "update": {
+      "ready": "Nova verzija je spremna",
+      "reload": "Učitaj ponovo"
     }
   }
 }

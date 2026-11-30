@@ -89,6 +89,14 @@ jobs:
         run: npm ci
       - working-directory: web
         run: npx playwright install --with-deps chromium
-      - name: E2E-1 and E2E-2
+      # E2E-15: the speed project (PERF-3 and Lighthouse, PERF-1 and PERF-2) runs after the journeys and fails under 90.
+      - name: Journeys, then speed and Lighthouse
         working-directory: web
         run: npm run e2e
+      - name: Keep the Lighthouse reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-reports
+          path: web/test-results/**/lighthouse-*.html
+          if-no-files-found: ignore

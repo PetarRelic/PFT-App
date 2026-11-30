@@ -27,7 +27,7 @@ class GymApiTest extends ApiTest {
         onboard(api, "petar@mail.com");
     }
 
-    private static void onboard(ApiClient client, String email) {
+    static void onboard(ApiClient client, String email) {
         client.signUp(email, "squat-every-day");
         client.put("/api/profile/body", """
                 {"sex":"MALE","birthDate":"1991-06-15","heightCm":180,"weightKg":95,"activityLevel":"MODERATE"}""");
@@ -58,6 +58,17 @@ class GymApiTest extends ApiTest {
                  "suggestion":{"targetReps":[12,12],"reason":"FIRST_TIME"}}""", squat.toString(), false);
         assertThat(squat.getJSONObject("suggestion").has("loadKg")).isFalse();
         assertThat(squat.has("lastResult")).isFalse();
+    }
+
+    @Test
+    @DisplayName("DAT-1: Today carries the plan week, the session's place in the week and the session length")
+    void todayOverview() throws JSONException {
+        JSONObject today = new JSONObject(api.get("/api/plan/today").body());
+
+        assertThat(today.getInt("weekNumber")).isEqualTo(1);
+        assertThat(today.getInt("sessionOfWeek")).isEqualTo(2);
+        assertThat(today.getInt("sessionsInWeek")).isEqualTo(4);
+        assertThat(today.getInt("sessionMinutes")).isEqualTo(60);
     }
 
     @Test

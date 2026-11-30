@@ -66,6 +66,10 @@ export function today(overrides: Partial<Today> = {}): Today {
     deload: false,
     followPlan: true,
     stepTarget: 8000,
+    weekNumber: 3,
+    sessionOfWeek: 2,
+    sessionsInWeek: 4,
+    sessionMinutes: 55,
     ...overrides,
   };
 }

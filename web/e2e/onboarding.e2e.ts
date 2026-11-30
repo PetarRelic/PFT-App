@@ -21,7 +21,7 @@ test('E2E-1: a new user signs up, answers all six steps, sees the CAL-A targets 
   await createPlanAndSeeToday(page);
 
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Your daily targets' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
 });
 
 test('E2E-2: a journey stopped after step 3 continues at step 4 after a new login, with steps 1 to 3 kept', async ({

@@ -1,9 +1,11 @@
 import { useTranslation } from 'react-i18next';
 import type { PlanDay, Today, Workout } from '../api/gymTypes';
+import { CheckIcon, PlayIcon } from '../shell/icons';
 import { Button } from '../ui/Button';
 import { formatNumber } from '../ui/numbers';
 import { exerciseLine } from '../workout/exerciseLine';
 import { dayLabel, exerciseName } from '../workout/gymText';
+import { weightIncrease } from './todayView';
 
 interface WorkoutCardProps {
   today: Today;
@@ -58,12 +60,23 @@ function PlannedDay({ today, onStart }: { today: Today; onStart: (day: PlanDay) 
     );
   }
   const done = day.status === 'DONE';
+  const increase = done ? undefined : weightIncrease(day.session);
+  const eyebrow = today.sessionOfWeek && today.sessionsInWeek
+    ? t('gym.today.place', { number: today.sessionOfWeek, count: today.sessionsInWeek })
+    : t('gym.today.trainingDay');
   return (
     <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Eyebrow>{done ? t('gym.today.doneToday') : eyebrow}</Eyebrow>
+        {increase && (
+          <span className="rounded-pill bg-accent px-2.5 py-1 text-xs font-semibold text-accent-ink">
+            {t('gym.today.badge', { kg: formatNumber(increase.kg, i18n.language), exercise: exerciseName(increase.exercise, i18n.language) })}
+          </span>
+        )}
+      </div>
       <div className="flex flex-col gap-1">
-        <Eyebrow>{done ? t('gym.today.doneToday') : t('gym.today.trainingDay')}</Eyebrow>
-        <h2 className="font-display text-2xl font-bold tracking-tight">{t(`gym.session.${day.session.type}`)}</h2>
-        <span className="text-sm opacity-80">{t('gym.exerciseCount', { count: day.session.exercises.length })}</span>
+        <h2 className="font-display text-[26px] font-bold tracking-tight">{t(`gym.session.${day.session.type}`)}</h2>
+        <span className="text-sm opacity-80">{t('gym.today.length', { exercises: day.session.exercises.length, minutes: today.sessionMinutes })}</span>
       </div>
       {deloadNote}
       {!done && (
@@ -76,7 +89,8 @@ function PlannedDay({ today, onStart }: { today: Today; onStart: (day: PlanDay) 
               </li>
             ))}
           </ul>
-          <Button className="self-end" onClick={() => onStart(day)}>
+          <Button className="motion-press gap-2 self-end" onClick={() => onStart(day)}>
+            <PlayIcon />
             {t('gym.today.start')}
           </Button>
         </>
@@ -106,7 +120,10 @@ function LoggedWorkouts({ day, onEdit }: { day: PlanDay; onEdit: (workout: Worko
         const name = logged.sessionType ? t(`gym.session.${logged.sessionType}`) : t('gym.ownWorkout');
         return (
           <li key={logged.id} className="flex items-center justify-between gap-3 rounded-control bg-bg/10 px-3 py-2">
-            <span className="font-semibold">✓ {name}</span>
+            <span className="flex items-center gap-2 font-semibold">
+              <CheckIcon size={18} />
+              <span>{name}</span>
+            </span>
             <button
               type="button"
               aria-label={`${t('gym.edit')} ${name}`}

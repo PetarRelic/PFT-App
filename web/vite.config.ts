@@ -1,10 +1,27 @@
 /// <reference types="vitest/config" />
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
+import { fontPreloadPlugin } from './vite/fontPreloadPlugin';
+import { precachePlugin, SERVICE_WORKER_ENTRY } from './vite/precachePlugin';
+import { startBudgetPlugin } from './vite/startBudgetPlugin';
+
+const fromHere = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), precachePlugin(fromHere('./public')), fontPreloadPlugin(), startBudgetPlugin()],
+  build: {
+    rollupOptions: {
+      // PWA-3: the service worker is built next to the app and served at /sw.js, so it controls the whole site.
+      input: { main: fromHere('./index.html'), [SERVICE_WORKER_ENTRY]: fromHere('./src/pwa/serviceWorker.ts') },
+      output: {
+        entryFileNames: (chunk) => (chunk.name === SERVICE_WORKER_ENTRY ? 'sw.js' : 'assets/[name]-[hash].js'),
+        // PERF-1: code shared by the start and the lazy screens goes in one file, not a dozen small ones.
+        codeSplitting: { groups: [{ name: 'shared', minShareCount: 2 }] },
+      },
+    },
+  },
   server: {
     proxy: {
       '/api': 'http://localhost:8080',

@@ -19,6 +19,7 @@ import com.pftapp.domain.gym.Workout;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.stream.IntStream;
 
 /** The week plan (GYM-01), Today's workout (GYM-02) and the swap options of a planned exercise (GYM-05). */
@@ -43,8 +44,19 @@ public class ShowPlan {
         UserGym gym = data.load(userId);
         LocalDate today = data.today();
         WeekView week = week(gym, today);
+        OptionalInt weekNumber = week.followPlan() ? OptionalInt.of(week.weekNumber()) : OptionalInt.empty();
         return new TodayView(today, week.day(today), nextSession(gym, today), week.deload(), week.followPlan(),
-                DAILY_STEP_TARGET);
+                DAILY_STEP_TARGET, weekNumber, sessionOfWeek(week, today), gym.training().sessionMinutes());
+    }
+
+    /** HOME-01d: only lifting sessions count; rest and cardio days have no place. */
+    private static Optional<SessionOfWeek> sessionOfWeek(WeekView week, LocalDate today) {
+        List<LocalDate> liftingDays = week.days().stream()
+                .filter(day -> day.session().filter(session -> session.type() != SessionType.CARDIO).isPresent())
+                .map(DayView::date)
+                .toList();
+        int index = liftingDays.indexOf(today);
+        return index < 0 ? Optional.empty() : Optional.of(new SessionOfWeek(index + 1, liftingDays.size()));
     }
 
     /** GYM-05a, GYM-05c: the other exercises of the slot, with the planned prescription and their own suggestion. */

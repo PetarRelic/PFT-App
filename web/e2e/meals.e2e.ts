@@ -54,7 +54,7 @@ test('E2E-10: a day is planned, eaten, saved as a template and fills the same da
   expect(await kcalLeft(page)).not.toBe(before);
 
   await page.getByRole('button', { name: 'Mark eaten' }).click();
-  await expect(page.getByRole('button', { name: 'Eaten ✓' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Eaten', exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Log other food' }).click();
   const sheet = page.getByRole('dialog', { name: 'Log other food' });

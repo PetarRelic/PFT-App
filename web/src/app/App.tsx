@@ -1,30 +1,42 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ApiStatus } from '../api/health';
 import type { PftApi } from '../api/apiClient';
 import type { Account } from '../api/types';
 import { useApiStatus } from '../api/useApiStatus';
 import { AuthScreen } from '../auth/AuthScreen';
-import { Questionnaire } from '../onboarding/Questionnaire';
+import { offlineApi, rememberingApi } from '../offline/offlineApi';
+import { memoryTodayCache, type TodayCache, type TodaySnapshot } from '../offline/todayCache';
 import { ApiStatusBadge } from '../shell/ApiStatusBadge';
 import type { LocalWorkoutStore } from '../workout/localWorkouts';
 import { Home } from './Home';
+import { Questionnaire } from './lazyScreens';
 
-type View = { kind: 'starting' } | { kind: 'signedOut'; notice?: string } | { kind: 'signedIn'; account: Account };
+type View =
+  | { kind: 'starting' }
+  | { kind: 'signedOut'; notice?: string }
+  | { kind: 'signedIn'; account: Account }
+  | { kind: 'offline'; snapshot: TodaySnapshot };
 interface AppProps {
   api: PftApi;
   loadApiStatus: () => Promise<ApiStatus>;
   /** Where workouts are kept on the phone (WRK-2). */
   workoutStore: LocalWorkoutStore;
+  /** Where the last Today data is kept to open offline (PWA-5, PWA-6). */
+  todayCache?: TodayCache;
+  isOnline?: () => boolean;
 }
 
 /**
  * Chooses the screen from the session: sign-up or login when signed out (ACC-01, ACC-02), the questionnaire
- * until it is complete and valid (PRF-00a, PRF-06d), then Today, Plan and Profile.
+ * until it is complete and valid (PRF-00a, PRF-06d), then Today, Plan and Profile. Offline with a copy of Today on
+ * this phone, Today opens from the copy until the connection comes back (PWA-5, PWA-7).
  */
-export function App({ api, loadApiStatus, workoutStore }: AppProps) {
+export function App({ api, loadApiStatus, workoutStore, todayCache: givenCache, isOnline = () => navigator.onLine }: AppProps) {
   const { t } = useTranslation();
   const [view, setView] = useState<View>({ kind: 'starting' });
+  const [fallbackCache] = useState(memoryTodayCache);
+  const todayCache = givenCache ?? fallbackCache;
 
   const loadAccount = useCallback(async () => {
     try {
@@ -34,14 +46,41 @@ export function App({ api, loadApiStatus, workoutStore }: AppProps) {
     }
   }, [api]);
 
+  const [attempt, setAttempt] = useState(0);
+
   useEffect(() => {
-    void api.restoreSession().then((restored) => (restored ? loadAccount() : setView({ kind: 'signedOut' })));
-  }, [api, loadAccount]);
+    void api.restoreSession().then(async (restored) => {
+      if (restored) {
+        await loadAccount();
+        return;
+      }
+      const snapshot = isOnline() ? undefined : await todayCache.load().catch(() => undefined);
+      setView(snapshot ? { kind: 'offline', snapshot } : { kind: 'signedOut' });
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- isOnline is read once per attempt
+  }, [api, loadAccount, todayCache, attempt]);
+
+  useEffect(() => {
+    if (view.kind !== 'offline') return undefined;
+    const retry = () => setAttempt((current) => current + 1);
+    window.addEventListener('online', retry);
+    return () => window.removeEventListener('online', retry);
+  }, [view.kind]);
+
+  const forget = useCallback(() => void todayCache.clear().catch(() => undefined), [todayCache]);
 
   const logOut = useCallback(async () => {
     await api.logOut().catch(() => undefined);
+    forget();
     setView({ kind: 'signedOut' });
-  }, [api]);
+  }, [api, forget]);
+
+  const signedInEmail = view.kind === 'signedIn' ? view.account.email : undefined;
+  const signedInDisclaimer = view.kind === 'signedIn' ? view.account.currentDisclaimerVersion : 0;
+  const homeApi = useMemo(
+    () => (signedInEmail ? rememberingApi(api, todayCache, { email: signedInEmail, disclaimerVersion: signedInDisclaimer }) : api),
+    [api, todayCache, signedInEmail, signedInDisclaimer],
+  );
 
   if (view.kind === 'starting') {
     return <p className="text-muted">{t('common.loading')}</p>;
@@ -69,26 +108,46 @@ export function App({ api, loadApiStatus, workoutStore }: AppProps) {
     );
   }
 
+  if (view.kind === 'offline') {
+    const { snapshot } = view;
+    return (
+      <Home
+        api={offlineApi(api, snapshot)}
+        email={snapshot.owner}
+        disclaimerVersion={snapshot.disclaimerVersion}
+        workoutStore={workoutStore}
+        offline={{ savedAt: snapshot.savedAt, date: snapshot.date }}
+        onLogOut={() => void logOut()}
+        onDeleted={() => setView({ kind: 'signedOut' })}
+      />
+    );
+  }
+
   const { account } = view;
   if (!account.onboarding.complete || account.onboarding.nextStep !== 'SUMMARY') {
     return (
-      <Questionnaire
-        api={api}
-        disclaimerVersion={account.currentDisclaimerVersion}
-        onComplete={() => void loadAccount()}
-        onLogOut={() => void logOut()}
-      />
+      <Suspense fallback={<p className="text-muted">{t('common.loading')}</p>}>
+        <Questionnaire
+          api={api}
+          disclaimerVersion={account.currentDisclaimerVersion}
+          onComplete={() => void loadAccount()}
+          onLogOut={() => void logOut()}
+        />
+      </Suspense>
     );
   }
 
   return (
     <Home
-      api={api}
+      api={homeApi}
       email={account.email}
       disclaimerVersion={account.currentDisclaimerVersion}
       workoutStore={workoutStore}
       onLogOut={() => void logOut()}
-      onDeleted={() => setView({ kind: 'signedOut', notice: t('profile.deleted') })}
+      onDeleted={() => {
+        forget();
+        setView({ kind: 'signedOut', notice: t('profile.deleted') });
+      }}
     />
   );
 }

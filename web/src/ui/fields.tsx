@@ -34,7 +34,7 @@ export function NumberField({ label, unit, value, onChange, error, hint, decimal
           </label>
           {hint && <span className="text-sm text-muted">{hint}</span>}
         </div>
-        <div className="flex h-13 items-center gap-1.5 rounded-control bg-surface-2 px-3.5">
+        <div className="flex h-13 items-center gap-1.5 rounded-control bg-surface-2 px-3.5 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus">
           <input
             id={id}
             inputMode={decimal ? 'decimal' : 'numeric'}
@@ -79,7 +79,7 @@ export function ChoiceList<T extends string>({ legend, choices, value, onChange,
         {choices.map((choice) => (
           <label
             key={choice.value}
-            className="flex min-h-14 cursor-pointer items-center gap-3.5 rounded-[18px] border-2 border-transparent bg-surface px-4 py-3 has-checked:border-accent has-checked:bg-tint has-focus-visible:outline-2 has-focus-visible:outline-accent"
+            className="flex min-h-14 cursor-pointer items-center gap-3.5 rounded-[18px] border-2 border-transparent bg-surface px-4 py-3 has-checked:border-accent has-checked:bg-tint has-focus-visible:outline-2 has-focus-visible:outline-focus"
           >
             <input
               type="radio"
@@ -124,7 +124,7 @@ export function CheckboxList<T extends string>({ legend, hint, choices, values, 
         {choices.map((choice) => (
           <label
             key={choice.value}
-            className="flex min-h-11 cursor-pointer items-center gap-2 rounded-pill border-2 border-line bg-surface px-4 text-sm font-semibold has-checked:border-accent has-checked:bg-tint has-disabled:cursor-not-allowed has-disabled:opacity-50 has-focus-visible:outline-2 has-focus-visible:outline-accent"
+            className="flex min-h-11 cursor-pointer items-center gap-2 rounded-pill border-2 border-line bg-surface px-4 text-sm font-semibold has-checked:border-accent has-checked:bg-tint has-disabled:cursor-not-allowed has-disabled:opacity-50 has-focus-visible:outline-2 has-focus-visible:outline-focus"
           >
             <input
               type="checkbox"

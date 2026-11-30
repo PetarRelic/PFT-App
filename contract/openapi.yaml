@@ -1601,7 +1601,7 @@ components:
           $ref: "#/components/schemas/ExerciseResult"
     Today:
       type: object
-      required: [date, day, deload, followPlan, stepTarget]
+      required: [date, day, deload, followPlan, stepTarget, sessionMinutes]
       properties:
         date:
           type: string
@@ -1624,6 +1624,22 @@ components:
         stepTarget:
           type: integer
           example: 8000
+        weekNumber:
+          type: integer
+          minimum: 1
+          description: HOME-01a. The plan week, counted from the plan start. Missing when the app's plan is off.
+        sessionOfWeek:
+          type: integer
+          minimum: 1
+          description: HOME-01d. Today's place among the week's lifting sessions. Missing on rest and cardio days.
+        sessionsInWeek:
+          type: integer
+          minimum: 1
+          description: HOME-01d. Lifting sessions planned this week. Missing on rest and cardio days.
+        sessionMinutes:
+          type: integer
+          example: 60
+          description: HOME-01d. The session length chosen in onboarding (PRF-03).
     ScheduleRequest:
       type: object
       required: [trainingDays]

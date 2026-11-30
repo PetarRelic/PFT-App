@@ -53,7 +53,7 @@ export function FoodPicker({ label, search, onPick, accept = () => true }: FoodP
         value={query}
         onChange={(event) => setQuery(event.target.value)}
         placeholder={t('meals.search.placeholder')}
-        className="min-h-12 rounded-control border border-line bg-surface px-4 text-base outline-none focus-visible:border-accent"
+        className="min-h-12 rounded-control border border-line bg-surface px-4 text-base"
       />
       {searching && shown.length === 0 && <p className="text-sm text-muted">{t('meals.search.none')}</p>}
       {shown.length > 0 && (

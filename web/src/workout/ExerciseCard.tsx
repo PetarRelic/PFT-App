@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PlannedExercise } from '../api/gymTypes';
+import { CheckIcon } from '../shell/icons';
 import { formatNumber } from '../ui/numbers';
 import type { DraftExercise, DraftProblem, DraftSet } from './draft';
 import { exerciseName, lastResultText, restText } from './gymText';
@@ -124,7 +125,7 @@ function ExerciseNotes({ exercise }: { exercise: DraftExercise }) {
 function SetRows({ exercise, problems, actions }: { exercise: DraftExercise; problems: DraftProblem[]; actions: ExerciseActions }) {
   const { t } = useTranslation();
   const columns = exercise.bodyweight ? 'grid-cols-[2.5rem_minmax(0,1fr)_3.25rem]' : 'grid-cols-[2.5rem_minmax(0,1fr)_minmax(0,1fr)_3.25rem]';
-  const field = 'h-12 w-full rounded-control bg-surface-2 px-3 font-display text-lg font-bold aria-[invalid=true]:outline-2 aria-[invalid=true]:outline-accent';
+  const field = 'h-12 w-full rounded-control bg-surface-2 px-3 font-display text-lg font-bold aria-[invalid=true]:outline-2 aria-[invalid=true]:outline-focus';
   const lastSet = exercise.sets.length;
   return (
     <div className="flex flex-col gap-2">
@@ -164,9 +165,11 @@ function SetRows({ exercise, problems, actions }: { exercise: DraftExercise; pro
                 aria-label={set.done ? t('gym.workout.undoDone', { number }) : t('gym.workout.markDone', { number })}
                 aria-pressed={set.done}
                 onClick={() => actions.onSetChange(index, { done: !set.done })}
-                className="flex h-12 items-center justify-center rounded-control border-2 border-line text-xl text-muted aria-pressed:border-good aria-pressed:bg-good aria-pressed:text-bg"
+                className="motion-press flex h-12 items-center justify-center rounded-control border-2 border-line text-muted aria-pressed:border-good aria-pressed:bg-good aria-pressed:text-bg"
               >
-                ✓
+                <span key={String(set.done)} className={set.done ? 'motion-tick' : undefined}>
+                  <CheckIcon size={22} />
+                </span>
               </button>
             </div>
             {problem && <p className="pl-12 text-sm font-semibold text-link">{t(`gym.problem.${problem.rule}`)}</p>}
@@ -193,7 +196,7 @@ function SetRows({ exercise, problems, actions }: { exercise: DraftExercise; pro
           value={exercise.rir}
           aria-invalid={problems.some((problem) => problem.rule === 'RIR_OUT_OF_RANGE')}
           onChange={(event) => actions.onRirChange(event.target.value)}
-          className="h-11 w-14 rounded-control bg-surface-2 text-center font-display text-base font-bold aria-[invalid=true]:outline-2 aria-[invalid=true]:outline-accent"
+          className="h-11 w-14 rounded-control bg-surface-2 text-center font-display text-base font-bold aria-[invalid=true]:outline-2 aria-[invalid=true]:outline-focus"
         />
       </div>
     </div>

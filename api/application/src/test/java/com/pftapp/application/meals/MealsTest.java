@@ -146,12 +146,35 @@ class MealsTest {
     @Test
     @DisplayName("DAY-2: the day status follows MEAL-5 over planned and eaten entries")
     void day2() {
-        plan(user, TODAY, MealType.LUNCH, "chicken-rice-vegetables");
-        assertThat(app.showMealDay.day(user, TODAY).intake().status()).contains(IntakeStatus.UNDER_FLOOR);
-
         plan(user, TODAY, MealType.BREAKFAST, "omelette-cheese-pepper");
+        plan(user, TODAY, MealType.LUNCH, "chicken-rice-vegetables");
         plan(user, TODAY, MealType.DINNER, "chicken-skewers-shopska");
         assertThat(app.showMealDay.day(user, TODAY).intake().status()).contains(IntakeStatus.ROOM_LEFT);
+    }
+
+    @Test
+    @DisplayName("POL-1: below the floor shows ROOM_LEFT until every meal slot has an entry")
+    void pol1UnderFloorOnlyWhenComplete() {
+        plan(user, TODAY, MealType.LUNCH, "chicken-rice-vegetables");
+        assertThat(app.showMealDay.day(user, TODAY).intake().status()).contains(IntakeStatus.ROOM_LEFT);
+
+        smallSnack(TODAY, MealType.BREAKFAST);
+        smallSnack(TODAY, MealType.DINNER);
+        smallSnack(TODAY, MealType.SNACK);
+        assertThat(app.showMealDay.day(user, TODAY).intake().status()).contains(IntakeStatus.UNDER_FLOOR);
+    }
+
+    @Test
+    @DisplayName("POL-1: a past day below the floor shows UNDER_FLOOR even with empty slots")
+    void pol1PastDay() {
+        plan(user, TODAY, MealType.LUNCH, "chicken-rice-vegetables");
+        app.clock.advance(Duration.ofDays(1));
+
+        assertThat(app.showMealDay.day(user, TODAY).intake().status()).contains(IntakeStatus.UNDER_FLOOR);
+    }
+
+    private void smallSnack(LocalDate date, MealType type) {
+        app.logFood.add(user, date, new EntryRequest(type, EntryKind.FOOD, "chicken-breast", 50, false));
     }
 
     @Test

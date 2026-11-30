@@ -139,7 +139,7 @@ class MealsApiTest extends ApiTest {
         JSONObject day = day(TODAY_PATH);
         assertThat(day.getJSONArray("entries").length()).isEqualTo(2);
         assertThat(day.getJSONObject("eaten").getInt("kcal")).isEqualTo(day.getJSONObject("planned").getInt("kcal"));
-        assertThat(day.getJSONObject("planned").getString("status")).isEqualTo("UNDER_FLOOR");
+        assertThat(day.getJSONObject("planned").getString("status")).isEqualTo("ROOM_LEFT"); // POL-1: two of four slots filled
 
         assertThat(api.delete("/api/meals/entries/" + eggs.getString("id")).statusCode()).isEqualTo(204);
         assertThat(day(TODAY_PATH).getJSONArray("entries").length()).isEqualTo(1);

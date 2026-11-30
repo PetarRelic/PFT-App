@@ -11,18 +11,16 @@ interface HeaderProps {
 }
 
 const controlClass =
-  'inline-flex h-11 min-w-11 items-center justify-center rounded-pill border border-line bg-surface px-4 text-sm font-semibold text-ink transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
+  'inline-flex h-11 min-w-11 items-center justify-center rounded-pill border border-line bg-surface px-4 text-sm font-semibold text-ink transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
 
+/** LOOK-2: a slim bar with the app's name and the language and theme switches; each screen brings its own title. */
 export function Header({ nextLanguage, onSwitchLanguage, theme, onSwitchTheme }: HeaderProps) {
   const { t } = useTranslation();
   const themeLabel = theme === 'light' ? t('theme.switchToDark') : t('theme.switchToLight');
 
   return (
     <header className="flex items-center justify-between gap-3">
-      <div className="flex flex-col">
-        <span className="font-display text-2xl font-bold tracking-tight">{t('app.name')}</span>
-        <span className="text-xs font-medium tracking-wider text-muted uppercase">{t('app.tagline')}</span>
-      </div>
+      <span className="font-display text-lg font-bold tracking-tight">{t('app.name')}</span>
       <div className="flex items-center gap-2">
         <button type="button" className={controlClass} lang={nextLanguage} onClick={onSwitchLanguage}>
           {t('language.switch')}

@@ -5,6 +5,7 @@ import { defineConfig, devices } from '@playwright/test';
  * The API jar must be built first (cd api && ./mvnw package -DskipTests) and PostgreSQL must be running.
  */
 const API_JAR = '../api/app/target/pft-api.jar';
+const SPEED = '**/speed.e2e.ts';
 
 export default defineConfig({
   testDir: './e2e',
@@ -19,8 +20,16 @@ export default defineConfig({
     trace: 'off',
   },
   projects: [
-    { name: 'phone-390', use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 } } },
-    { name: 'desktop-1280', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } } },
+    { name: 'phone-390', testIgnore: SPEED, use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 } } },
+    { name: 'desktop-1280', testIgnore: SPEED, use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } } },
+    // E2E-15: timed alone, after the journeys, so nothing else competes for the machine.
+    {
+      name: 'speed',
+      testMatch: SPEED,
+      dependencies: ['phone-390', 'desktop-1280'],
+      fullyParallel: false,
+      use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 } },
+    },
   ],
   webServer: [
     {

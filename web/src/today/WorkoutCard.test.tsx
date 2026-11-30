@@ -15,7 +15,7 @@ describe('WorkoutCard', () => {
     const { onStart } = renderCard();
     await screen.findByText('Upper body');
 
-    expect(screen.getByText('Training day')).toBeInTheDocument();
+    expect(screen.getByText('Training day · 2 of 4')).toBeInTheDocument();
     expect(screen.getByText('Bench press')).toBeInTheDocument();
     expect(screen.getByText('3 × 6 · 82.5 kg')).toBeInTheDocument();
     expect(screen.getByText('Pull-up')).toBeInTheDocument();
@@ -83,5 +83,39 @@ describe('WorkoutCard', () => {
     renderCard({ followPlan: false, day: { date: '2026-12-01', status: 'REST', workouts: [] } });
 
     expect(await screen.findByText('Nothing logged today yet.')).toBeInTheDocument();
+  });
+
+  it('HOME-01d: says which of the week\'s sessions this is and how long it takes', async () => {
+    renderCard();
+
+    expect(await screen.findByText('Training day · 2 of 4')).toBeInTheDocument();
+    expect(screen.getByText('2 exercises · about 55 min')).toBeInTheDocument();
+  });
+
+  it('HOME-01d: without a place in the week the eyebrow is just Training day', async () => {
+    renderCard({ sessionOfWeek: undefined, sessionsInWeek: undefined });
+
+    expect(await screen.findByText('Training day')).toBeInTheDocument();
+  });
+
+  it('HOME-01d: a badge names the first exercise that adds weight', async () => {
+    const bench = plannedExercise({ lastResult: { date: '2026-11-27', sets: [{ loadKg: 80, reps: 8 }] } });
+    renderCard({ day: { date: '2026-12-01', status: 'PLANNED', session: { type: 'UPPER', exercises: [bench, PULL_UP] }, workouts: [] } });
+
+    expect(await screen.findByText('+2.5 kg on Bench press')).toBeInTheDocument();
+  });
+
+  it('HOME-01d: no badge when nothing adds weight', async () => {
+    renderCard();
+
+    await screen.findByText('Upper body');
+    expect(screen.queryByText(/kg on/)).not.toBeInTheDocument();
+  });
+
+  it('LOOK-4: a logged workout is marked with an icon, not a text check mark', async () => {
+    renderCard({ day: { date: '2026-12-01', status: 'DONE', session: { type: 'UPPER', exercises: [] }, workouts: [workout({ date: '2026-12-01' })] } });
+
+    await screen.findByText('Upper body', { selector: 'span' });
+    expect(screen.queryByText(/✓/)).not.toBeInTheDocument();
   });
 });

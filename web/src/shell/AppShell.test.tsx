@@ -68,4 +68,15 @@ describe('AppShell', () => {
       expect(document.documentElement.dataset.theme).toBe('light');
     });
   });
+
+  it('A11Y-4: the first link skips to the content', async () => {
+    await renderShell();
+
+    await userEvent.tab();
+
+    const skip = screen.getByRole('link', { name: 'Skip to content' });
+    expect(skip).toHaveFocus();
+    expect(skip).toHaveAttribute('href', '#main');
+    expect(screen.getByRole('main')).toHaveAttribute('id', 'main');
+  });
 });

@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PftApi } from '../api/apiClient';
-import type { GoalChoice, OnboardingStep, ProfileAnswers } from '../api/types';
+import type { GoalChoice, OnboardingStep, ProfileAnswers, Targets } from '../api/types';
 import { DisclaimerText } from '../disclaimer/Disclaimer';
 import { BodyStep } from '../onboarding/steps/BodyStep';
 import { FoodStep } from '../onboarding/steps/FoodStep';
 import { GoalStep } from '../onboarding/steps/GoalStep';
 import { HealthStep } from '../onboarding/steps/HealthStep';
 import { TrainingStep } from '../onboarding/steps/TrainingStep';
+import { InstallApp } from '../pwa/PwaControls';
+import { TargetsCard } from '../today/TargetsCard';
 import { Button } from '../ui/Button';
 import { formatNumber } from '../ui/numbers';
 import { DeleteAccount } from './DeleteAccount';
@@ -24,17 +26,25 @@ interface ProfileScreenProps {
   onDeleted: () => void;
 }
 
-/** PRF-05: every answer can be changed; a save works the targets out again (PRF-05b). Also log out and delete. */
+/**
+ * PRF-05: every answer can be changed; a save works the targets out again (PRF-05b). Also log out and delete.
+ * HOME-01h: the targets card leads the screen.
+ */
 export function ProfileScreen({ api, email, disclaimerVersion, onLogOut, onDeleted }: ProfileScreenProps) {
   const { t, i18n } = useTranslation();
   const [answers, setAnswers] = useState<ProfileAnswers>();
   const [editing, setEditing] = useState<EditableStep>();
   const [savedKcal, setSavedKcal] = useState<number>();
+  const [targets, setTargets] = useState<Targets>();
   const [showDisclaimer, setShowDisclaimer] = useState(false);
 
   useEffect(() => {
     let active = true;
     void api.getProfile().then((loaded) => active && setAnswers(loaded));
+    void api
+      .getTargets()
+      .then((loaded) => active && setTargets(loaded))
+      .catch(() => undefined);
     return () => {
       active = false;
     };
@@ -46,7 +56,9 @@ export function ProfileScreen({ api, email, disclaimerVersion, onLogOut, onDelet
   async function saved(save: Promise<ProfileAnswers>) {
     setAnswers(await save);
     setEditing(undefined);
-    setSavedKcal((await api.getTargets()).targetKcal);
+    const updated = await api.getTargets();
+    setTargets(updated);
+    setSavedKcal(updated.targetKcal);
   }
 
   async function deleteAccount(typedEmail: string) {
@@ -54,17 +66,32 @@ export function ProfileScreen({ api, email, disclaimerVersion, onLogOut, onDelet
     onDeleted();
   }
 
+  const title = (
+    <h1 id="profile-title" className="font-display text-3xl font-bold tracking-tight">
+      {t('profile.title')}
+    </h1>
+  );
   if (!answers) {
-    return <p className="text-muted">{t('common.loading')}</p>;
+    return (
+      <section className="flex flex-col gap-5" aria-labelledby="profile-title">
+        {title}
+        <p className="text-muted">{t('common.loading')}</p>
+      </section>
+    );
   }
 
   const save = t('common.save');
   return (
     <section className="flex flex-col gap-5" aria-labelledby="profile-title">
-      <h1 id="profile-title" className="font-display text-3xl font-bold tracking-tight">
-        {t('profile.title')}
-      </h1>
+      {title}
       <p className="text-sm text-muted">{email}</p>
+      {targets && (
+        <div className="flex flex-col gap-3">
+          <h2 className="font-display text-xl font-bold">{t('profile.targets')}</h2>
+          <TargetsCard targets={targets} trainingDays={answers.training?.daysPerWeek} />
+        </div>
+      )}
+      <InstallApp />
       {savedKcal !== undefined && (
         <p role="status" className="rounded-control bg-tint px-4 py-3 text-sm font-semibold">
           {t('profile.saved', { kcal: formatNumber(savedKcal, i18n.language) })}

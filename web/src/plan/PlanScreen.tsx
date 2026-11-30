@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { CheckIcon } from '../shell/icons';
 import type { PlanDay, WeekPlan, Workout } from '../api/gymTypes';
 import type { Weekday } from '../api/types';
 import { Button } from '../ui/Button';
@@ -149,7 +150,10 @@ function DayRow({ day, plan, today, onStart, onEdit }: DayRowProps) {
         const name = logged.sessionType ? t(`gym.session.${logged.sessionType}`) : t('gym.ownWorkout');
         return (
           <div key={logged.id} className="flex items-center justify-between gap-3 rounded-control bg-surface-2 px-3 py-1">
-            <span className="text-sm font-semibold">✓ {name}</span>
+            <span className="flex items-center gap-1.5 text-sm font-semibold">
+              <CheckIcon size={16} />
+              {name}
+            </span>
             {open && (
               <button type="button" aria-label={`${t('gym.edit')} ${name}`} onClick={() => onEdit(logged, day)} className="min-h-11 px-2 text-sm font-semibold text-link underline">
                 {t('gym.edit')}

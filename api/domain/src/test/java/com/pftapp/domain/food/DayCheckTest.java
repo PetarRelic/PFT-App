@@ -74,6 +74,23 @@ class DayCheckTest {
     }
 
     @Test
+    @DisplayName("POL-1: a day that is not complete yet is never UNDER_FLOOR, it has room left")
+    void pol1Incomplete() {
+        DayIntake day = DayCheck.of(CAL_B, sum(M3.perServing(), M4.perServing()), DayCheck.Completeness.OPEN);
+
+        assertThat(day.status()).contains(IntakeStatus.ROOM_LEFT);
+        assertThat(day.kcalLeft()).isPositive();
+    }
+
+    @Test
+    @DisplayName("POL-1: a complete day below the floor is UNDER_FLOOR")
+    void pol1Complete() {
+        DayIntake day = DayCheck.of(CAL_B, sum(M3.perServing(), M4.perServing()), DayCheck.Completeness.COMPLETE);
+
+        assertThat(day.status()).contains(IntakeStatus.UNDER_FLOOR);
+    }
+
+    @Test
     @DisplayName("DAY-2: an empty day shows no status")
     void day2Empty() {
         assertThat(DayCheck.of(CAL_A, Nutrients.NONE).status()).isEmpty();

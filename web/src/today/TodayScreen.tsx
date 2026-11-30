@@ -1,19 +1,23 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PlanDay, Today, Workout } from '../api/gymTypes';
-import type { MealDay } from '../api/mealTypes';
-import type { Targets } from '../api/types';
-import { TodayMealsCard } from '../meals/TodayMealsCard';
+import type { MealDay, MealType } from '../api/mealTypes';
+import type { Progress } from '../api/progressTypes';
+import { CheckInCard } from '../progress/CheckInCard';
+import { LogForm } from '../progress/LogForm';
 import type { ProgressApi } from '../progress/progressApi';
-import { TodayProgressCard } from '../progress/TodayProgressCard';
-import { belgradeToday, dayKindOf, dayLabel } from '../workout/gymText';
+import { WaistCard } from '../progress/WaistCard';
+import { belgradeToday, dayLabel } from '../workout/gymText';
 import { LocalWorkoutList } from '../workout/LocalWorkoutList';
 import type { LocalWorkout } from '../workout/localWorkouts';
-import { TargetsCard } from './TargetsCard';
+import { CaloriesCard } from './CaloriesCard';
+import { LoadedCard } from './LoadedCard';
+import { MealsList } from './MealsList';
+import { QuickWeight } from './QuickWeight';
+import { useLoaded } from './useLoaded';
 import { WorkoutCard } from './WorkoutCard';
 
 interface TodayScreenProps {
-  loadTargets: () => Promise<Targets>;
   loadToday: () => Promise<Today>;
   /** Changes when a workout was saved, so today is loaded again. */
   refreshKey: number;
@@ -25,50 +29,100 @@ interface TodayScreenProps {
   onDiscard: (id: string) => void;
   progressApi: ProgressApi;
   loadMealDay: (date: string) => Promise<MealDay>;
-  onOpenMeals: () => void;
+  onOpenMeals: (mealType?: MealType) => void;
+  /** PWA-6: the day of the offline copy; today in Belgrade otherwise. */
+  date?: string;
+  /** PWA-5: offline, nothing can be saved except workouts, which wait on this phone. */
+  readOnly?: boolean;
 }
 
 /**
- * UI-1: today's workout (GYM-02), the workouts kept on this phone (WRK-3 to WRK-5), weight and steps with the check-in
- * (progress UI-3), the meals card (meals UI-9), then the daily targets (GYM-02f).
+ * HOME-01: what to do today. The date line, the calories ring, the workout, the meals, the morning weight, then
+ * the check-in, the waist reminder and workouts kept on this phone when they apply. Each card loads on its own.
  */
-export function TodayScreen({ loadTargets, loadToday, refreshKey, localWorkouts, onStart, onLogOwn, onEdit, onContinue, onDiscard, progressApi, loadMealDay, onOpenMeals }: TodayScreenProps) {
-  const { t, i18n } = useTranslation();
-  const [targets, setTargets] = useState<Targets>();
-  const [today, setToday] = useState<Today>();
-
-  useEffect(() => {
-    let active = true;
-    void loadTargets().then((result) => active && setTargets(result));
-    return () => {
-      active = false;
-    };
-  }, [loadTargets]);
-
-  useEffect(() => {
-    let active = true;
-    void loadToday()
-      .then((result) => active && setToday(result))
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, [loadToday, refreshKey]);
+export function TodayScreen(props: TodayScreenProps) {
+  const { loadToday, refreshKey, localWorkouts, onContinue, onDiscard, progressApi, loadMealDay, onOpenMeals, readOnly = false } = props;
+  const date = props.date ?? belgradeToday();
+  const today = useLoaded(loadToday, [loadToday, refreshKey]);
+  const meals = useLoaded(() => loadMealDay(date), [loadMealDay, date]);
+  const [progressVersion, setProgressVersion] = useState(0);
+  const progress = useLoaded(() => progressApi.getProgress('FOUR_WEEKS'), [progressApi, progressVersion]);
+  const reloadProgress = useCallback(() => setProgressVersion((current) => current + 1), []);
 
   return (
-    <section className="flex flex-col gap-5" aria-labelledby="today-title">
-      <div className="flex flex-col gap-2">
-        <span className="text-sm font-semibold tracking-wider text-link uppercase">{today ? dayLabel(today.date, i18n.language) : t('today.eyebrow')}</span>
-        <h1 id="today-title" className="font-display text-3xl leading-tight font-bold tracking-tight">
-          {t('nav.today')}
-        </h1>
-      </div>
-      {today && <WorkoutCard today={today} onStart={(day) => onStart(day, today.deload)} onLogOwn={onLogOwn} onEdit={onEdit} />}
+    <section className="flex flex-col gap-4" aria-labelledby="today-title">
+      <DateLine today={today.state.status === 'ready' ? today.state.value : undefined} />
+      <LoadedCard loaded={meals.state} onRetry={meals.retry} skeletonClass="h-44">
+        {(day) => <CaloriesCard day={day} />}
+      </LoadedCard>
+      <LoadedCard loaded={today.state} onRetry={today.retry} skeletonClass="h-40">
+        {(value) => <WorkoutCard today={value} onStart={(day) => props.onStart(day, value.deload)} onLogOwn={props.onLogOwn} onEdit={props.onEdit} />}
+      </LoadedCard>
+      <LoadedCard loaded={meals.state} onRetry={meals.retry} skeletonClass="h-64">
+        {(day) => <MealsList day={day} onOpenMeals={onOpenMeals} readOnly={readOnly} />}
+      </LoadedCard>
+      <LoadedCard loaded={progress.state} onRetry={progress.retry} skeletonClass="h-20">
+        {(value) => <ProgressCards progress={value} api={progressApi} onChanged={reloadProgress} readOnly={readOnly} />}
+      </LoadedCard>
       <LocalWorkoutList workouts={localWorkouts} onContinue={onContinue} onDiscard={onDiscard} />
-      <TodayProgressCard api={progressApi} />
-      <TodayMealsCard loadDay={loadMealDay} today={belgradeToday()} onOpen={onOpenMeals} />
-      <h2 className="font-display text-xl font-bold">{t('today.title')}</h2>
-      {targets ? <TargetsCard targets={targets} todayKind={today && dayKindOf(today.day)} /> : <p className="text-muted">{t('common.loading')}</p>}
     </section>
+  );
+}
+
+/** HOME-01a: weekday and date, and the plan week when the plan is on. */
+function DateLine({ today }: { today?: Today }) {
+  const { t, i18n } = useTranslation();
+  const day = dayLabel(today?.date ?? belgradeToday(), i18n.language);
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="text-[13px] font-medium tracking-wider text-muted uppercase">
+        {today?.weekNumber ? t('today.weekLine', { day, week: today.weekNumber }) : day}
+      </span>
+      <h1 id="today-title" tabIndex={-1} className="font-display text-3xl leading-tight font-bold tracking-tight focus:outline-none">
+        {t('nav.today')}
+      </h1>
+    </div>
+  );
+}
+
+/** HOME-01f, HOME-01g: the morning weight (or the full log form), the check-in when it suggests a change, the waist reminder. */
+interface ProgressCardsProps {
+  progress: Progress;
+  api: ProgressApi;
+  onChanged: () => void;
+  readOnly: boolean;
+}
+
+function ProgressCards({ progress, api, onChanged, readOnly }: ProgressCardsProps) {
+  const [logging, setLogging] = useState(false);
+  const { checkIn } = progress;
+
+  async function answer(weekStart: string, accept: boolean) {
+    await api.answerCheckIn(weekStart, accept).catch(() => undefined);
+    onChanged();
+  }
+
+  const closeForm = () => {
+    setLogging(false);
+    onChanged();
+  };
+  return (
+    <>
+      {logging ? (
+        <LogForm
+          today={progress.today}
+          days={progress.days}
+          latestWeightKg={progress.latestWeightKg}
+          save={api.saveDayLog}
+          remove={api.deleteDayLog}
+          onDone={closeForm}
+          onCancel={() => setLogging(false)}
+        />
+      ) : (
+        <QuickWeight progress={progress} save={api.saveDayLog} onSaved={onChanged} onMore={() => setLogging(true)} readOnly={readOnly} />
+      )}
+      {!readOnly && checkIn?.suggestion && <CheckInCard checkIn={checkIn} targetKcal={progress.targetKcal} onAnswer={(accept) => void answer(checkIn.weekStart, accept)} />}
+      {!readOnly && progress.waistDue && !logging && <WaistCard onLog={() => setLogging(true)} />}
+    </>
   );
 }

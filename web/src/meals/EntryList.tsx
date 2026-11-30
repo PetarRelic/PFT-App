@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { CheckIcon } from '../shell/icons';
 import type { EntryChange, FoodEntry } from '../api/mealTypes';
 import { amountText } from './amountText';
 import { MacroLine } from './MacroLine';
@@ -49,8 +50,9 @@ export function EntryList({ entries, canEat, onChange, onRemove }: EntryListProp
                 aria-pressed={entry.eaten}
                 disabled={!canEat && !entry.eaten}
                 onClick={() => change(entry.amount, !entry.eaten)}
-                className="min-h-11 rounded-pill border-2 border-line px-4 text-sm font-semibold aria-pressed:border-good aria-pressed:text-good disabled:opacity-40"
+                className="motion-press inline-flex min-h-11 items-center gap-1.5 rounded-pill border-2 border-line px-4 text-sm font-semibold aria-pressed:border-good aria-pressed:text-good disabled:opacity-40"
               >
+                {entry.eaten && <CheckIcon size={16} />}
                 {entry.eaten ? t('meals.eaten') : t('meals.markEaten')}
               </button>
             </div>

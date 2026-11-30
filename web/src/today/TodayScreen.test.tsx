@@ -1,8 +1,8 @@
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { mealDay } from '../meals/mealsFixtures';
-import { progress, checkIn } from '../progress/progressFixtures';
-import { CAL_A_TARGETS, fakeApi } from '../test/fakeApi';
+import { checkIn, progress } from '../progress/progressFixtures';
+import { fakeApi } from '../test/fakeApi';
 import { renderWithI18n } from '../test/renderWithI18n';
 import { startOwn } from '../workout/draft';
 import { today } from '../workout/gymFixtures';
@@ -10,7 +10,6 @@ import { TodayScreen } from './TodayScreen';
 
 function setUp(overrides: Partial<Parameters<typeof TodayScreen>[0]> = {}) {
   const props = {
-    loadTargets: vi.fn(async () => CAL_A_TARGETS),
     loadToday: vi.fn(async () => today({ deload: true })),
     refreshKey: 0,
     localWorkouts: [],
@@ -24,45 +23,87 @@ function setUp(overrides: Partial<Parameters<typeof TodayScreen>[0]> = {}) {
     onOpenMeals: vi.fn(),
     ...overrides,
   };
-  renderWithI18n(<TodayScreen {...props} />);
-  return props;
+  const view = renderWithI18n(<TodayScreen {...props} />);
+  return { ...props, view };
+}
+
+function follows(first: HTMLElement, second: HTMLElement) {
+  return Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
 }
 
 describe('TodayScreen', () => {
-  it('UI-9: shows the meals card with eaten kcal and protein, and Open meals opens the Meals tab', async () => {
-    const { onOpenMeals } = setUp();
-
-    const card = await screen.findByRole('region', { name: 'Meals today' });
-    expect(await within(card).findByText('640 of 2,210 kcal')).toBeInTheDocument();
-    expect(within(card).getByText('52 of 162 g')).toBeInTheDocument();
-    await userEvent.click(within(card).getByRole('button', { name: 'Open meals' }));
-
-    expect(onOpenMeals).toHaveBeenCalled();
-  });
-
-  it('UI-1, GYM-02f: shows the workout card above the daily targets', async () => {
+  it('HOME-01: shows calories, then the workout, then meals, then the weight entry', async () => {
     setUp();
 
+    const calories = await screen.findByRole('region', { name: 'Calories today' });
     const workout = await screen.findByText('Upper body');
-    const targets = await screen.findByRole('heading', { name: 'Your daily targets' });
-    expect(workout.compareDocumentPosition(targets) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const meals = await screen.findByRole('heading', { name: 'Meals' });
+    const weight = await screen.findByRole('form', { name: 'Quick weight entry' });
+    expect(follows(calories, workout) && follows(workout, meals) && follows(meals, weight)).toBe(true);
   });
 
-  it("GYM-02g: the targets card leads with today's training-day target", async () => {
-    setUp({
-      loadTargets: vi.fn(async () => ({ ...CAL_A_TARGETS, targetKcal: 1790, trainingDay: { ...CAL_A_TARGETS.trainingDay, kcal: 1940 } })),
-    });
+  it('HOME-01a: the date line names the day and the plan week', async () => {
+    setUp();
 
-    expect(await screen.findByRole('group', { name: 'Today, training day' })).toHaveTextContent('1,940');
+    expect(await screen.findByText('Tuesday, December 1 · Week 3')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Today' })).toBeInTheDocument();
   });
 
-  it('GYM-02g: a day with no session is a rest day for the targets card', async () => {
-    setUp({
-      loadTargets: vi.fn(async () => ({ ...CAL_A_TARGETS, targetKcal: 1790, restDay: { ...CAL_A_TARGETS.restDay, kcal: 1680 } })),
-      loadToday: vi.fn(async () => today({ day: { date: '2026-12-01', status: 'REST', workouts: [] } })),
-    });
+  it('HOME-01a: without the plan the week is left out', async () => {
+    setUp({ loadToday: vi.fn(async () => today({ followPlan: false, weekNumber: undefined })) });
 
-    expect(await screen.findByRole('group', { name: 'Today, rest day' })).toHaveTextContent('1,680');
+    expect(await screen.findByText('Tuesday, December 1')).toBeInTheDocument();
+  });
+
+  it('HOME-01b: the ring counts what was eaten today', async () => {
+    setUp();
+
+    expect(await screen.findByRole('img', { name: '640 of 2,210 kcal eaten, 1,570 left' })).toBeInTheDocument();
+  });
+
+  it('HOME-01h: the targets card is no longer on Today', async () => {
+    setUp();
+
+    await screen.findByText('Upper body');
+    expect(screen.queryByRole('heading', { name: 'Your daily targets' })).not.toBeInTheDocument();
+  });
+
+  it('HOME-01e: Pick on an empty slot opens Meals on that slot', async () => {
+    const { onOpenMeals } = setUp();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Pick Dinner' }));
+
+    expect(onOpenMeals).toHaveBeenCalledWith('DINNER');
+  });
+
+  it('HOME-01i: a card that fails offers Try again, and the other cards still work', async () => {
+    const loadMealDay = vi.fn().mockRejectedValueOnce(new Error('down')).mockResolvedValue(mealDay());
+    setUp({ loadMealDay });
+
+    expect(await screen.findByText('Upper body')).toBeInTheDocument();
+    const tries = await screen.findAllByRole('button', { name: 'Try again' });
+    expect(tries.length).toBeGreaterThan(0);
+    await userEvent.click(tries[0] as HTMLElement);
+
+    expect(await screen.findByRole('region', { name: 'Calories today' })).toBeInTheDocument();
+  });
+
+  it('HOME-01i: a card shows a busy skeleton while it loads', async () => {
+    setUp({ loadMealDay: vi.fn(() => new Promise<never>(() => undefined)) });
+
+    await screen.findByText('Upper body');
+    expect(screen.getAllByLabelText('Loading').length).toBeGreaterThan(0);
+  });
+
+  it('PERF-7: after 3 seconds without an answer it says the server is waking', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    setUp({ loadToday: vi.fn(() => new Promise<never>(() => undefined)) });
+    await screen.findAllByLabelText('Loading');
+
+    act(() => vi.advanceTimersByTime(3000));
+
+    expect(await screen.findByText('Waking the server, this can take up to a minute.')).toBeInTheDocument();
+    vi.useRealTimers();
   });
 
   it('GYM-02d: starts the session with the deload week mark', async () => {
@@ -73,29 +114,32 @@ describe('TodayScreen', () => {
     expect(onStart).toHaveBeenCalledWith(today().day, true);
   });
 
-  it('WRK-4: lists the workouts kept on this phone', async () => {
+  it('HOME-01g, WRK-4: lists the workouts kept on this phone', async () => {
     setUp({ localWorkouts: [{ owner: 'petar@mail.com', state: 'open', draft: startOwn('w-1', '2026-12-01') }] });
 
     expect(await screen.findByText('Not finished yet')).toBeInTheDocument();
   });
 
-  it("UI-3: shows today's weight and steps against the step target", async () => {
-    setUp();
-
-    expect(await screen.findByText('95 kg')).toBeInTheDocument();
-    expect(screen.getByText('6,500 of 8,000 steps')).toBeInTheDocument();
-  });
-
-  it('UI-3: without a weight today it offers to log one', async () => {
+  it("HOME-01f: saving the morning weight reloads today's progress", async () => {
     const progressApi = fakeApi({ getProgress: vi.fn(async () => progress({ days: [] })) });
     setUp({ progressApi });
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Log weight' }));
+    await userEvent.type(await screen.findByLabelText('Morning weight'), '94.6');
+    await userEvent.click(within(screen.getByRole('form', { name: 'Quick weight entry' })).getByRole('button', { name: 'Save' }));
 
-    expect(screen.getByLabelText('Weight')).toBeInTheDocument();
+    expect(progressApi.saveDayLog).toHaveBeenCalledWith('2026-12-01', { weightKg: 94.6 });
+    await vi.waitFor(() => expect(progressApi.getProgress).toHaveBeenCalledTimes(2));
   });
 
-  it('PROG-04a: shows the check-in suggestion on Today', async () => {
+  it('HOME-01f: Steps and waist opens the full log form', async () => {
+    setUp();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Steps and waist' }));
+
+    expect(screen.getByLabelText('Steps')).toBeInTheDocument();
+  });
+
+  it('HOME-01g, PROG-04a: shows the check-in suggestion on Today', async () => {
     const suggestion = { kcalChange: 100, stepChange: 0, targetKcal: 2310, stepTarget: 8000 };
     const progressApi = fakeApi({ getProgress: vi.fn(async () => progress({ checkIn: checkIn({ result: 'TOO_FAST', suggestion }) })) });
     setUp({ progressApi });
@@ -103,10 +147,16 @@ describe('TodayScreen', () => {
     expect(await screen.findByText('Eat 100 kcal more: 2,310 kcal a day.')).toBeInTheDocument();
   });
 
-  it('UI-3: a check-in with nothing to change stays on Progress only', async () => {
+  it('HOME-01g: a check-in with nothing to change stays on Progress only', async () => {
     setUp({ progressApi: fakeApi({ getProgress: vi.fn(async () => progress({ checkIn: checkIn() })) }) });
 
-    await screen.findByText('95 kg');
+    await screen.findByLabelText('Morning weight');
     expect(screen.queryByText(/On track/)).not.toBeInTheDocument();
+  });
+
+  it('HOME-01g, PROG-05b: shows the waist reminder when it is due', async () => {
+    setUp({ progressApi: fakeApi({ getProgress: vi.fn(async () => progress({ waistDue: true })) }) });
+
+    expect(await screen.findByRole('region', { name: 'Measure your waist this week' })).toBeInTheDocument();
   });
 });

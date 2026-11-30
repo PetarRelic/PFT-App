@@ -16,8 +16,15 @@ import { useMealDay } from './useMealDay';
 
 type OpenSheet = { kind: 'meal'; meal: SuggestedMeal } | { kind: 'food' };
 
+interface MealsScreenProps {
+  api: MealsApi;
+  today: string;
+  /** HOME-01e: the slot picked on Today. */
+  initialSlot?: MealType;
+}
+
 /** UI-6 to UI-8: one day of meals, its suggestions, and my meals and templates. */
-export function MealsScreen({ api, today }: { api: MealsApi; today: string }) {
+export function MealsScreen({ api, today, initialSlot }: MealsScreenProps) {
   const { t } = useTranslation();
   const [date, setDate] = useState(today);
   const [managing, setManaging] = useState(false);
@@ -39,7 +46,7 @@ export function MealsScreen({ api, today }: { api: MealsApi; today: string }) {
       <DayPicker date={date} today={day?.today ?? today} onChange={setDate} />
       {!day && !failed && <p className="text-muted">{t('common.loading')}</p>}
       {failed && <p className="text-sm text-link">{t('common.unknownError')}</p>}
-      {day && <MealDayView key={day.date} day={day} api={api} onChanged={reload} />}
+      {day && <MealDayView key={day.date} day={day} api={api} onChanged={reload} initialSlot={date === today ? initialSlot : undefined} />}
     </section>
   );
 }
@@ -63,11 +70,12 @@ interface MealDayViewProps {
   day: MealDay;
   api: MealsApi;
   onChanged: () => void;
+  initialSlot?: MealType;
 }
 
-function MealDayView({ day, api, onChanged }: MealDayViewProps) {
+function MealDayView({ day, api, onChanged, initialSlot }: MealDayViewProps) {
   const { t, i18n } = useTranslation();
-  const [chosen, setChosen] = useState<MealType>();
+  const [chosen, setChosen] = useState<MealType | undefined>(initialSlot);
   const [sheet, setSheet] = useState<OpenSheet>();
   const [suggestions, setSuggestions] = useState<MealSuggestions>();
   const [problem, setProblem] = useState(false);

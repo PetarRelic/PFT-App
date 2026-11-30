@@ -58,7 +58,7 @@ function SuggestionCard({ meal, mealType, lowCarb, onOpen, onAdd }: SuggestionCa
     <article className="flex items-center gap-3 rounded-card bg-surface py-3.5 pr-3.5 pl-4">
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <div className="flex flex-wrap items-center gap-2">
-          <span className={`rounded-control px-2 py-0.5 text-xs font-semibold ${meal.fits ? 'bg-good/15 text-good' : 'bg-tint text-link'}`}>
+          <span className={`rounded-control px-2 py-0.5 text-xs font-semibold ${meal.fits ? 'bg-good/15 text-ink' : 'bg-tint text-link'}`}>
             {meal.fits ? t('meals.suggestions.fits') : t('meals.suggestions.over', { kcal: number(meal.kcalOver) })}
           </span>
           {lowCarb && meal.carbsOver > 0 && <span className="text-xs font-semibold text-carbs">{t('meals.suggestions.carbsOver', { grams: number(meal.carbsOver) })}</span>}

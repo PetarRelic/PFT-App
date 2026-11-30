@@ -1,19 +1,16 @@
-import type { TFunction } from 'i18next';
 import { useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ApiError } from '../api/ApiError';
 import type { ChartDay, DayLog, DayLogRequest } from '../api/progressTypes';
 import { Button } from '../ui/Button';
 import { NumberField } from '../ui/fields';
 import { formatDate, parseDecimal, toInputText } from '../ui/numbers';
+import { errorsFrom, FIELDS, type LogErrors as Errors } from './logErrors';
 import { daysBack } from './progressText';
 
 /** PROG-01b. */
 const DAYS_BACK = 30;
-const FIELDS = ['weightKg', 'waistCm', 'steps'] as const;
 type Field = (typeof FIELDS)[number];
 type Texts = Record<Field, string>;
-type Errors = Partial<Record<Field | 'form', string>>;
 
 interface LogFormProps {
   today: string;
@@ -135,24 +132,4 @@ function requestOf(texts: Texts): DayLogRequest {
   if (waistCm !== undefined) request.waistCm = waistCm;
   if (steps !== undefined) request.steps = Math.round(steps);
   return request;
-}
-
-function errorsFrom(error: unknown, t: TFunction): Errors {
-  if (!(error instanceof ApiError)) {
-    return { form: t('common.unknownError') };
-  }
-  if (error.code === 'NETWORK') {
-    return { form: t('common.networkError') };
-  }
-  const errors: Errors = {};
-  for (const problem of error.errors) {
-    if (problem.rule === 'OUT_OF_RANGE' && FIELDS.includes(problem.field as Field)) {
-      errors[problem.field as Field] = t('progress.form.range', { min: problem.min, max: problem.max });
-    } else if (problem.rule === 'DATE_OUT_OF_RANGE') {
-      errors.form = t('progress.form.tooOld');
-    } else if (problem.rule === 'NOTHING_TO_SAVE') {
-      errors.form = t('progress.form.nothing');
-    }
-  }
-  return Object.keys(errors).length > 0 ? errors : { form: t('common.unknownError') };
 }

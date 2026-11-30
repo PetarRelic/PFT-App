@@ -1,7 +1,6 @@
 {
   "app": {
-    "name": "PFT",
-    "tagline": "Personal fitness trainer"
+    "name": "PFT"
   },
   "language": {
     "switch": "Srpski"
@@ -217,11 +216,41 @@
     "plan": "Plan",
     "meals": "Meals",
     "progress": "Progress",
-    "profile": "Profile"
+    "profile": "Profile",
+    "skip": "Skip to content",
+    "label": "Main"
   },
   "today": {
-    "eyebrow": "Today",
-    "title": "Your daily targets"
+    "weekLine": "{{day}} · Week {{week}}",
+    "calories": {
+      "label": "Calories today",
+      "left": "kcal left",
+      "over": "kcal over",
+      "alt": "{{eaten}} of {{target}} kcal eaten, {{left}} left",
+      "altOver": "{{eaten}} of {{target}} kcal eaten, {{over}} over",
+      "grams": "{{eaten}} / {{target}} g"
+    },
+    "meals": {
+      "title": "Meals",
+      "add": "Add meal",
+      "state": {
+        "eaten": "eaten",
+        "planned": "planned",
+        "empty": "not planned yet"
+      },
+      "pickFrom": "Pick from {{kcal}} kcal left",
+      "pick": "Pick",
+      "pickLabel": "Pick {{meal}}"
+    },
+    "weight": {
+      "label": "Morning weight",
+      "saved": "Saved",
+      "more": "Steps and waist",
+      "entry": "Quick weight entry"
+    },
+    "failed": "Couldn't load this.",
+    "retry": "Try again",
+    "waking": "Waking the server, this can take up to a minute."
   },
   "profile": {
     "title": "Profile",
@@ -239,7 +268,8 @@
     "deleteBody": "This deletes your account and all your data, and logs you out everywhere. It cannot be undone.",
     "deleteConfirm": "Type your email to confirm",
     "delete": "Delete my account",
-    "deleted": "Your account and data were deleted."
+    "deleted": "Your account and data were deleted.",
+    "targets": "Your targets"
   },
   "gym": {
     "session": {
@@ -288,7 +318,10 @@
       "nothingYet": "Nothing logged today yet.",
       "deload": "Deload week: fewer sets, lighter weights and more reps in reserve.",
       "start": "Start",
-      "continue": "Continue"
+      "continue": "Continue",
+      "place": "Training day · {{number}} of {{count}}",
+      "length": "{{exercises}} exercises · about {{minutes}} min",
+      "badge": "+{{kg}} kg on {{exercise}}"
     },
     "plan": {
       "title": "Plan",
@@ -502,14 +535,6 @@
       },
       "withinTargetValue": "{{days}} of 7 days ({{logged}} logged)",
       "noFood": "No food logged this week"
-    },
-    "today": {
-      "title": "Weight and steps",
-      "weight": "Weight today",
-      "logWeight": "Log weight",
-      "steps": "{{steps}} of {{target}} steps",
-      "noSteps": "Steps: {{target}} a day",
-      "edit": "Edit today"
     }
   },
   "meals": {
@@ -561,7 +586,7 @@
     "less": "Less of {{name}}",
     "more": "More of {{name}}",
     "remove": "Remove {{name}}",
-    "eaten": "Eaten ✓",
+    "eaten": "Eaten",
     "markEaten": "Mark eaten",
     "allergenWarning": "Has one of your allergens",
     "problem": "That could not be saved. Check the day and the amount.",
@@ -626,16 +651,23 @@
       "gramsOf": "Grams of {{name}}",
       "addFood": "Add a food",
       "perServing": "One serving"
+    }
+  },
+  "offline": {
+    "since": "Offline, showing data from {{time}}",
+    "lastSeen": "Offline, showing {{day}} as last seen",
+    "needsConnection": "Needs a connection"
+  },
+  "pwa": {
+    "install": {
+      "title": "Install the app",
+      "button": "Install the app",
+      "why": "Open PFT from your home screen, even without a network.",
+      "ios": "On iPhone: tap Share, then Add to Home Screen."
     },
-    "today": {
-      "title": "Meals today",
-      "eaten": "Eaten",
-      "planned": "Planned",
-      "protein": "Protein eaten",
-      "ofTarget": "{{value}} of {{target}} kcal",
-      "kcal": "{{value}} kcal",
-      "grams": "{{value}} of {{target}} g",
-      "open": "Open meals"
+    "update": {
+      "ready": "New version ready",
+      "reload": "Reload"
     }
   }
 }

@@ -56,6 +56,11 @@ export function belgradeToday(now: Date = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: USERS_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
 }
 
+/** PWA-5: a time of day in Belgrade, such as 08:14. */
+export function belgradeTime(instant: string): string {
+  return new Intl.DateTimeFormat('en-GB', { timeZone: USERS_ZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(instant));
+}
+
 /** GYM-03g, GYM-03h: a day's workout can be logged or corrected up to 7 days after it. */
 export function isStillOpen(date: string, today: string): boolean {
   return date >= daysBefore(today, LOG_DAYS_BACK) && date <= today;

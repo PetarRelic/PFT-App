@@ -13,7 +13,7 @@ interface AuthScreenProps {
 }
 
 const inputClass =
-  'h-13 w-full rounded-control border border-line bg-surface-2 px-4 text-base text-ink outline-none focus-visible:border-accent';
+  'h-13 w-full rounded-control border border-line bg-surface-2 px-4 text-base text-ink';
 
 /** ACC-01 sign up and ACC-02 log in, with the disclaimer linked from sign-up (PRF-06c). */
 export function AuthScreen({ signUp, logIn }: AuthScreenProps) {
