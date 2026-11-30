@@ -47,7 +47,9 @@
       "TOO_MANY_ATTEMPTS": "Previše pokušaja. Pokušaj ponovo za 15 minuta",
       "emailFormat": "Unesi ispravan imejl",
       "passwordLength": "Lozinka mora imati od {{min}} do {{max}} znakova"
-    }
+    },
+    "andThe": "i",
+    "privacyLink": "obaveštenje o privatnosti"
   },
   "onboarding": {
     "stepOf": "Korak {{step}} od {{total}}",
@@ -269,7 +271,15 @@
     "deleteConfirm": "Upiši svoj imejl da potvrdiš",
     "delete": "Obriši moj nalog",
     "deleted": "Tvoj nalog i podaci su obrisani.",
-    "targets": "Tvoji ciljevi"
+    "targets": "Tvoji ciljevi",
+    "yourData": {
+      "title": "Tvoji podaci",
+      "body": "Jedan fajl sa tvojim profilom, treninzima, težinom, obrocima i nedeljnim proverama.",
+      "download": "Preuzmi moje podatke",
+      "preparing": "Pripremam…",
+      "failed": "Preuzimanje nije uspelo. Pokušaj ponovo",
+      "privacyLink": "Obaveštenje o privatnosti"
+    }
   },
   "gym": {
     "session": {
@@ -668,6 +678,40 @@
     "update": {
       "ready": "Nova verzija je spremna",
       "reload": "Učitaj ponovo"
+    }
+  },
+  "privacy": {
+    "title": "Privatnost",
+    "updated": "Poslednja izmena 30. novembra 2026.",
+    "back": "Nazad u aplikaciju",
+    "intro": "PFT je mala aplikacija napravljena za njenog vlasnika i nekoliko prijatelja. Ova stranica jednostavnim rečima kaže šta aplikacija čuva o tebi i šta možeš s tim da uradiš.",
+    "stored": {
+      "title": "Šta čuvamo",
+      "body": "Tvoj imejl i lozinku (lozinku samo kao šifrovani heš koji niko ne može da pročita), tvoje odgovore iz upitnika (pol, datum rođenja, visina, težina, aktivnost, cilj, dani treninga, izbor hrane, alergije, zdravstvena stanja i prihvaćeno odricanje od odgovornosti), tvoje ciljeve, treninge i serije, sopstvene vežbe, dnevnu težinu, struk i korake, odgovore na nedeljne provere, unose hrane, sopstvene obroke i šablone dana."
+    },
+    "why": {
+      "title": "Zašto",
+      "body": "Samo da bi aplikacija izračunala tvoj kalorijski cilj i plan treninga, predložila obroke i pokazala tvoj napredak. Ništa se ne prodaje, ne deli i ne koristi ni za šta drugo."
+    },
+    "where": {
+      "title": "Gde se čuva",
+      "body": "Baza podataka je kod Neon-a, a server aplikacije kod Render-a, oba u Frankfurtu u EU. Sav saobraćaj je šifrovan (HTTPS). Aplikacija na tvom telefonu čuva i kopiju današnjeg ekrana i treninge koji još nisu poslati, dok se ne odjaviš."
+    },
+    "who": {
+      "title": "Ko može da vidi",
+      "body": "Samo ti, preko svog naloga. Vlasnik aplikacije može da pristupi bazi da bi popravio probleme i gleda tvoje podatke samo kad je to potrebno."
+    },
+    "howLong": {
+      "title": "Koliko dugo",
+      "body": "Dok ne obrišeš nalog. Brisanje odmah uklanja tvoje podatke. Nedeljna šifrovana rezervna kopija može da ih sadrži još do 90 dana, a zatim se automatski briše."
+    },
+    "rights": {
+      "title": "Tvoja prava",
+      "body": "U svakom trenutku možeš da preuzmeš sve svoje podatke (Profil, Tvoji podaci) i da obrišeš nalog (Profil, Obriši nalog). Za sve ostalo, na primer ispravku podataka, obrati se osobi koja ti je preporučila aplikaciju."
+    },
+    "trackers": {
+      "title": "Bez reklama i praćenja",
+      "body": "Aplikacija nema reklame, analitiku ni alate za praćenje trećih strana. Ne učitava ništa sa drugih sajtova, a tvoj pregledač dobija uputstvo da odbije sve što to pokuša."
     }
   }
 }

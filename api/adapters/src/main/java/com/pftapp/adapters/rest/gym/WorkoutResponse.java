@@ -13,7 +13,7 @@ import java.util.UUID;
 public record WorkoutResponse(UUID id, LocalDate date, SessionType sessionType, Instant finishedAt, boolean late,
                               boolean deload, List<LoggedExerciseDto> exercises) {
 
-    static WorkoutResponse from(Workout workout) {
+    public static WorkoutResponse from(Workout workout) {
         return new WorkoutResponse(workout.id(), workout.date(), workout.sessionType().orElse(null), workout.finishedAt(),
                 workout.late(), workout.deload(), workout.exercises().stream().map(LoggedExerciseDto::from).toList());
     }

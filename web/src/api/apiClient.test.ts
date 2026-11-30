@@ -119,4 +119,41 @@ describe('apiClient', () => {
 
     expect(authHeader(calls.find((call) => call.path === '/api/me'))).toBeUndefined();
   });
+
+  it('DAT-11, PRIV-01b: the export is downloaded as a file named by the server', async () => {
+    const { fetcher, calls } = fakeFetch({
+      '/api/auth/login': [json(200, { accessToken: 'token-1' })],
+      '/api/me/export': [
+        new Response('{"formatVersion":1}', {
+          status: 200,
+          headers: {
+            'Content-Type': 'application/json',
+            'Content-Disposition': 'attachment; filename="pft-export-2026-12-01.json"',
+          },
+        }),
+      ],
+    });
+    const api = createApiClient(fetcher);
+    await api.logIn('petar@mail.com', 'squat-every-day');
+
+    const file = await api.exportMyData();
+
+    expect(authHeader(calls[1])).toBe('Bearer token-1');
+    expect(file.fileName).toBe('pft-export-2026-12-01.json');
+    expect(await file.content.text()).toBe('{"formatVersion":1}');
+  });
+
+  it('PRIV-01b: without a file name from the server the export is still named pft-export.json', async () => {
+    const { fetcher } = fakeFetch({ '/api/me/export': [json(200, { formatVersion: 1 })] });
+
+    const file = await createApiClient(fetcher).exportMyData();
+
+    expect(file.fileName).toBe('pft-export.json');
+  });
+
+  it('PRIV-01h: a failed export is an error, not a file', async () => {
+    const { fetcher } = fakeFetch({});
+
+    await expect(createApiClient(fetcher).exportMyData()).rejects.toMatchObject({ code: 'NETWORK' });
+  });
 });

@@ -14,7 +14,7 @@ import java.util.TreeSet;
 public record FoodDto(DietType dietType, Set<Allergen> allergies, Set<FoodGroup> dislikedGroups, Integer mealsPerDay,
                       CarbStyle carbStyle, Set<String> dislikedFoods, Set<String> exceptions) {
 
-    static FoodDto from(FoodChoice food) {
+    public static FoodDto from(FoodChoice food) {
         return new FoodDto(food.dietType(), new TreeSet<>(food.allergies()), new TreeSet<>(food.dislikedGroups()),
                 food.mealsPerDay(), food.carbStyle(), new TreeSet<>(food.dislikedFoods()),
                 new TreeSet<>(food.exceptions()));

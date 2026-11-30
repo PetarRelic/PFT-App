@@ -72,3 +72,24 @@ The API tests use Testcontainers when Docker runs. Without Docker, point them at
    - `pft-api`: `DATABASE_URL` = `jdbc:postgresql://<neon-host>/pft?sslmode=require`, `DATABASE_USERNAME`, `DATABASE_PASSWORD`, `WEB_ALLOWED_ORIGINS` = the `pft-web` URL. Render generates `JWT_SECRET` itself.
    - `pft-web` needs nothing: it forwards `/api/*` to `pft-api` (AUT-6), so the login cookie stays on the web's own address.
 4. Render deploys `main` after the CI checks pass. The free API sleeps when idle, so the first call can take about a minute.
+5. Before a deploy that adds a database migration (a new file in `api/adapters/src/main/resources/db/migration`),
+   run the backup by hand first (BAK-5): GitHub > Actions > Database backup > Run workflow.
+
+## Backups
+
+A GitHub Actions workflow (`.github/workflows/backup.yml`) dumps the production database every Monday night,
+encrypts it and keeps it for 90 days (BAK-1 to BAK-3). Neon's free plan can only go back 6 hours, so this is the
+copy to use when a mistake is found later. Set it up once in GitHub > Settings > Secrets and variables > Actions:
+
+- `BACKUP_DATABASE_URL`: the Neon connection string from Neon > Connect, in the form
+  `postgresql://<user>:<password>@<host>/pft?sslmode=require` (not the `jdbc:` form Render uses).
+- `BACKUP_PASSPHRASE`: a long passphrase. Keep it in your password manager too: without it no backup can be read.
+
+### Restore a backup
+
+1. GitHub > Actions > Database backup > pick a run > download the `pft-backup-<date>` artifact and unzip it.
+2. Decrypt it (Git for Windows includes `gpg`): `gpg --output backup.dump --decrypt pft-backup-<date>.dump.gpg`
+3. Into the local Docker database (a drill, BAK-4): `docker compose up -d`, then
+   `pg_restore --clean --if-exists --no-owner --dbname postgresql://pft:pft@localhost:5433/pft backup.dump`
+4. Into production, only after a real loss: the same `pg_restore` with the Neon connection string. Take a fresh
+   backup first, so the restore itself can be undone.

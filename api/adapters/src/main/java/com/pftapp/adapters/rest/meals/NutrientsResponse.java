@@ -3,7 +3,7 @@ package com.pftapp.adapters.rest.meals;
 import com.pftapp.domain.food.Nutrients;
 
 /** Nutrients rounded to 0.1 (contract schema Nutrients). */
-record NutrientsResponse(double kcal, double proteinG, double fatG, double carbsG, double fiberG) {
+public record NutrientsResponse(double kcal, double proteinG, double fatG, double carbsG, double fiberG) {
 
     static NutrientsResponse from(Nutrients n) {
         return new NutrientsResponse(tenth(n.kcal()), tenth(n.proteinG()), tenth(n.fatG()), tenth(n.carbsG()),

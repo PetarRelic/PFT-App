@@ -1,0 +1,50 @@
+Milestone 7: Today, install and offline, motion, accessibility and speed
+
+Today (HOME-01, DAT-1, POL-1)
+- Today leads with a date line and plan week, a calories ring with macro
+  bars, the workout card ("Training day · 2 of 4", length, weight badge),
+  a meals list with Pick links and a quick morning weight entry.
+- Each card loads on its own, with a skeleton, a "Try again" box and a
+  "Waking the server" note after 3 s.
+- /api/plan/today adds weekNumber, sessionOfWeek, sessionsInWeek and
+  sessionMinutes. The under-floor warning shows only for a complete day.
+- The targets card moves to Profile as "Your targets".
+
+Look and motion (LOOK, MOT)
+- Slim header, bottom tab bar with icons, skip link, stroke check icons.
+- Motion tokens: press, screen enter with stagger, ring and bar fill,
+  sheet slide, tick pop. Motion uses only transform, opacity and the
+  ring's stroke, and stops with reduced motion.
+
+Accessibility (A11Y, E2E-14)
+- axe checks (WCAG 2.2 AA) on every screen in light and dark, and a
+  keyboard-only morning routine. New focus colour #DD4E14, light carbs
+  #8F5D00 for contrast. Sheets trap focus, close on Escape and return
+  focus. Each screen's title takes focus on tab change.
+
+Install and offline (PWA, E2E-13)
+- Manifest, icons, a hand-written service worker that caches the app
+  shell (never /api), Install the app in Profile, a "New version ready"
+  bar that never reloads by itself.
+- The last copy of Today is kept on the phone per account. Offline, Today
+  opens from it, today's workout can be logged, and it is sent when the
+  connection comes back.
+
+Speed (PERF, E2E-15)
+- Plan, Meals, Progress, Profile, Workout and the questionnaire load on
+  demand and are prefetched after Today. The build fails if the start
+  JavaScript grows over 170 KB compressed (now 122 KB). Shared code is one
+  file, so the start needs three scripts instead of a dozen.
+- Fonts ship Latin and Latin Extended only, the two used first are
+  preloaded.
+- Playwright checks Today shows real data within 2 s on throttled 4G, and
+  Lighthouse (phone) scores 90+ on login and Today. Both run in CI after
+  the journeys, and the Lighthouse reports are kept as a CI artifact.
+- An API test seeds a year of data and checks each Today request answers
+  in under 300 ms at the 95th percentile.
+
+Removed: TodayMealsCard and TodayProgressCard (replaced by the new Today).
+New dev dependencies: @axe-core/playwright 4.14.0, lighthouse 13.6.0.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01C5PrKRac98rWKh5yhKu4Fv

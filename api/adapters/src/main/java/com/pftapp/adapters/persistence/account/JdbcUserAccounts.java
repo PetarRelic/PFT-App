@@ -19,7 +19,8 @@ public class JdbcUserAccounts implements UserAccounts {
     private static final RowMapper<UserAccount> ACCOUNT = (rs, row) -> new UserAccount(
             new UserId(rs.getObject("id", UUID.class)),
             new EmailAddress(rs.getString("email")),
-            rs.getString("password_hash"));
+            rs.getString("password_hash"),
+            rs.getTimestamp("created_at").toInstant());
 
     private final JdbcClient jdbc;
 
@@ -29,7 +30,7 @@ public class JdbcUserAccounts implements UserAccounts {
 
     @Override
     public UserAccount create(EmailAddress email, String passwordHash, Instant createdAt) {
-        UserAccount account = new UserAccount(new UserId(UUID.randomUUID()), email, passwordHash);
+        UserAccount account = new UserAccount(new UserId(UUID.randomUUID()), email, passwordHash, createdAt);
         try {
             jdbc.sql("INSERT INTO user_account (id, email, password_hash, created_at) VALUES (?, ?, ?, ?)")
                     .params(account.id().value(), email.value(), passwordHash, Timestamp.from(createdAt))
@@ -42,7 +43,7 @@ public class JdbcUserAccounts implements UserAccounts {
 
     @Override
     public Optional<UserAccount> findByEmail(EmailAddress email) {
-        return jdbc.sql("SELECT id, email, password_hash FROM user_account WHERE email = ?")
+        return jdbc.sql("SELECT id, email, password_hash, created_at FROM user_account WHERE email = ?")
                 .param(email.value())
                 .query(ACCOUNT)
                 .optional();
@@ -50,7 +51,7 @@ public class JdbcUserAccounts implements UserAccounts {
 
     @Override
     public Optional<UserAccount> findById(UserId id) {
-        return jdbc.sql("SELECT id, email, password_hash FROM user_account WHERE id = ?")
+        return jdbc.sql("SELECT id, email, password_hash, created_at FROM user_account WHERE id = ?")
                 .param(id.value())
                 .query(ACCOUNT)
                 .optional();

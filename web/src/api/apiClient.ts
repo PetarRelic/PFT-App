@@ -46,6 +46,7 @@ export interface PftApi {
   logIn(email: string, password: string): Promise<void>;
   logOut(): Promise<void>;
   deleteAccount(confirmEmail: string): Promise<void>;
+  exportMyData(): Promise<ExportFile>;
   getAccount(): Promise<Account>;
   getProfile(): Promise<ProfileAnswers>;
   saveBody(body: BodyData): Promise<ProfileAnswers>;
@@ -89,6 +90,20 @@ export interface PftApi {
   deleteMealTemplate(dayKind: DayKind): Promise<void>;
 }
 
+/** PRIV-01: the downloaded file with everything the app stores about me. */
+export interface ExportFile {
+  fileName: string;
+  content: Blob;
+}
+
+const EXPORT_FALLBACK_NAME = 'pft-export.json';
+
+/** PRIV-01b: the name the server gave in Content-Disposition, or a plain one. */
+function fileNameOf(response: Response): string {
+  const disposition = response.headers.get('Content-Disposition') ?? '';
+  return /filename="([^"]+)"/.exec(disposition)?.[1] ?? EXPORT_FALLBACK_NAME;
+}
+
 /** Workouts between two days (oldest first), or the latest ones (newest first). */
 export type WorkoutRange = { from: string; to: string } | { latest: number };
 
@@ -106,6 +121,17 @@ export function createApiClient(fetcher: typeof fetch = fetch.bind(globalThis)):
   let refreshing: Promise<boolean> | null = null;
 
   async function send<T>(method: Method, path: string, body?: unknown, mayRefresh = true): Promise<T> {
+    const response = await call(method, path, body, mayRefresh);
+    return (response.status === 204 ? undefined : await response.json()) as T;
+  }
+
+  async function download(path: string): Promise<ExportFile> {
+    const response = await call('GET', path);
+    return { fileName: fileNameOf(response), content: await response.blob() };
+  }
+
+  /** A successful response, after one session refresh on a 401; otherwise an ApiError. */
+  async function call(method: Method, path: string, body?: unknown, mayRefresh = true): Promise<Response> {
     let response: Response;
     try {
       response = await fetcher(path, {
@@ -121,12 +147,12 @@ export function createApiClient(fetcher: typeof fetch = fetch.bind(globalThis)):
       throw new ApiError(0, 'NETWORK');
     }
     if (response.status === 401 && mayRefresh && !path.startsWith('/api/auth/') && (await refresh())) {
-      return send<T>(method, path, body, false);
+      return call(method, path, body, false);
     }
     if (!response.ok) {
       throw await apiErrorFrom(response);
     }
-    return (response.status === 204 ? undefined : await response.json()) as T;
+    return response;
   }
 
   function refresh(): Promise<boolean> {
@@ -165,6 +191,7 @@ export function createApiClient(fetcher: typeof fetch = fetch.bind(globalThis)):
       await send<undefined>('POST', '/api/me/deletion', { confirmEmail });
       accessToken = null;
     },
+    exportMyData: () => download('/api/me/export'),
     getAccount: () => send('GET', '/api/me'),
     getProfile: () => send('GET', '/api/profile'),
     saveBody: (body) => send('PUT', '/api/profile/body', body),

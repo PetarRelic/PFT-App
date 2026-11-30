@@ -209,4 +209,12 @@ describe('App', () => {
       await vi.waitFor(async () => expect(await todayCache.load()).toBeUndefined());
     });
   });
+
+  it('PRIV-02b, UI-2: /privacy opens the privacy notice without logging in', async () => {
+    const api = fakeApi();
+    await renderWithI18n(<App workoutStore={memoryStore()} api={api} loadApiStatus={up} path="/privacy" />);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Privacy' })).toBeInTheDocument();
+    expect(api.restoreSession).not.toHaveBeenCalled();
+  });
 });

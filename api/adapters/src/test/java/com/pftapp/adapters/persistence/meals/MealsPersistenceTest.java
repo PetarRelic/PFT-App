@@ -68,6 +68,19 @@ class MealsPersistenceTest {
     }
 
     @Test
+    @DisplayName("PRIV-01c, PRIV-01e: all of a user's entries, oldest day first, and none of another user's")
+    void allEntries() {
+        JdbcFoodEntries entries = new JdbcFoodEntries(jdbc);
+        FoodEntry breakfast = entry(DAY, MealType.BREAKFAST, EntryKind.RECIPE, "protein-tortilla-eggs", 1);
+        FoodEntry lastWeek = entry(DAY.minusDays(7), MealType.DINNER, EntryKind.FOOD, "greek-yogurt", 150);
+        entries.save(user, breakfast);
+        entries.save(user, lastWeek);
+        entries.save(other, entry(DAY, MealType.LUNCH, EntryKind.FOOD, "greek-yogurt", 100));
+
+        assertThat(entries.all(user)).containsExactly(lastWeek, breakfast);
+    }
+
+    @Test
     @DisplayName("DAT-9: another user can't read, change or delete an entry")
     void entriesArePrivate() {
         JdbcFoodEntries entries = new JdbcFoodEntries(jdbc);

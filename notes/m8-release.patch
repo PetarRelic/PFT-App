@@ -1,0 +1,2601 @@
+diff --git a/.github/workflows/backup.yml b/.github/workflows/backup.yml
+new file mode 100644
+index 0000000..7ca035d
+--- /dev/null
++++ b/.github/workflows/backup.yml
+@@ -0,0 +1,60 @@
++# BAK-1 to BAK-3 (docs/specs/release.md): a weekly encrypted dump of the production database, kept 90 days.
++# Neon's free plan only goes back 6 hours, so this is the copy that survives a mistake found the next day.
++# Needs two repository secrets (Settings > Secrets and variables > Actions):
++#   BACKUP_DATABASE_URL  the Neon connection string, postgresql://user:password@host/db?sslmode=require
++#   BACKUP_PASSPHRASE    a long passphrase, also kept in Petar's password manager; without it the backup can't be read
++name: Database backup
++
++on:
++  schedule:
++    # Mondays 02:00 UTC: 03:00 in Serbia in winter, 04:00 in summer.
++    - cron: '0 2 * * 1'
++  # BAK-5: run it by hand before a deploy that changes the database (Actions > Database backup > Run workflow).
++  workflow_dispatch:
++
++permissions:
++  contents: read
++
++concurrency:
++  group: database-backup
++  cancel-in-progress: false
++
++jobs:
++  backup:
++    runs-on: ubuntu-latest
++    timeout-minutes: 15
++    steps:
++      - name: Install the PostgreSQL 17 client (must not be older than Neon's server)
++        run: |
++          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
++          sudo apt-get install -y -q postgresql-client-17
++
++      - name: Dump and encrypt
++        env:
++          BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
++          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
++        run: |
++          set -euo pipefail
++          if [ -z "$BACKUP_DATABASE_URL" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
++            echo "::error::Add the BACKUP_DATABASE_URL and BACKUP_PASSPHRASE secrets first (see README, Backups)."
++            exit 1
++          fi
++          name="pft-backup-$(date -u +%Y-%m-%d)"
++          /usr/lib/postgresql/17/bin/pg_dump --format=custom --no-owner --no-privileges "$BACKUP_DATABASE_URL" \
++            | gpg --batch --yes --pinentry-mode loopback --symmetric --cipher-algo AES256 \
++                  --passphrase-file <(printf '%s' "$BACKUP_PASSPHRASE") --output "$name.dump.gpg"
++          size=$(stat -c %s "$name.dump.gpg")
++          if [ "$size" -lt 1024 ]; then
++            echo "::error::The backup is only $size bytes, so the dump probably failed."
++            exit 1
++          fi
++          echo "BACKUP_NAME=$name" >> "$GITHUB_ENV"
++          echo "Backup $name.dump.gpg: $size bytes"
++
++      - name: Keep it for 90 days (BAK-3)
++        uses: actions/upload-artifact@v4
++        with:
++          name: ${{ env.BACKUP_NAME }}
++          path: ${{ env.BACKUP_NAME }}.dump.gpg
++          retention-days: 90
++          if-no-files-found: error
+diff --git a/README.md b/README.md
+index 3ec1448..661d4cc 100644
+--- a/README.md
++++ b/README.md
+@@ -72,3 +72,24 @@ The API tests use Testcontainers when Docker runs. Without Docker, point them at
+    - `pft-api`: `DATABASE_URL` = `jdbc:postgresql://<neon-host>/pft?sslmode=require`, `DATABASE_USERNAME`, `DATABASE_PASSWORD`, `WEB_ALLOWED_ORIGINS` = the `pft-web` URL. Render generates `JWT_SECRET` itself.
+    - `pft-web` needs nothing: it forwards `/api/*` to `pft-api` (AUT-6), so the login cookie stays on the web's own address.
+ 4. Render deploys `main` after the CI checks pass. The free API sleeps when idle, so the first call can take about a minute.
++5. Before a deploy that adds a database migration (a new file in `api/adapters/src/main/resources/db/migration`),
++   run the backup by hand first (BAK-5): GitHub > Actions > Database backup > Run workflow.
++
++## Backups
++
++A GitHub Actions workflow (`.github/workflows/backup.yml`) dumps the production database every Monday night,
++encrypts it and keeps it for 90 days (BAK-1 to BAK-3). Neon's free plan can only go back 6 hours, so this is the
++copy to use when a mistake is found later. Set it up once in GitHub > Settings > Secrets and variables > Actions:
++
++- `BACKUP_DATABASE_URL`: the Neon connection string from Neon > Connect, in the form
++  `postgresql://<user>:<password>@<host>/pft?sslmode=require` (not the `jdbc:` form Render uses).
++- `BACKUP_PASSPHRASE`: a long passphrase. Keep it in your password manager too: without it no backup can be read.
++
++### Restore a backup
++
++1. GitHub > Actions > Database backup > pick a run > download the `pft-backup-<date>` artifact and unzip it.
++2. Decrypt it (Git for Windows includes `gpg`): `gpg --output backup.dump --decrypt pft-backup-<date>.dump.gpg`
++3. Into the local Docker database (a drill, BAK-4): `docker compose up -d`, then
++   `pg_restore --clean --if-exists --no-owner --dbname postgresql://pft:pft@localhost:5433/pft backup.dump`
++4. Into production, only after a real loss: the same `pg_restore` with the Neon connection string. Take a fresh
++   backup first, so the restore itself can be undone.
+diff --git a/api/adapters/src/main/java/com/pftapp/adapters/persistence/account/JdbcUserAccounts.java b/api/adapters/src/main/java/com/pftapp/adapters/persistence/account/JdbcUserAccounts.java
+index e818b66..0b24b17 100644
+--- a/api/adapters/src/main/java/com/pftapp/adapters/persistence/account/JdbcUserAccounts.java
++++ b/api/adapters/src/main/java/com/pftapp/adapters/persistence/account/JdbcUserAccounts.java
+@@ -19,7 +19,8 @@ public class JdbcUserAccounts implements UserAccounts {
+     private static final RowMapper<UserAccount> ACCOUNT = (rs, row) -> new UserAccount(
+             new UserId(rs.getObject("id", UUID.class)),
+             new EmailAddress(rs.getString("email")),
+-            rs.getString("password_hash"));
++            rs.getString("password_hash"),
++            rs.getTimestamp("created_at").toInstant());
+ 
+     private final JdbcClient jdbc;
+ 
+@@ -29,7 +30,7 @@ public class JdbcUserAccounts implements UserAccounts {
+ 
+     @Override
+     public UserAccount create(EmailAddress email, String passwordHash, Instant createdAt) {
+-        UserAccount account = new UserAccount(new UserId(UUID.randomUUID()), email, passwordHash);
++        UserAccount account = new UserAccount(new UserId(UUID.randomUUID()), email, passwordHash, createdAt);
+         try {
+             jdbc.sql("INSERT INTO user_account (id, email, password_hash, created_at) VALUES (?, ?, ?, ?)")
+                     .params(account.id().value(), email.value(), passwordHash, Timestamp.from(createdAt))
+@@ -42,7 +43,7 @@ public class JdbcUserAccounts implements UserAccounts {
+ 
+     @Override
+     public Optional<UserAccount> findByEmail(EmailAddress email) {
+-        return jdbc.sql("SELECT id, email, password_hash FROM user_account WHERE email = ?")
++        return jdbc.sql("SELECT id, email, password_hash, created_at FROM user_account WHERE email = ?")
+                 .param(email.value())
+                 .query(ACCOUNT)
+                 .optional();
+@@ -50,7 +51,7 @@ public class JdbcUserAccounts implements UserAccounts {
+ 
+     @Override
+     public Optional<UserAccount> findById(UserId id) {
+-        return jdbc.sql("SELECT id, email, password_hash FROM user_account WHERE id = ?")
++        return jdbc.sql("SELECT id, email, password_hash, created_at FROM user_account WHERE id = ?")
+                 .param(id.value())
+                 .query(ACCOUNT)
+                 .optional();
+diff --git a/api/adapters/src/main/java/com/pftapp/adapters/persistence/meals/JdbcFoodEntries.java b/api/adapters/src/main/java/com/pftapp/adapters/persistence/meals/JdbcFoodEntries.java
+index e5b2792..d59f881 100644
+--- a/api/adapters/src/main/java/com/pftapp/adapters/persistence/meals/JdbcFoodEntries.java
++++ b/api/adapters/src/main/java/com/pftapp/adapters/persistence/meals/JdbcFoodEntries.java
+@@ -80,4 +80,12 @@ public class JdbcFoodEntries implements FoodEntryStore {
+                 .query(ENTRY)
+                 .list();
+     }
++
++    @Override
++    public List<FoodEntry> all(UserId userId) {
++        return jdbc.sql("SELECT " + COLUMNS + " FROM food_entry WHERE user_id = ? ORDER BY entry_date, created_at, id")
++                .param(userId.value())
++                .query(ENTRY)
++                .list();
++    }
+ }
+diff --git a/api/adapters/src/main/java/com/pftapp/adapters/rest/gym/WorkoutResponse.java b/api/adapters/src/main/java/com/pftapp/adapters/rest/gym/WorkoutResponse.java
+index 997964a..6bed56b 100644
+--- a/api/adapters/src/main/java/com/pftapp/adapters/rest/gym/WorkoutResponse.java
++++ b/api/adapters/src/main/java/com/pftapp/adapters/rest/gym/WorkoutResponse.java
+@@ -13,7 +13,7 @@ import java.util.UUID;
+ public record WorkoutResponse(UUID id, LocalDate date, SessionType sessionType, Instant finishedAt, boolean late,
+                               boolean deload, List<LoggedExerciseDto> exercises) {
+ 
+-    static WorkoutResponse from(Workout workout) {
++    public static WorkoutResponse from(Workout workout) {
+         return new WorkoutResponse(workout.id(), workout.date(), workout.sessionType().orElse(null), workout.finishedAt(),
+                 workout.late(), workout.deload(), workout.exercises().stream().map(LoggedExerciseDto::from).toList());
+     }
+diff --git a/api/adapters/src/main/java/com/pftapp/adapters/rest/meals/FoodEntryResponse.java b/api/adapters/src/main/java/com/pftapp/adapters/rest/meals/FoodEntryResponse.java
+index d3792b5..7bfd2bf 100644
+--- a/api/adapters/src/main/java/com/pftapp/adapters/rest/meals/FoodEntryResponse.java
++++ b/api/adapters/src/main/java/com/pftapp/adapters/rest/meals/FoodEntryResponse.java
+@@ -8,11 +8,11 @@ import java.time.LocalDate;
+ import java.util.UUID;
+ 
+ /** DAY-1, DAY-4, DAY-5. */
+-record FoodEntryResponse(UUID id, LocalDate date, MealType mealType, EntryKind kind, String refId, String nameSr,
++public record FoodEntryResponse(UUID id, LocalDate date, MealType mealType, EntryKind kind, String refId, String nameSr,
+                          String nameEn, double amount, NutrientsResponse nutrients, boolean eaten,
+                          boolean allergenWarning) {
+ 
+-    static FoodEntryResponse from(FoodEntry entry) {
++    public static FoodEntryResponse from(FoodEntry entry) {
+         return new FoodEntryResponse(entry.id(), entry.date(), entry.mealType(), entry.kind(), entry.refId(),
+                 entry.nameSr(), entry.nameEn(), entry.amount(), NutrientsResponse.from(entry.nutrients()), entry.eaten(),
+                 entry.allergenWarning());
+diff --git a/api/adapters/src/main/java/com/pftapp/adapters/rest/meals/MealTemplateResponse.java b/api/adapters/src/main/java/com/pftapp/adapters/rest/meals/MealTemplateResponse.java
+index 4a42433..57dd016 100644
+--- a/api/adapters/src/main/java/com/pftapp/adapters/rest/meals/MealTemplateResponse.java
++++ b/api/adapters/src/main/java/com/pftapp/adapters/rest/meals/MealTemplateResponse.java
+@@ -9,7 +9,7 @@ import com.pftapp.domain.food.MealType;
+ import java.util.List;
+ 
+ /** MEAL-10a. */
+-record MealTemplateResponse(DayKind dayKind, List<Entry> entries) {
++public record MealTemplateResponse(DayKind dayKind, List<Entry> entries) {
+ 
+     record Entry(MealType mealType, EntryKind kind, String refId, String nameSr, String nameEn, double amount,
+                  NutrientsResponse nutrients) {
+@@ -20,7 +20,7 @@ record MealTemplateResponse(DayKind dayKind, List<Entry> entries) {
+         }
+     }
+ 
+-    static MealTemplateResponse from(MealTemplate template) {
++    public static MealTemplateResponse from(MealTemplate template) {
+         return new MealTemplateResponse(template.kind(), template.entries().stream().map(Entry::from).toList());
+     }
+ }
+diff --git a/api/adapters/src/main/java/com/pftapp/adapters/rest/meals/NutrientsResponse.java b/api/adapters/src/main/java/com/pftapp/adapters/rest/meals/NutrientsResponse.java
+index 2093bb6..8403c16 100644
+--- a/api/adapters/src/main/java/com/pftapp/adapters/rest/meals/NutrientsResponse.java
++++ b/api/adapters/src/main/java/com/pftapp/adapters/rest/meals/NutrientsResponse.java
+@@ -3,7 +3,7 @@ package com.pftapp.adapters.rest.meals;
+ import com.pftapp.domain.food.Nutrients;
+ 
+ /** Nutrients rounded to 0.1 (contract schema Nutrients). */
+-record NutrientsResponse(double kcal, double proteinG, double fatG, double carbsG, double fiberG) {
++public record NutrientsResponse(double kcal, double proteinG, double fatG, double carbsG, double fiberG) {
+ 
+     static NutrientsResponse from(Nutrients n) {
+         return new NutrientsResponse(tenth(n.kcal()), tenth(n.proteinG()), tenth(n.fatG()), tenth(n.carbsG()),
+diff --git a/api/adapters/src/main/java/com/pftapp/adapters/rest/privacy/ExportResponse.java b/api/adapters/src/main/java/com/pftapp/adapters/rest/privacy/ExportResponse.java
+new file mode 100644
+index 0000000..12e7b95
+--- /dev/null
++++ b/api/adapters/src/main/java/com/pftapp/adapters/rest/privacy/ExportResponse.java
+@@ -0,0 +1,138 @@
++package com.pftapp.adapters.rest.privacy;
++
++import com.fasterxml.jackson.annotation.JsonInclude;
++import com.pftapp.adapters.rest.gym.WorkoutResponse;
++import com.pftapp.adapters.rest.meals.FoodEntryResponse;
++import com.pftapp.adapters.rest.meals.MealTemplateResponse;
++import com.pftapp.adapters.rest.profile.BodyDto;
++import com.pftapp.adapters.rest.profile.FoodDto;
++import com.pftapp.adapters.rest.profile.GoalDto;
++import com.pftapp.adapters.rest.profile.TargetsResponse;
++import com.pftapp.adapters.rest.profile.TrainingDto;
++import com.pftapp.adapters.rest.progress.DayLogResponse;
++import com.pftapp.application.gym.OwnExercise;
++import com.pftapp.application.gym.TrainingSchedule;
++import com.pftapp.application.privacy.AccountData;
++import com.pftapp.application.privacy.ExportedIngredient;
++import com.pftapp.application.privacy.ExportedMyMeal;
++import com.pftapp.application.privacy.UserDataExport;
++import com.pftapp.application.progress.PlanChange;
++import com.pftapp.application.progress.PlanChangeKind;
++import com.pftapp.domain.food.MealType;
++import com.pftapp.domain.onboarding.Answers;
++import com.pftapp.domain.onboarding.HealthChoice;
++import com.pftapp.domain.profile.HealthCondition;
++
++import java.time.DayOfWeek;
++import java.time.Instant;
++import java.time.LocalDate;
++import java.util.List;
++import java.util.Set;
++import java.util.TreeSet;
++import java.util.UUID;
++
++/**
++ * PRIV-01c, PRIV-01g: the downloaded file. Sections reuse the API's own shapes where one exists, so values read
++ * the same as in the app's requests. Bump {@link #FORMAT_VERSION} when a field changes meaning or is removed.
++ */
++@JsonInclude(JsonInclude.Include.NON_NULL)
++public record ExportResponse(
++        int formatVersion,
++        Instant exportedAt,
++        AccountData account,
++        Profile profile,
++        TargetsResponse targets,
++        Schedule trainingSchedule,
++        List<OwnExerciseEntry> ownExercises,
++        List<WorkoutResponse> workouts,
++        List<DayLogResponse> dailyLogs,
++        List<PlanChangeEntry> planChanges,
++        List<FoodEntryResponse> foodEntries,
++        List<MyMealEntry> myMeals,
++        List<MealTemplateResponse> mealTemplates) {
++
++    static final int FORMAT_VERSION = 1;
++
++    static ExportResponse from(UserDataExport export) {
++        return new ExportResponse(
++                FORMAT_VERSION,
++                export.exportedAt(),
++                export.account(),
++                Profile.from(export.answers()),
++                export.targets().map(TargetsResponse::from).orElse(null),
++                Schedule.from(export.trainingSchedule()),
++                export.ownExercises().stream().map(OwnExerciseEntry::from).toList(),
++                export.workouts().stream().map(WorkoutResponse::from).toList(),
++                export.dailyLogs().stream().map(DayLogResponse::from).toList(),
++                export.planChanges().stream().map(PlanChangeEntry::from).toList(),
++                export.foodEntries().stream().map(FoodEntryResponse::from).toList(),
++                export.myMeals().stream().map(MyMealEntry::from).toList(),
++                export.mealTemplates().stream().map(MealTemplateResponse::from).toList());
++    }
++
++    /** Every onboarding answer; a step not answered yet is left out. */
++    @JsonInclude(JsonInclude.Include.NON_NULL)
++    record Profile(BodyDto body, GoalDto goal, TrainingDto training, FoodDto food, Health health, LocalDate planDate,
++                   LocalDate planStart) {
++
++        static Profile from(Answers answers) {
++            return new Profile(
++                    answers.body().map(BodyDto::from).orElse(null),
++                    answers.goal().map(GoalDto::from).orElse(null),
++                    answers.training().map(TrainingDto::from).orElse(null),
++                    answers.food().map(FoodDto::from).orElse(null),
++                    answers.health().map(Health::from).orElse(null),
++                    answers.planDate().orElse(null),
++                    answers.planStart().orElse(null));
++        }
++    }
++
++    record Health(Set<HealthCondition> conditions, int disclaimerVersion, Instant disclaimerAcceptedAt) {
++
++        static Health from(HealthChoice health) {
++            return new Health(new TreeSet<>(health.conditions()), health.disclaimerVersion(), health.acceptedAt());
++        }
++    }
++
++    record Schedule(List<DayOfWeek> movedDays, boolean followPlan) {
++
++        static Schedule from(TrainingSchedule schedule) {
++            return new Schedule(schedule.movedDays(), schedule.followPlan());
++        }
++    }
++
++    record OwnExerciseEntry(UUID id, String name, boolean bodyweight) {
++
++        static OwnExerciseEntry from(OwnExercise exercise) {
++            return new OwnExerciseEntry(exercise.id(), exercise.name(), exercise.bodyweight());
++        }
++    }
++
++    @JsonInclude(JsonInclude.Include.NON_NULL)
++    record PlanChangeEntry(LocalDate weekStart, PlanChangeKind kind, int kcalChange, int stepChange, Double weightKg,
++                           boolean accepted, Instant answeredAt) {
++
++        static PlanChangeEntry from(PlanChange change) {
++            return new PlanChangeEntry(change.weekStart(), change.kind(), change.kcalChange(), change.stepChange(),
++                    change.weightKg().isPresent() ? change.weightKg().getAsDouble() : null, change.accepted(),
++                    change.answeredAt());
++        }
++    }
++
++    record MyMealEntry(String id, String name, Set<MealType> mealTypes, List<Ingredient> ingredients) {
++
++        static MyMealEntry from(ExportedMyMeal meal) {
++            return new MyMealEntry(meal.id(), meal.name(), new TreeSet<>(meal.mealTypes()),
++                    meal.ingredients().stream().map(Ingredient::from).toList());
++        }
++    }
++
++    @JsonInclude(JsonInclude.Include.NON_NULL)
++    record Ingredient(String foodId, String nameSr, String nameEn, double grams) {
++
++        static Ingredient from(ExportedIngredient ingredient) {
++            return new Ingredient(ingredient.foodId(), ingredient.nameSr().orElse(null),
++                    ingredient.nameEn().orElse(null), ingredient.grams());
++        }
++    }
++}
+diff --git a/api/adapters/src/main/java/com/pftapp/adapters/rest/privacy/PrivacyController.java b/api/adapters/src/main/java/com/pftapp/adapters/rest/privacy/PrivacyController.java
+new file mode 100644
+index 0000000..2bfe2cb
+--- /dev/null
++++ b/api/adapters/src/main/java/com/pftapp/adapters/rest/privacy/PrivacyController.java
+@@ -0,0 +1,39 @@
++package com.pftapp.adapters.rest.privacy;
++
++import com.pftapp.adapters.rest.CurrentUser;
++import com.pftapp.application.privacy.ExportUserData;
++import com.pftapp.application.privacy.UserDataExport;
++import org.springframework.http.CacheControl;
++import org.springframework.http.ContentDisposition;
++import org.springframework.http.HttpHeaders;
++import org.springframework.http.MediaType;
++import org.springframework.http.ResponseEntity;
++import org.springframework.security.core.annotation.AuthenticationPrincipal;
++import org.springframework.security.oauth2.jwt.Jwt;
++import org.springframework.web.bind.annotation.GetMapping;
++import org.springframework.web.bind.annotation.RestController;
++
++/** PRIV-01, DAT-11: download my data as one JSON file. */
++@RestController
++public class PrivacyController {
++
++    private final ExportUserData exportUserData;
++
++    public PrivacyController(ExportUserData exportUserData) {
++        this.exportUserData = exportUserData;
++    }
++
++    @GetMapping("/api/me/export")
++    ResponseEntity<ExportResponse> export(@AuthenticationPrincipal Jwt accessToken) {
++        UserDataExport export = exportUserData.export(CurrentUser.of(accessToken));
++        return ResponseEntity.ok()
++                .contentType(MediaType.APPLICATION_JSON)
++                .cacheControl(CacheControl.noStore())
++                .header(HttpHeaders.CONTENT_DISPOSITION, attachment(export))
++                .body(ExportResponse.from(export));
++    }
++
++    private static String attachment(UserDataExport export) {
++        return ContentDisposition.attachment().filename("pft-export-" + export.date() + ".json").build().toString();
++    }
++}
+diff --git a/api/adapters/src/main/java/com/pftapp/adapters/rest/profile/BodyDto.java b/api/adapters/src/main/java/com/pftapp/adapters/rest/profile/BodyDto.java
+index fdfaa7a..7951db9 100644
+--- a/api/adapters/src/main/java/com/pftapp/adapters/rest/profile/BodyDto.java
++++ b/api/adapters/src/main/java/com/pftapp/adapters/rest/profile/BodyDto.java
+@@ -9,7 +9,7 @@ import java.time.LocalDate;
+ 
+ public record BodyDto(Sex sex, LocalDate birthDate, Double heightCm, Double weightKg, ActivityLevel activityLevel) {
+ 
+-    static BodyDto from(BodyData body) {
++    public static BodyDto from(BodyData body) {
+         return new BodyDto(body.sex(), body.birthDate(), body.heightCm(), body.weightKg(), body.activityLevel());
+     }
+ 
+diff --git a/api/adapters/src/main/java/com/pftapp/adapters/rest/profile/FoodDto.java b/api/adapters/src/main/java/com/pftapp/adapters/rest/profile/FoodDto.java
+index e726376..7b48109 100644
+--- a/api/adapters/src/main/java/com/pftapp/adapters/rest/profile/FoodDto.java
++++ b/api/adapters/src/main/java/com/pftapp/adapters/rest/profile/FoodDto.java
+@@ -14,7 +14,7 @@ import java.util.TreeSet;
+ public record FoodDto(DietType dietType, Set<Allergen> allergies, Set<FoodGroup> dislikedGroups, Integer mealsPerDay,
+                       CarbStyle carbStyle, Set<String> dislikedFoods, Set<String> exceptions) {
+ 
+-    static FoodDto from(FoodChoice food) {
++    public static FoodDto from(FoodChoice food) {
+         return new FoodDto(food.dietType(), new TreeSet<>(food.allergies()), new TreeSet<>(food.dislikedGroups()),
+                 food.mealsPerDay(), food.carbStyle(), new TreeSet<>(food.dislikedFoods()),
+                 new TreeSet<>(food.exceptions()));
+diff --git a/api/adapters/src/main/java/com/pftapp/adapters/rest/profile/GoalDto.java b/api/adapters/src/main/java/com/pftapp/adapters/rest/profile/GoalDto.java
+index 4b5024b..16e825a 100644
+--- a/api/adapters/src/main/java/com/pftapp/adapters/rest/profile/GoalDto.java
++++ b/api/adapters/src/main/java/com/pftapp/adapters/rest/profile/GoalDto.java
+@@ -6,7 +6,7 @@ import com.pftapp.domain.onboarding.GoalChoice;
+ 
+ public record GoalDto(Double goalWeightKg, Pace pace) {
+ 
+-    static GoalDto from(GoalChoice goal) {
++    public static GoalDto from(GoalChoice goal) {
+         return new GoalDto(goal.goalWeightKg(), goal.pace());
+     }
+ 
+diff --git a/api/adapters/src/main/java/com/pftapp/adapters/rest/profile/TargetsResponse.java b/api/adapters/src/main/java/com/pftapp/adapters/rest/profile/TargetsResponse.java
+index a1e3efd..90c3a87 100644
+--- a/api/adapters/src/main/java/com/pftapp/adapters/rest/profile/TargetsResponse.java
++++ b/api/adapters/src/main/java/com/pftapp/adapters/rest/profile/TargetsResponse.java
+@@ -24,7 +24,7 @@ public record TargetsResponse(
+     public record PerMeal(double kcal, double proteinG) {
+     }
+ 
+-    static TargetsResponse from(PlanTargets targets) {
++    public static TargetsResponse from(PlanTargets targets) {
+         MacroPlan macros = targets.macros();
+         List<String> flags = Stream.concat(
+                         targets.calorieFlags().stream().map(Enum::name),
+diff --git a/api/adapters/src/main/java/com/pftapp/adapters/rest/profile/TrainingDto.java b/api/adapters/src/main/java/com/pftapp/adapters/rest/profile/TrainingDto.java
+index db144d7..429521a 100644
+--- a/api/adapters/src/main/java/com/pftapp/adapters/rest/profile/TrainingDto.java
++++ b/api/adapters/src/main/java/com/pftapp/adapters/rest/profile/TrainingDto.java
+@@ -10,7 +10,7 @@ import java.util.TreeSet;
+ 
+ public record TrainingDto(Integer daysPerWeek, Integer sessionMinutes, Experience experience, Set<Equipment> equipment) {
+ 
+-    static TrainingDto from(TrainingChoice training) {
++    public static TrainingDto from(TrainingChoice training) {
+         return new TrainingDto(training.daysPerWeek(), training.sessionMinutes(), training.experience(),
+                 new TreeSet<>(training.equipment()));
+     }
+diff --git a/api/adapters/src/main/java/com/pftapp/adapters/rest/progress/DayLogResponse.java b/api/adapters/src/main/java/com/pftapp/adapters/rest/progress/DayLogResponse.java
+index 39b4b7b..489c27a 100644
+--- a/api/adapters/src/main/java/com/pftapp/adapters/rest/progress/DayLogResponse.java
++++ b/api/adapters/src/main/java/com/pftapp/adapters/rest/progress/DayLogResponse.java
+@@ -10,7 +10,7 @@ import static com.pftapp.adapters.rest.progress.Optionals.orNull;
+ @JsonInclude(JsonInclude.Include.NON_NULL)
+ public record DayLogResponse(LocalDate date, Double weightKg, Double waistCm, Integer steps) {
+ 
+-    static DayLogResponse from(DayLog log) {
++    public static DayLogResponse from(DayLog log) {
+         return new DayLogResponse(log.date(), orNull(log.weightKg()), orNull(log.waistCm()), orNull(log.steps()));
+     }
+ }
+diff --git a/api/adapters/src/test/java/com/pftapp/adapters/persistence/meals/MealsPersistenceTest.java b/api/adapters/src/test/java/com/pftapp/adapters/persistence/meals/MealsPersistenceTest.java
+index 137d3ef..e9b8989 100644
+--- a/api/adapters/src/test/java/com/pftapp/adapters/persistence/meals/MealsPersistenceTest.java
++++ b/api/adapters/src/test/java/com/pftapp/adapters/persistence/meals/MealsPersistenceTest.java
+@@ -67,6 +67,19 @@ class MealsPersistenceTest {
+         assertThat(entries.between(user, DAY, DAY)).containsExactly(eaten);
+     }
+ 
++    @Test
++    @DisplayName("PRIV-01c, PRIV-01e: all of a user's entries, oldest day first, and none of another user's")
++    void allEntries() {
++        JdbcFoodEntries entries = new JdbcFoodEntries(jdbc);
++        FoodEntry breakfast = entry(DAY, MealType.BREAKFAST, EntryKind.RECIPE, "protein-tortilla-eggs", 1);
++        FoodEntry lastWeek = entry(DAY.minusDays(7), MealType.DINNER, EntryKind.FOOD, "greek-yogurt", 150);
++        entries.save(user, breakfast);
++        entries.save(user, lastWeek);
++        entries.save(other, entry(DAY, MealType.LUNCH, EntryKind.FOOD, "greek-yogurt", 100));
++
++        assertThat(entries.all(user)).containsExactly(lastWeek, breakfast);
++    }
++
+     @Test
+     @DisplayName("DAT-9: another user can't read, change or delete an entry")
+     void entriesArePrivate() {
+diff --git a/api/adapters/src/test/java/com/pftapp/adapters/persistence/privacy/ExportCoverageTest.java b/api/adapters/src/test/java/com/pftapp/adapters/persistence/privacy/ExportCoverageTest.java
+new file mode 100644
+index 0000000..ffe6e1d
+--- /dev/null
++++ b/api/adapters/src/test/java/com/pftapp/adapters/persistence/privacy/ExportCoverageTest.java
+@@ -0,0 +1,43 @@
++package com.pftapp.adapters.persistence.privacy;
++
++import com.pftapp.adapters.persistence.TestDatabase;
++import org.junit.jupiter.api.DisplayName;
++import org.junit.jupiter.api.Test;
++import org.springframework.jdbc.core.simple.JdbcClient;
++
++import java.util.HashSet;
++import java.util.Set;
++
++import static org.assertj.core.api.Assertions.assertThat;
++
++/**
++ * PRIV-01f: every table that holds a user's rows is either in the export or left out on purpose (PRIV-01d).
++ * A new table fails this test until it is added to one of the two lists below, and, when exported,
++ * to {@code UserDataSources} and the export response.
++ */
++class ExportCoverageTest {
++
++    private static final Set<String> EXPORTED = Set.of(
++            "user_account", "profile", "training_schedule", "own_exercise", "workout", "daily_log", "plan_change",
++            "food_entry", "my_meal", "meal_template");
++
++    /** Security data and bookkeeping that is not about the user (PRIV-01d). */
++    private static final Set<String> NOT_EXPORTED = Set.of("refresh_token", "food_day");
++
++    @Test
++    @DisplayName("PRIV-01f: every table with a user_id column is exported or named as left out")
++    void everyUserTableIsCovered() {
++        JdbcClient jdbc = TestDatabase.freshJdbcClient();
++
++        Set<String> userTables = new HashSet<>(jdbc.sql("""
++                        SELECT table_name FROM information_schema.columns
++                        WHERE table_schema = current_schema() AND column_name = 'user_id'""")
++                .query(String.class)
++                .list());
++        userTables.add("user_account");
++
++        Set<String> covered = new HashSet<>(EXPORTED);
++        covered.addAll(NOT_EXPORTED);
++        assertThat(userTables).containsExactlyInAnyOrderElementsOf(covered);
++    }
++}
+diff --git a/api/app/src/main/java/com/pftapp/app/PrivacyConfiguration.java b/api/app/src/main/java/com/pftapp/app/PrivacyConfiguration.java
+new file mode 100644
+index 0000000..8268f9b
+--- /dev/null
++++ b/api/app/src/main/java/com/pftapp/app/PrivacyConfiguration.java
+@@ -0,0 +1,45 @@
++package com.pftapp.app;
++
++import com.pftapp.adapters.rest.privacy.PrivacyController;
++import com.pftapp.application.account.UserAccounts;
++import com.pftapp.application.gym.OwnExerciseStore;
++import com.pftapp.application.gym.TrainingScheduleStore;
++import com.pftapp.application.gym.WorkoutStore;
++import com.pftapp.application.meals.FoodEntryStore;
++import com.pftapp.application.meals.MealTemplateStore;
++import com.pftapp.application.meals.MyMealStore;
++import com.pftapp.application.onboarding.AnswersStore;
++import com.pftapp.application.onboarding.ShowTargets;
++import com.pftapp.application.privacy.ExportUserData;
++import com.pftapp.application.privacy.UserDataSources;
++import com.pftapp.application.progress.DailyLogStore;
++import com.pftapp.application.progress.PlanChangeStore;
++import com.pftapp.domain.food.FoodCatalogue;
++import org.springframework.context.annotation.Bean;
++import org.springframework.context.annotation.Configuration;
++
++import java.time.Clock;
++
++/** Wires download my data (milestone 8, PRIV-01) to the stores of every other milestone. */
++@Configuration(proxyBeanMethods = false)
++class PrivacyConfiguration {
++
++    @Bean
++    UserDataSources userDataSources(UserAccounts accounts, AnswersStore answers, TrainingScheduleStore schedules,
++                                    OwnExerciseStore ownExercises, WorkoutStore workouts, DailyLogStore dailyLogs,
++                                    PlanChangeStore planChanges, FoodEntryStore foodEntries, MyMealStore myMeals,
++                                    MealTemplateStore mealTemplates) {
++        return new UserDataSources(accounts, answers, schedules, ownExercises, workouts, dailyLogs, planChanges,
++                foodEntries, myMeals, mealTemplates);
++    }
++
++    @Bean
++    ExportUserData exportUserData(UserDataSources sources, ShowTargets showTargets, FoodCatalogue catalogue, Clock clock) {
++        return new ExportUserData(sources, showTargets, catalogue, clock);
++    }
++
++    @Bean
++    PrivacyController privacyController(ExportUserData exportUserData) {
++        return new PrivacyController(exportUserData);
++    }
++}
+diff --git a/api/app/src/main/resources/application.yaml b/api/app/src/main/resources/application.yaml
+index 744039e..b96bc54 100644
+--- a/api/app/src/main/resources/application.yaml
++++ b/api/app/src/main/resources/application.yaml
+@@ -8,6 +8,10 @@ spring:
+     hikari:
+       connection-timeout: 5000
+       maximum-pool-size: 5
++      # PROD-2: close idle connections after a minute and keep none open, so Neon's compute can sleep
++      # while nobody uses the app (free plan: 100 compute hours a month).
++      minimum-idle: 0
++      idle-timeout: 60000
+ 
+ server:
+   port: ${PORT:8080}
+diff --git a/api/app/src/test/java/com/pftapp/app/PrivacyApiTest.java b/api/app/src/test/java/com/pftapp/app/PrivacyApiTest.java
+new file mode 100644
+index 0000000..2f4c79f
+--- /dev/null
++++ b/api/app/src/test/java/com/pftapp/app/PrivacyApiTest.java
+@@ -0,0 +1,163 @@
++package com.pftapp.app;
++
++import org.json.JSONException;
++import org.json.JSONObject;
++import org.junit.jupiter.api.BeforeEach;
++import org.junit.jupiter.api.DisplayName;
++import org.junit.jupiter.api.Test;
++
++import java.net.http.HttpResponse;
++import java.time.Duration;
++import java.time.LocalDate;
++import java.util.UUID;
++
++import static org.assertj.core.api.Assertions.assertThat;
++import static org.skyscreamer.jsonassert.JSONAssert.assertEquals;
++
++/** Download my data (docs/specs/release.md, PRIV-01, DAT-11) on Tuesday 1 Dec 2026. */
++class PrivacyApiTest extends ApiTest {
++
++    private static final String EXPORT = "/api/me/export";
++    private static final String SQUAT_WORKOUT = """
++            {"date":"2026-12-01","sessionType":"LOWER","finishedAt":"2026-12-01T07:30:00Z",
++             "exercises":[{"exerciseId":"barbell-back-squat","skipped":false,"lastSetRir":2,
++                           "sets":[{"loadKg":60,"reps":12},{"loadKg":60,"reps":12}]}]}""";
++
++    @BeforeEach
++    void onboarded() {
++        onboard("petar@mail.com");
++    }
++
++    private void onboard(String email) {
++        api.signUp(email, "squat-every-day");
++        api.put("/api/profile/body", """
++                {"sex":"MALE","birthDate":"1991-06-15","heightCm":180,"weightKg":95,"activityLevel":"MODERATE"}""");
++        api.put("/api/profile/goal", "{\"goalWeightKg\":85,\"pace\":\"THREE_QUARTERS_PERCENT\"}");
++        api.put("/api/profile/training", """
++                {"daysPerWeek":4,"sessionMinutes":60,"experience":"BEGINNER","equipment":["BARBELL","BENCH","DUMBBELLS"]}""");
++        api.put("/api/profile/food", """
++                {"dietType":"OMNIVORE","allergies":[],"dislikedGroups":["FISH"],"mealsPerDay":4,"carbStyle":"LOW_CARB"}""");
++        api.put("/api/profile/health", "{\"conditions\":[],\"acceptedDisclaimerVersion\":1}");
++        api.post("/api/onboarding/completion", "");
++    }
++
++    @Test
++    @DisplayName("DAT-11, PRIV-01b: the export is a JSON download named with today's date and never cached")
++    void downloadHeaders() {
++        HttpResponse<String> response = api.get(EXPORT);
++
++        assertThat(response.statusCode()).isEqualTo(200);
++        assertThat(response.headers().firstValue("Content-Type")).hasValueSatisfying(
++                type -> assertThat(type).startsWith("application/json"));
++        assertThat(response.headers().firstValue("Content-Disposition"))
++                .contains("attachment; filename=\"pft-export-2026-12-01.json\"");
++        assertThat(response.headers().firstValue("Cache-Control")).hasValueSatisfying(
++                value -> assertThat(value).contains("no-store"));
++    }
++
++    @Test
++    @DisplayName("PRIV-01c, PRIV-01g: the export holds my answers, targets and everything I logged, in readable values")
++    void exportsEverything() throws JSONException {
++        api.put("/api/workouts/" + UUID.randomUUID(), SQUAT_WORKOUT);
++        api.put("/api/progress/days/2026-12-01", "{\"weightKg\":94.2,\"waistCm\":101,\"steps\":9000}");
++        api.post("/api/meals/days/2026-12-01/entries", """
++                {"mealType":"BREAKFAST","kind":"FOOD","refId":"egg","amount":120,"eaten":true}""");
++        api.post("/api/my-meals", """
++                {"name":"Tortilla breakfast","mealTypes":["BREAKFAST"],"ingredients":[{"foodId":"egg","grams":120}]}""");
++
++        JSONObject export = new JSONObject(api.get(EXPORT).body());
++
++        assertEquals("""
++                {"formatVersion":1,"exportedAt":"2026-12-01T08:00:00Z",
++                 "account":{"email":"petar@mail.com"},
++                 "profile":{"body":{"sex":"MALE","birthDate":"1991-06-15","heightCm":180,"weightKg":95},
++                            "goal":{"goalWeightKg":85,"pace":"THREE_QUARTERS_PERCENT"},
++                            "food":{"carbStyle":"LOW_CARB","dislikedGroups":["FISH"]},
++                            "health":{"conditions":[],"disclaimerVersion":1,"disclaimerAcceptedAt":"2026-12-01T08:00:00Z"},
++                            "planDate":"2026-12-01","planStart":"2026-12-01"},
++                 "trainingSchedule":{"movedDays":[],"followPlan":true},
++                 "workouts":[{"date":"2026-12-01","sessionType":"LOWER",
++                              "exercises":[{"exerciseId":"barbell-back-squat","sets":[{"loadKg":60,"reps":12},
++                                                                                     {"loadKg":60,"reps":12}]}]}],
++                 "dailyLogs":[{"date":"2026-12-01","weightKg":94.2,"waistCm":101,"steps":9000}],
++                 "planChanges":[],
++                 "foodEntries":[{"date":"2026-12-01","mealType":"BREAKFAST","kind":"FOOD","refId":"egg","amount":120.0,
++                                 "eaten":true}],
++                 "myMeals":[{"name":"Tortilla breakfast","mealTypes":["BREAKFAST"],
++                             "ingredients":[{"foodId":"egg","grams":120}]}],
++                 "mealTemplates":[],
++                 "ownExercises":[]}""", export, false);
++        assertThat(export.getJSONObject("account").getString("createdAt")).isEqualTo("2026-12-01T08:00:00Z");
++        assertThat(export.getJSONObject("targets").getInt("targetKcal")).isPositive();
++        assertThat(export.getJSONArray("myMeals").getJSONObject(0).getJSONArray("ingredients").getJSONObject(0)
++                .getString("nameEn")).isNotBlank();
++    }
++
++    @Test
++    @DisplayName("PRIV-01d: no password hash, session or login data is in the export")
++    void leavesOutSecurityData() {
++        String body = api.get(EXPORT).body();
++
++        assertThat(body).doesNotContainIgnoringCase("password").doesNotContain("$argon2")
++                .doesNotContain(api.refreshCookie()).doesNotContain(api.accessToken());
++    }
++
++    @Test
++    @DisplayName("PRIV-01e: the export holds only the signed-in user's data")
++    void onlyMyData() throws JSONException {
++        api.post("/api/meals/days/2026-12-01/entries", """
++                {"mealType":"LUNCH","kind":"FOOD","refId":"egg","amount":100,"eaten":true}""");
++        api = new ApiClient(port());
++        onboard("ana@mail.com");
++
++        JSONObject export = new JSONObject(api.get(EXPORT).body());
++
++        assertThat(export.getJSONObject("account").getString("email")).isEqualTo("ana@mail.com");
++        assertThat(export.getJSONArray("foodEntries").length()).isZero();
++        assertThat(export.toString()).doesNotContain("petar@mail.com");
++    }
++
++    @Test
++    @DisplayName("DAT-11: the export needs a signed-in user")
++    void needsLogin() {
++        api.useAccessToken(null);
++
++        assertThat(api.get(EXPORT).statusCode()).isEqualTo(401);
++    }
++
++    @Test
++    @DisplayName("PRIV-01i: a year of daily use is exported in under 2 s")
++    void yearOfData() throws JSONException {
++        UUID user = jdbc.sql("SELECT id FROM user_account").query(UUID.class).single();
++        LocalDate day = LocalDate.of(2025, 12, 1);
++        for (int i = 0; i < 365; i++) {
++            LocalDate date = day.plusDays(i);
++            jdbc.sql("INSERT INTO daily_log (user_id, log_date, weight_kg) VALUES (?, ?, 95) ON CONFLICT DO NOTHING")
++                    .params(user, date).update();
++            for (int entry = 0; entry < 6; entry++) {
++                jdbc.sql("""
++                                INSERT INTO food_entry (id, user_id, entry_date, meal_type, kind, ref_id, name_sr, name_en,
++                                    amount, kcal, protein_g, fat_g, carbs_g, fiber_g, eaten, allergen_warning)
++                                VALUES (?, ?, ?, 'LUNCH', 'FOOD', 'egg', 'Jaje', 'Egg', 100, 143, 12.6, 9.5, 0.7, 0, true, false)""")
++                        .params(UUID.randomUUID(), user, date).update();
++            }
++            if (i % 2 == 0) {
++                jdbc.sql("""
++                                INSERT INTO workout (id, user_id, session_date, session_type, finished_at, late, deload, exercises)
++                                VALUES (?, ?, ?, 'LOWER', now(), false, false, CAST(? AS jsonb))""")
++                        .params(UUID.randomUUID(), user, date, """
++                                [{"exerciseId":"barbell-back-squat","skipped":false,"sets":[{"loadKg":60,"reps":12}]}]""")
++                        .update();
++            }
++        }
++        api.get(EXPORT);
++
++        long start = System.nanoTime();
++        HttpResponse<String> response = api.get(EXPORT);
++        Duration took = Duration.ofNanos(System.nanoTime() - start);
++
++        assertThat(response.statusCode()).isEqualTo(200);
++        assertThat(new JSONObject(response.body()).getJSONArray("foodEntries").length()).isEqualTo(365 * 6);
++        assertThat(took).isLessThan(Duration.ofSeconds(2));
++    }
++}
+diff --git a/api/app/src/test/java/com/pftapp/app/ProductionSettingsApiTest.java b/api/app/src/test/java/com/pftapp/app/ProductionSettingsApiTest.java
+new file mode 100644
+index 0000000..5bfd4bb
+--- /dev/null
++++ b/api/app/src/test/java/com/pftapp/app/ProductionSettingsApiTest.java
+@@ -0,0 +1,66 @@
++package com.pftapp.app;
++
++import com.zaxxer.hikari.HikariDataSource;
++import org.junit.jupiter.api.DisplayName;
++import org.junit.jupiter.api.Test;
++import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.boot.test.context.TestConfiguration;
++import org.springframework.context.annotation.Bean;
++import org.springframework.context.annotation.Import;
++import org.springframework.web.bind.annotation.GetMapping;
++import org.springframework.web.bind.annotation.RestController;
++
++import javax.sql.DataSource;
++import java.net.http.HttpResponse;
++import java.time.Duration;
++
++import static org.assertj.core.api.Assertions.assertThat;
++
++/** Production settings that code can prove (docs/specs/release.md, PROD). */
++@Import(ProductionSettingsApiTest.Failing.class)
++class ProductionSettingsApiTest extends ApiTest {
++
++    private static final String SECRET_DETAIL = "SELECT password_hash FROM user_account WHERE email = 'petar@mail.com'";
++
++    @Autowired
++    private DataSource dataSource;
++
++    @Test
++    @DisplayName("PROD-2: the pool keeps no idle connections, so Neon can sleep while the API is idle")
++    void poolLetsTheDatabaseSleep() {
++        HikariDataSource pool = (HikariDataSource) dataSource;
++
++        assertThat(pool.getMinimumIdle()).isZero();
++        assertThat(Duration.ofMillis(pool.getIdleTimeout())).isLessThanOrEqualTo(Duration.ofMinutes(1));
++    }
++
++    @Test
++    @DisplayName("PROD-5: an unexpected error answers 500 without stack trace, SQL, class names or the message")
++    void errorsShowNoDetails() {
++        api.signUp("petar@mail.com", "squat-every-day");
++
++        HttpResponse<String> response = api.get("/api/test/failure");
++
++        assertThat(response.statusCode()).isEqualTo(500);
++        assertThat(response.body()).doesNotContain("SELECT", "password_hash", "Exception", "com.pftapp", "at ", "trace");
++    }
++
++    /** A test-only endpoint that fails the way a broken query would. */
++    @TestConfiguration(proxyBeanMethods = false)
++    static class Failing {
++
++        @Bean
++        FailingController failingController() {
++            return new FailingController();
++        }
++    }
++
++    @RestController
++    static class FailingController {
++
++        @GetMapping("/api/test/failure")
++        String fail() {
++            throw new IllegalStateException(SECRET_DETAIL);
++        }
++    }
++}
+diff --git a/api/application/src/main/java/com/pftapp/application/account/UserAccount.java b/api/application/src/main/java/com/pftapp/application/account/UserAccount.java
+index d680f03..e2b1a1c 100644
+--- a/api/application/src/main/java/com/pftapp/application/account/UserAccount.java
++++ b/api/application/src/main/java/com/pftapp/application/account/UserAccount.java
+@@ -2,5 +2,7 @@ package com.pftapp.application.account;
+ 
+ import com.pftapp.domain.account.EmailAddress;
+ 
+-public record UserAccount(UserId id, EmailAddress email, String passwordHash) {
++import java.time.Instant;
++
++public record UserAccount(UserId id, EmailAddress email, String passwordHash, Instant createdAt) {
+ }
+diff --git a/api/application/src/main/java/com/pftapp/application/meals/FoodEntryStore.java b/api/application/src/main/java/com/pftapp/application/meals/FoodEntryStore.java
+index b7d767f..52acc8f 100644
+--- a/api/application/src/main/java/com/pftapp/application/meals/FoodEntryStore.java
++++ b/api/application/src/main/java/com/pftapp/application/meals/FoodEntryStore.java
+@@ -18,4 +18,7 @@ public interface FoodEntryStore {
+ 
+     /** Entries from one date to another, both included, in the order they were added. */
+     List<FoodEntry> between(UserId userId, LocalDate from, LocalDate to);
++
++    /** PRIV-01c: every entry, by date and then in the order they were added. */
++    List<FoodEntry> all(UserId userId);
+ }
+diff --git a/api/application/src/main/java/com/pftapp/application/privacy/AccountData.java b/api/application/src/main/java/com/pftapp/application/privacy/AccountData.java
+new file mode 100644
+index 0000000..03ce8e5
+--- /dev/null
++++ b/api/application/src/main/java/com/pftapp/application/privacy/AccountData.java
+@@ -0,0 +1,7 @@
++package com.pftapp.application.privacy;
++
++import java.time.Instant;
++
++/** PRIV-01c: the account as the user knows it. The password hash is left out (PRIV-01d). */
++public record AccountData(String email, Instant createdAt) {
++}
+diff --git a/api/application/src/main/java/com/pftapp/application/privacy/ExportUserData.java b/api/application/src/main/java/com/pftapp/application/privacy/ExportUserData.java
+new file mode 100644
+index 0000000..5f296b0
+--- /dev/null
++++ b/api/application/src/main/java/com/pftapp/application/privacy/ExportUserData.java
+@@ -0,0 +1,75 @@
++package com.pftapp.application.privacy;
++
++import com.pftapp.application.account.AccountNotFoundException;
++import com.pftapp.application.account.UserAccount;
++import com.pftapp.application.account.UserId;
++import com.pftapp.application.meals.MealTemplate;
++import com.pftapp.application.meals.StoredMyMeal;
++import com.pftapp.application.onboarding.ShowTargets;
++import com.pftapp.domain.food.Food;
++import com.pftapp.domain.food.FoodCatalogue;
++import com.pftapp.domain.onboarding.Answers;
++import com.pftapp.domain.onboarding.OnboardingStep;
++import com.pftapp.domain.onboarding.PlanTargets;
++
++import java.time.Clock;
++import java.time.Instant;
++import java.time.LocalDate;
++import java.util.Comparator;
++import java.util.List;
++import java.util.Optional;
++
++/** PRIV-01: one file with everything the app stores about me, read only from my own rows (PRIV-01e). */
++public class ExportUserData {
++
++    private final UserDataSources sources;
++    private final ShowTargets targets;
++    private final FoodCatalogue catalogue;
++    private final Clock clock;
++
++    public ExportUserData(UserDataSources sources, ShowTargets targets, FoodCatalogue catalogue, Clock clock) {
++        this.sources = sources;
++        this.targets = targets;
++        this.catalogue = catalogue;
++        this.clock = clock;
++    }
++
++    public UserDataExport export(UserId userId) {
++        UserAccount account = sources.accounts().findById(userId).orElseThrow(AccountNotFoundException::new);
++        Answers answers = sources.answers().load(userId);
++        Instant now = clock.instant();
++        return new UserDataExport(
++                now,
++                LocalDate.ofInstant(now, clock.getZone()),
++                new AccountData(account.email().value(), account.createdAt()),
++                answers,
++                targetsFor(userId, answers),
++                sources.schedules().load(userId),
++                sources.ownExercises().all(userId),
++                sources.workouts().all(userId),
++                sources.dailyLogs().all(userId),
++                sources.planChanges().all(userId),
++                sources.foodEntries().all(userId),
++                sources.myMeals().all(userId).stream().map(this::named).toList(),
++                sources.mealTemplates().all(userId).values().stream()
++                        .sorted(Comparator.comparing(MealTemplate::kind)).toList());
++    }
++
++    private Optional<PlanTargets> targetsFor(UserId userId, Answers answers) {
++        if (!answers.hasAnsweredStepsBefore(OnboardingStep.TRAINING)) {
++            return Optional.empty();
++        }
++        return Optional.of(targets.current(userId));
++    }
++
++    private ExportedMyMeal named(StoredMyMeal meal) {
++        List<ExportedIngredient> ingredients = meal.ingredients().stream()
++                .map(ingredient -> {
++                    Optional<Food> food = catalogue.find(ingredient.foodId());
++                    return new ExportedIngredient(ingredient.foodId(), food.map(Food::nameSr), food.map(Food::nameEn),
++                            ingredient.grams());
++                })
++                .toList();
++        return new ExportedMyMeal(meal.id(), meal.name(), meal.mealTypes(), ingredients);
++    }
++}
+diff --git a/api/application/src/main/java/com/pftapp/application/privacy/ExportedIngredient.java b/api/application/src/main/java/com/pftapp/application/privacy/ExportedIngredient.java
+new file mode 100644
+index 0000000..358c271
+--- /dev/null
++++ b/api/application/src/main/java/com/pftapp/application/privacy/ExportedIngredient.java
+@@ -0,0 +1,7 @@
++package com.pftapp.application.privacy;
++
++import java.util.Optional;
++
++/** PRIV-01c: an ingredient of an own meal, named when the food is still in the catalogue. */
++public record ExportedIngredient(String foodId, Optional<String> nameSr, Optional<String> nameEn, double grams) {
++}
+diff --git a/api/application/src/main/java/com/pftapp/application/privacy/ExportedMyMeal.java b/api/application/src/main/java/com/pftapp/application/privacy/ExportedMyMeal.java
+new file mode 100644
+index 0000000..071780d
+--- /dev/null
++++ b/api/application/src/main/java/com/pftapp/application/privacy/ExportedMyMeal.java
+@@ -0,0 +1,10 @@
++package com.pftapp.application.privacy;
++
++import com.pftapp.domain.food.MealType;
++
++import java.util.List;
++import java.util.Set;
++
++/** PRIV-01c: an own meal as it was saved, with its ingredients named. */
++public record ExportedMyMeal(String id, String name, Set<MealType> mealTypes, List<ExportedIngredient> ingredients) {
++}
+diff --git a/api/application/src/main/java/com/pftapp/application/privacy/UserDataExport.java b/api/application/src/main/java/com/pftapp/application/privacy/UserDataExport.java
+new file mode 100644
+index 0000000..8f30d41
+--- /dev/null
++++ b/api/application/src/main/java/com/pftapp/application/privacy/UserDataExport.java
+@@ -0,0 +1,36 @@
++package com.pftapp.application.privacy;
++
++import com.pftapp.application.gym.OwnExercise;
++import com.pftapp.application.gym.TrainingSchedule;
++import com.pftapp.application.meals.FoodEntry;
++import com.pftapp.application.meals.MealTemplate;
++import com.pftapp.application.progress.PlanChange;
++import com.pftapp.domain.gym.Workout;
++import com.pftapp.domain.onboarding.Answers;
++import com.pftapp.domain.onboarding.PlanTargets;
++import com.pftapp.domain.progress.DayLog;
++
++import java.time.Instant;
++import java.time.LocalDate;
++import java.util.List;
++import java.util.Optional;
++
++/**
++ * PRIV-01c: everything the app stores about one user, made at {@code exportedAt} on {@code date} (Serbian time).
++ * Targets are missing until the onboarding answers allow them to be worked out.
++ */
++public record UserDataExport(
++        Instant exportedAt,
++        LocalDate date,
++        AccountData account,
++        Answers answers,
++        Optional<PlanTargets> targets,
++        TrainingSchedule trainingSchedule,
++        List<OwnExercise> ownExercises,
++        List<Workout> workouts,
++        List<DayLog> dailyLogs,
++        List<PlanChange> planChanges,
++        List<FoodEntry> foodEntries,
++        List<ExportedMyMeal> myMeals,
++        List<MealTemplate> mealTemplates) {
++}
+diff --git a/api/application/src/main/java/com/pftapp/application/privacy/UserDataSources.java b/api/application/src/main/java/com/pftapp/application/privacy/UserDataSources.java
+new file mode 100644
+index 0000000..1571b24
+--- /dev/null
++++ b/api/application/src/main/java/com/pftapp/application/privacy/UserDataSources.java
+@@ -0,0 +1,26 @@
++package com.pftapp.application.privacy;
++
++import com.pftapp.application.account.UserAccounts;
++import com.pftapp.application.gym.OwnExerciseStore;
++import com.pftapp.application.gym.TrainingScheduleStore;
++import com.pftapp.application.gym.WorkoutStore;
++import com.pftapp.application.meals.FoodEntryStore;
++import com.pftapp.application.meals.MealTemplateStore;
++import com.pftapp.application.meals.MyMealStore;
++import com.pftapp.application.onboarding.AnswersStore;
++import com.pftapp.application.progress.DailyLogStore;
++import com.pftapp.application.progress.PlanChangeStore;
++
++/** PRIV-01f: every store that holds a user's data. A new store must be added here to be exported. */
++public record UserDataSources(
++        UserAccounts accounts,
++        AnswersStore answers,
++        TrainingScheduleStore schedules,
++        OwnExerciseStore ownExercises,
++        WorkoutStore workouts,
++        DailyLogStore dailyLogs,
++        PlanChangeStore planChanges,
++        FoodEntryStore foodEntries,
++        MyMealStore myMeals,
++        MealTemplateStore mealTemplates) {
++}
+diff --git a/api/application/src/test/java/com/pftapp/application/privacy/ExportUserDataTest.java b/api/application/src/test/java/com/pftapp/application/privacy/ExportUserDataTest.java
+new file mode 100644
+index 0000000..7f083e4
+--- /dev/null
++++ b/api/application/src/test/java/com/pftapp/application/privacy/ExportUserDataTest.java
+@@ -0,0 +1,171 @@
++package com.pftapp.application.privacy;
++
++import com.pftapp.application.account.AccountNotFoundException;
++import com.pftapp.application.account.UserId;
++import com.pftapp.application.meals.DayKind;
++import com.pftapp.application.meals.EntryKind;
++import com.pftapp.application.meals.EntryRequest;
++import com.pftapp.application.meals.IngredientRequest;
++import com.pftapp.application.meals.MyMealRequest;
++import com.pftapp.application.onboarding.HealthAnswer;
++import com.pftapp.application.progress.PlanChange;
++import com.pftapp.application.progress.PlanChangeKind;
++import com.pftapp.application.testing.TestApplication;
++import com.pftapp.domain.account.EmailAddress;
++import com.pftapp.domain.calories.Pace;
++import com.pftapp.domain.food.MealType;
++import com.pftapp.domain.gym.LoggedExercise;
++import com.pftapp.domain.gym.SetResult;
++import com.pftapp.domain.gym.Workout;
++import com.pftapp.domain.macros.CarbStyle;
++import com.pftapp.domain.onboarding.BodyData;
++import com.pftapp.domain.onboarding.DietType;
++import com.pftapp.domain.onboarding.Disclaimer;
++import com.pftapp.domain.onboarding.Equipment;
++import com.pftapp.domain.onboarding.FoodChoice;
++import com.pftapp.domain.onboarding.GoalChoice;
++import com.pftapp.domain.onboarding.TrainingChoice;
++import com.pftapp.domain.profile.ActivityLevel;
++import com.pftapp.domain.profile.Experience;
++import com.pftapp.domain.profile.Sex;
++import com.pftapp.domain.progress.DayLog;
++import org.junit.jupiter.api.DisplayName;
++import org.junit.jupiter.api.Test;
++
++import java.time.LocalDate;
++import java.util.EnumSet;
++import java.util.List;
++import java.util.Optional;
++import java.util.OptionalDouble;
++import java.util.OptionalInt;
++import java.util.Set;
++import java.util.UUID;
++
++import static org.assertj.core.api.Assertions.assertThat;
++import static org.assertj.core.api.Assertions.assertThatThrownBy;
++
++/** PRIV-01: download my data, on Tuesday 1 Dec 2026. */
++class ExportUserDataTest {
++
++    private static final LocalDate TODAY = LocalDate.of(2026, 12, 1);
++    private static final String EMAIL = "petar@mail.com";
++
++    private final TestApplication app = new TestApplication();
++
++    @Test
++    @DisplayName("PRIV-01c: the export holds the account, answers, targets and everything logged")
++    void exportsEverything() {
++        UserId user = onboarded(EMAIL);
++        app.exercises.createOwn(user, "Sled push", false);
++        app.followPlan.set(user, false);
++        Workout workout = app.logWorkout.save(user, ownWorkout());
++        app.logDay.save(user, new DayLog(TODAY, OptionalDouble.of(94.2), OptionalDouble.of(101), OptionalInt.of(9000)));
++        app.logFood.add(user, TODAY, new EntryRequest(MealType.BREAKFAST, EntryKind.FOOD, "egg", 120, true));
++        app.myMeals.add(user, new MyMealRequest("Tortilla breakfast", Set.of(MealType.BREAKFAST),
++                List.of(new IngredientRequest("egg", 120))));
++        app.mealTemplates.saveFromDay(user, DayKind.TRAINING, TODAY);
++
++        UserDataExport export = app.exportUserData.export(user);
++
++        assertThat(export.account().email()).isEqualTo(EMAIL);
++        assertThat(export.account().createdAt()).isEqualTo(TestApplication.START);
++        assertThat(export.answers().isComplete()).isTrue();
++        assertThat(export.answers().health().orElseThrow().disclaimerVersion()).isEqualTo(Disclaimer.CURRENT_VERSION);
++        assertThat(export.targets()).isPresent();
++        assertThat(export.trainingSchedule().followPlan()).isFalse();
++        assertThat(export.ownExercises()).extracting("name").containsExactly("Sled push");
++        assertThat(export.workouts()).containsExactly(workout);
++        assertThat(export.dailyLogs()).extracting(DayLog::date).contains(TODAY);
++        assertThat(export.foodEntries()).extracting("refId").containsExactly("egg");
++        assertThat(export.myMeals()).singleElement().satisfies(meal -> {
++            assertThat(meal.name()).isEqualTo("Tortilla breakfast");
++            assertThat(meal.ingredients()).singleElement().satisfies(ingredient -> {
++                assertThat(ingredient.foodId()).isEqualTo("egg");
++                assertThat(ingredient.nameEn()).isPresent();
++                assertThat(ingredient.grams()).isEqualTo(120);
++            });
++        });
++        assertThat(export.mealTemplates()).extracting("kind").containsExactly(DayKind.TRAINING);
++    }
++
++    @Test
++    @DisplayName("PRIV-01c: check-in answers and weight updates are in the export")
++    void exportsPlanChanges() {
++        UserId user = onboarded(EMAIL);
++        app.planChanges.save(user, new PlanChange(TODAY.minusDays(1),
++                PlanChangeKind.SUGGESTION, -100, 0, OptionalDouble.empty(), true,
++                TestApplication.START));
++
++        assertThat(app.exportUserData.export(user).planChanges()).extracting("kcalChange").containsExactly(-100);
++    }
++
++    @Test
++    @DisplayName("PRIV-01b: the export is dated today in Serbian time")
++    void datedToday() {
++        UserId user = onboarded(EMAIL);
++
++        UserDataExport export = app.exportUserData.export(user);
++
++        assertThat(export.exportedAt()).isEqualTo(TestApplication.START);
++        assertThat(export.date()).isEqualTo(TODAY);
++    }
++
++    @Test
++    @DisplayName("PRIV-01c: before onboarding is finished there are no targets, and the rest is empty")
++    void beforeOnboarding() {
++        app.signUp.signUp(EMAIL, "squat-every-day");
++        UserId user = idOf(EMAIL);
++
++        UserDataExport export = app.exportUserData.export(user);
++
++        assertThat(export.account().email()).isEqualTo(EMAIL);
++        assertThat(export.targets()).isEmpty();
++        assertThat(export.workouts()).isEmpty();
++        assertThat(export.foodEntries()).isEmpty();
++        assertThat(export.trainingSchedule().followPlan()).isTrue();
++    }
++
++    @Test
++    @DisplayName("PRIV-01e: the export holds only the signed-in user's data")
++    void onlyMyData() {
++        UserId petar = onboarded(EMAIL);
++        UserId friend = onboarded("friend@mail.com");
++        app.logFood.add(friend, TODAY, new EntryRequest(MealType.LUNCH, EntryKind.FOOD, "egg", 100, true));
++        app.exercises.createOwn(friend, "Farmer walk", false);
++
++        UserDataExport export = app.exportUserData.export(petar);
++
++        assertThat(export.account().email()).isEqualTo(EMAIL);
++        assertThat(export.foodEntries()).isEmpty();
++        assertThat(export.ownExercises()).isEmpty();
++    }
++
++    @Test
++    @DisplayName("PRIV-01: an unknown account has nothing to export")
++    void unknownAccount() {
++        assertThatThrownBy(() -> app.exportUserData.export(new UserId(UUID.randomUUID())))
++                .isInstanceOf(AccountNotFoundException.class);
++    }
++
++    private UserId onboarded(String email) {
++        app.signUp.signUp(email, "squat-every-day");
++        UserId id = idOf(email);
++        app.saveAnswers.saveBody(id, new BodyData(Sex.MALE, LocalDate.of(1991, 6, 15), 180, 95, ActivityLevel.MODERATE));
++        app.saveAnswers.saveGoal(id, new GoalChoice(85, Pace.THREE_QUARTERS_PERCENT));
++        app.saveAnswers.saveTraining(id, new TrainingChoice(4, 60, Experience.BEGINNER, EnumSet.allOf(Equipment.class)));
++        app.saveAnswers.saveFood(id, new FoodChoice(DietType.OMNIVORE, Set.of(), Set.of(), 4, CarbStyle.BALANCED));
++        app.saveAnswers.saveHealth(id, new HealthAnswer(Set.of(), Disclaimer.CURRENT_VERSION));
++        app.completeOnboarding.complete(id);
++        return id;
++    }
++
++    private UserId idOf(String email) {
++        return app.accounts.findByEmail(new EmailAddress(email)).orElseThrow().id();
++    }
++
++    private static Workout ownWorkout() {
++        LoggedExercise squat = new LoggedExercise("barbell-back-squat", Optional.empty(), false, OptionalInt.empty(),
++                List.of(SetResult.of(80, 8), SetResult.of(80, 8)));
++        return new Workout(UUID.randomUUID(), TODAY, Optional.empty(), TestApplication.START, false, false, List.of(squat));
++    }
++}
+diff --git a/api/application/src/test/java/com/pftapp/application/testing/InMemoryFoodEntries.java b/api/application/src/test/java/com/pftapp/application/testing/InMemoryFoodEntries.java
+index 01b4466..e004f54 100644
+--- a/api/application/src/test/java/com/pftapp/application/testing/InMemoryFoodEntries.java
++++ b/api/application/src/test/java/com/pftapp/application/testing/InMemoryFoodEntries.java
+@@ -6,6 +6,7 @@ import com.pftapp.application.meals.FoodEntryStore;
+ 
+ import java.time.LocalDate;
+ import java.util.ArrayList;
++import java.util.Comparator;
+ import java.util.HashMap;
+ import java.util.LinkedHashMap;
+ import java.util.List;
+@@ -39,6 +40,11 @@ public class InMemoryFoodEntries implements FoodEntryStore {
+                 .toList();
+     }
+ 
++    @Override
++    public List<FoodEntry> all(UserId userId) {
++        return of(userId).values().stream().sorted(Comparator.comparing(FoodEntry::date)).toList();
++    }
++
+     private Map<UUID, FoodEntry> of(UserId userId) {
+         return entries.getOrDefault(userId, Map.of());
+     }
+diff --git a/api/application/src/test/java/com/pftapp/application/testing/InMemoryUserAccounts.java b/api/application/src/test/java/com/pftapp/application/testing/InMemoryUserAccounts.java
+index d8e1daf..64494b5 100644
+--- a/api/application/src/test/java/com/pftapp/application/testing/InMemoryUserAccounts.java
++++ b/api/application/src/test/java/com/pftapp/application/testing/InMemoryUserAccounts.java
+@@ -21,7 +21,7 @@ public class InMemoryUserAccounts implements UserAccounts {
+         if (findByEmail(email).isPresent()) {
+             throw new EmailTakenException();
+         }
+-        UserAccount account = new UserAccount(new UserId(UUID.randomUUID()), email, passwordHash);
++        UserAccount account = new UserAccount(new UserId(UUID.randomUUID()), email, passwordHash, createdAt);
+         accounts.put(account.id(), account);
+         return account;
+     }
+diff --git a/api/application/src/test/java/com/pftapp/application/testing/TestApplication.java b/api/application/src/test/java/com/pftapp/application/testing/TestApplication.java
+index e00dc4a..492776c 100644
+--- a/api/application/src/test/java/com/pftapp/application/testing/TestApplication.java
++++ b/api/application/src/test/java/com/pftapp/application/testing/TestApplication.java
+@@ -22,6 +22,8 @@ import com.pftapp.application.meals.SuggestMeals;
+ import com.pftapp.application.onboarding.CompleteOnboarding;
+ import com.pftapp.application.onboarding.SaveAnswers;
+ import com.pftapp.application.onboarding.ShowTargets;
++import com.pftapp.application.privacy.ExportUserData;
++import com.pftapp.application.privacy.UserDataSources;
+ import com.pftapp.application.progress.AcceptedChanges;
+ import com.pftapp.application.progress.AnswerCheckIn;
+ import com.pftapp.application.progress.LogDay;
+@@ -99,4 +101,9 @@ public class TestApplication {
+     public final ShowProgress showProgress = new ShowProgress(progressData);
+     public final AnswerCheckIn answerCheckIn = new AnswerCheckIn(progressData, planChanges);
+     public final ShowWeek showWeek = new ShowWeek(progressData, showPlan, getWorkouts, exercises, loggedFood);
++
++    public final ExportUserData exportUserData = new ExportUserData(
++            new UserDataSources(accounts, answers, schedules, ownExercises, workouts, dailyLogs, planChanges, foodEntries,
++                    myMealStore, mealTemplateStore),
++            showTargets, foodCatalogue, clock);
+ }
+diff --git a/contract/openapi.yaml b/contract/openapi.yaml
+index 4df65a7..b23bcef 100644
+--- a/contract/openapi.yaml
++++ b/contract/openapi.yaml
+@@ -156,6 +156,29 @@ paths:
+                 $ref: "#/components/schemas/Account"
+         "401":
+           $ref: "#/components/responses/Unauthorized"
++  /api/me/export:
++    get:
++      operationId: exportMyData
++      summary: Everything the app stores about the caller, as one JSON file to download (PRIV-01, DAT-11)
++      description: >
++        Sent with Content-Disposition attachment; filename="pft-export-<date>.json" (today in Serbian time) and
++        Cache-Control no-store. Leaves out the password hash, sessions and login attempts (PRIV-01d).
++        Sections reuse the API's own shapes: profile answers as in Profile, targets as Targets, workouts as Workout,
++        daily logs as DayLog, food entries as FoodEntry, templates as MealTemplate.
++      tags: [account]
++      responses:
++        "200":
++          description: The export.
++          headers:
++            Content-Disposition:
++              schema:
++                type: string
++          content:
++            application/json:
++              schema:
++                $ref: "#/components/schemas/DataExport"
++        "401":
++          $ref: "#/components/responses/Unauthorized"
+   /api/me/deletion:
+     post:
+       operationId: deleteAccount
+@@ -1193,6 +1216,66 @@ components:
+           schema:
+             $ref: "#/components/schemas/Problem"
+   schemas:
++    DataExport:
++      type: object
++      description: PRIV-01c. Keys are English in both languages; choices use the API's enum names (PRIV-01g).
++      required: [formatVersion, exportedAt, account, profile, trainingSchedule, ownExercises, workouts, dailyLogs,
++                 planChanges, foodEntries, myMeals, mealTemplates]
++      properties:
++        formatVersion: { type: integer, enum: [1] }
++        exportedAt: { type: string, format: date-time }
++        account:
++          type: object
++          properties:
++            email: { type: string }
++            createdAt: { type: string, format: date-time }
++        profile:
++          type: object
++          description: Every onboarding answer; a step not answered yet is left out.
++          properties:
++            body: { type: object }
++            goal: { type: object }
++            training: { type: object }
++            food: { type: object }
++            health:
++              type: object
++              properties:
++                conditions: { type: array, items: { type: string } }
++                disclaimerVersion: { type: integer }
++                disclaimerAcceptedAt: { type: string, format: date-time }
++            planDate: { type: string, format: date }
++            planStart: { type: string, format: date }
++        targets:
++          type: object
++          description: Left out until onboarding is far enough to work them out.
++        trainingSchedule:
++          type: object
++          properties:
++            movedDays: { type: array, items: { type: string } }
++            followPlan: { type: boolean }
++        ownExercises: { type: array, items: { type: object } }
++        workouts: { type: array, items: { type: object } }
++        dailyLogs: { type: array, items: { type: object } }
++        planChanges: { type: array, items: { type: object } }
++        foodEntries: { type: array, items: { type: object } }
++        myMeals:
++          type: array
++          items:
++            type: object
++            properties:
++              id: { type: string }
++              name: { type: string }
++              mealTypes: { type: array, items: { type: string } }
++              ingredients:
++                type: array
++                items:
++                  type: object
++                  properties:
++                    foodId: { type: string }
++                    nameSr: { type: string }
++                    nameEn: { type: string }
++                    grams: { type: number }
++        mealTemplates: { type: array, items: { type: object } }
+     Problem:
+       type: object
+       required: [title, status, code]
+diff --git a/docs/specs/release.md b/docs/specs/release.md
+new file mode 100644
+index 0000000..fac439a
+--- /dev/null
++++ b/docs/specs/release.md
+@@ -0,0 +1,104 @@
++# Release: data export, privacy, production setup and the friends' test (milestone 8)
++
++Milestone 8 of the [implementation plan](../plans/implementation-plan.md): the app is ready for real people. You can download all your data from Profile (NFR-05), the app tells you plainly what it stores and where, production is checked setting by setting against the free-tier limits, a backup exists outside the database, and then Petar and one friend use the app for a week. The milestone is done when that week ends with no blocking bug open.
++
++Each criterion has an ID, and every one that code can prove gets a test with that ID before the code is written. Prefixes: PRIV (privacy and export), PROD (production settings), BAK (backups), FT (friends' test), and DAT, UI and E2E as in earlier milestones. Items marked **\[ASSUMPTION\]** are Claude's choices for Petar to confirm or change. The decisions at the end need Petar's answer before coding starts.
++
++Draft written 30 Nov 2026 by Claude. Approved by Petar on 30 Nov 2026, all 6 decisions as recommended.
++
++## What milestone 8 does not do
++
++- **No new features.** Only export, the privacy notice and release safety. New ideas from the friends' test go to the product spec's Later column unless they block use.
++- **No paid plans.** Render and Neon stay on their free tiers (milestone 7, decision 3). This spec lists the limits and what happens when one is hit.
++- **No lawyer.** The privacy notice and the disclaimer are written in plain words by Claude. A lawyer reviews both before the app is monetised or opened to the public (accounts spec, DISC). That stays Petar's task for later.
++- **No import.** You can download your data but not upload it back into the app.
++- **No keep-awake pinger.** The API still sleeps after 15 minutes without use and takes about a minute to wake (decision 4).
++
++## Download my data (PRIV-01, NFR-05)
++
++**PRIV-01 Export.** Given I am logged in, when I press "Download my data" in Profile, then my browser saves one file with everything the app stores about me.
++
++- **PRIV-01a Where.** Profile has a card "Your data" above Delete account, with "Download my data" and one line: "One file with your profile, workouts, weights, meals and check-ins."
++- **PRIV-01b File.** The file is JSON (decision 1), named `pft-export-2026-11-30.json` with today's date in Serbian time. It opens in any text editor and can be read by other programs. **\[ASSUMPTION\]**
++- **PRIV-01c What is in it.** `formatVersion` (1), `exportedAt`, and one section per kind of data:
++  - `account`: email, created at.
++  - `profile`: every onboarding answer (body, goal, training, food, health), the accepted disclaimer version and time, plan date and plan start.
++  - `targets`: today's calorie and macro targets for training and rest days, as Profile shows them.
++  - `trainingSchedule`: moved training days and the follow-plan switch.
++  - `ownExercises`: name and bodyweight flag.
++  - `workouts`: date, session type, finished at, late and deload flags, and every exercise with its sets.
++  - `dailyLogs`: date, weight, waist, steps.
++  - `planChanges`: week, kind, kcal and step change, weight, accepted, answered at.
++  - `foodEntries`: date, meal, kind, name in both languages, amount, kcal, protein, fat, carbs, fiber, eaten, allergen warning.
++  - `myMeals`: name, meal types, ingredients (food id, food name and grams).
++  - `mealTemplates`: training-day and rest-day templates with their entries.
++- **PRIV-01d What is not in it.** The password hash, login sessions (refresh tokens), failed login counts and internal bookkeeping (which days a template filled) are left out: they are security data or not about me. Workouts still waiting on this phone to be sent (WRK-2) are not on the server yet, so they are not in the file. **\[ASSUMPTION\]**
++- **PRIV-01e Only my data.** The file holds only the signed-in user's data. A test with two users checks that nothing from the other user appears (NFR-04).
++- **PRIV-01f Nothing forgotten.** A test lists every database table that has a `user_id` column and fails when a table is neither exported nor named in PRIV-01d. So a table added later cannot be missed silently. **\[ASSUMPTION\]**
++- **PRIV-01g Readable values.** Dates are `2026-11-30`, times are ISO 8601 with time zone, weights in kg and lengths in cm as numbers, choices as the same English names the API uses (for example `MODERATE`). Keys are English in both app languages.
++- **PRIV-01h Errors.** While the file is being made the button says "Preparing…" and is disabled. Given it fails, the card says "Couldn't download. Try again" and nothing is saved. Given I am offline, the button says "Needs a connection" (PWA-5).
++- **PRIV-01i Speed.** For one year of daily use (about 365 log days, 200 workouts, 2,000 food entries) the file is ready in under 2 s with the API awake. **\[ASSUMPTION\]**
++
++**API.** **\[ASSUMPTION\]**
++
++- **DAT-11** `GET /api/me/export` answers `200` with `Content-Type: application/json` and `Content-Disposition: attachment; filename="pft-export-<date>.json"`, and `Cache-Control: no-store` so no proxy or browser cache keeps a copy. It needs a valid access token like every other `/api/me` call; no password is asked again. The service worker never caches it (PWA-3).
++- The use case reads through the existing stores (accounts, answers, gym, progress, meals). A new read-only `UserDataExport` use case in `application` builds the export; the REST adapter only turns it into JSON.
++
++## Privacy notice (PRIV-02, PRIV-03)
++
++- **PRIV-02a Page.** A page "Privacy" in Serbian and English says, in plain words: what the app stores (the PRIV-01c list), why (to work out your plan and show your progress), where (database at Neon and API at Render, both in Frankfurt, EU), who sees it (only you; Petar as the app's owner can reach the database to fix problems), how long (until you delete your account, then gone at once; backups for up to 90 days, BAK-3), your rights (download and delete, both in Profile; anything else by email to the owner), and that there are no ads, analytics or trackers. **\[ASSUMPTION: the contact is an email address Petar gives\]**
++- **PRIV-02b Links.** The sign-up screen says "By signing up you accept the privacy notice" with a link, Profile's "Your data" card links to it, and it opens without logging in at `/privacy`.
++- **PRIV-02c Version.** The page shows "Last updated" with a date. Changing it later does not ask existing users to accept again in v1. **\[ASSUMPTION\]**
++- **PRIV-03 No trackers.** The web app loads scripts, styles, fonts and images only from its own address. A Content Security Policy header (PROD-6) makes the browser refuse anything else, and an end-to-end test checks that a page load makes no request to another host.
++
++## Production settings (PROD)
++
++Claude checks each item in the repository and lists what Petar must check in the Render and Neon dashboards, in `notes/m8-production-check.md`, with where to click. Each item ends as "OK", "fixed" (with the change) or "Petar to change".
++
++- **PROD-1 Secrets.** `JWT_SECRET` is set by Render (at least 32 bytes, AUT-7); `DATABASE_URL`, user and password are set in Render only, never in the repository; a search of the repository and its history finds no secret.
++- **PROD-2 Database connection.** The Neon URL uses `sslmode=require`. The connection pool keeps no idle connections (`minimum-idle: 0`, idle timeout 5 minutes), so Neon can go to sleep while the API is idle and the 100 compute hours last. **\[ASSUMPTION\]**
++- **PROD-3 Neon compute size.** The compute is fixed at 0.25 CU (no autoscaling up to 2 CU), so 100 CU-hours give about 400 awake hours a month. Expected use for two people is well under 100 awake hours. Petar checks this in Neon.
++- **PROD-4 Origins and cookies.** `WEB_ALLOWED_ORIGINS` is exactly the web address; the refresh cookie is HttpOnly, Secure, SameSite=Strict (already, AUT-2); HTTP is redirected to HTTPS by Render.
++- **PROD-5 Error answers.** API errors never show stack traces, SQL or class names (checked by a test on a forced server error).
++- **PROD-6 Security headers.** The static site sends `Content-Security-Policy` (own origin only), `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`, `Permissions-Policy` (no camera, microphone, location) and `X-Frame-Options: DENY`, set in `render.yaml`. An end-to-end test reads them from the built site served locally. **\[ASSUMPTION\]**
++- **PROD-7 Limits and what happens.** The check lists today's free-tier limits and the effect of hitting each, re-checked on 30 Nov 2026:
++  - Render: 750 instance hours a month per workspace (the API alone needs at most about 744); sleep after 15 minutes, about 1 minute to wake; Render may restart a free service at any time; only the last two deploys can be rolled back.
++  - Neon: 1 GB storage (writes fail when full, data stays), 100 CU-hours a month (database stops until next month when used up), 5 GB data transfer a month, 6 hours of history for restore.
++  - Expected size for two people for a year is far under 1 GB. The check says how to see usage in each dashboard.
++- **PROD-8 Logs.** API logs show errors with a time and request path, never passwords, tokens, emails or health answers. Petar reads them in Render's Logs tab.
++
++## Backups (BAK)
++
++Neon keeps only 6 hours of history on the free plan. A bad deploy or mistake noticed the next morning could not be undone. So the app gets a backup outside Neon (decision 2).
++
++- **BAK-1 Weekly backup.** A GitHub Actions workflow runs every Monday at 03:00 Serbian time and on demand. It makes a full database dump (`pg_dump`), encrypts it with a passphrase, and keeps it as a private workflow artifact for 90 days. **\[ASSUMPTION\]**
++- **BAK-2 Secrets.** The database URL and the passphrase are GitHub repository secrets that Petar adds once. The passphrase is also kept by Petar in his password manager; without it the backup cannot be read.
++- **BAK-3 Retention.** Backups older than 90 days are deleted by GitHub automatically. The privacy notice says a deleted account can stay in backups for up to 90 days.
++- **BAK-4 Restore drill.** Once, before the friends' test, Claude and Petar restore the latest backup into the local Docker database and check row counts against production. The steps go into `README.md` under "Restore a backup".
++- **BAK-5 Before a risky deploy.** Before a deploy that changes the database (a new migration), Petar runs the backup by hand. The README's deploy steps say so.
++
++## Friends' test (FT)
++
++- **FT-1 Who and how long.** Petar and one friend use the live app for 7 days in a row, each on their own phone, installed to the home screen. **\[ASSUMPTION: start after milestone 8 is deployed\]**
++- **FT-2 What they do.** Each signs up and finishes onboarding, logs at least 3 workouts, weight on at least 5 days, food on at least 4 days, does one weekly check-in if it comes, downloads their data once, and uses the app once without a connection.
++- **FT-3 Reporting.** When something is wrong or confusing, they tell Petar (a message with a screenshot is enough); Petar posts it in this thread. Claude keeps the list in `notes/m8-friends-test.md` with a severity: **blocking** (can't log, wrong numbers, data lost, can't log in), **annoying** (works but hard or slow), **idea** (goes to Later).
++- **FT-4 Fixing.** Blocking bugs are fixed with a test first and deployed during the week. The 7 days do not restart for a fix unless data was lost.
++- **FT-5 Done.** The week ends with no blocking bug open. Annoying items get a plan (fix now or in v1.1). Petar signs off; then v1 is released.
++
++## UI and end-to-end tests
++
++- **UI-1** Profile shows "Your data" with the download button and the privacy link; the button states follow PRIV-01h.
++- **UI-2** `/privacy` opens without login, in the chosen language, with a way back.
++- **UI-3** Every new text has Serbian and English (NFR-10).
++- **E2E-16** Sign up, log a weight, a workout and a meal, download my data: the saved file is valid JSON and holds those three things and my email.
++- **E2E-17** `/privacy` is linked from sign-up and Profile, and passes the axe accessibility check (A11Y).
++- **E2E-18** Loading Today and Profile makes no request to any other host (PRIV-03), and the built site sends the PROD-6 headers.
++
++## Decisions for Petar
++
++1. **Export format.** Recommended: **one JSON file**. It holds everything in one place, is the format privacy law expects ("structured and machine-readable"), and is easy to test. The other way is a ZIP with one CSV per kind of data (weights, workouts, meals), which opens in Excel but splits workouts' sets awkwardly and is more code. A CSV of weights alone could be added later if you want a spreadsheet.
++2. **Backups.** Recommended: **a weekly encrypted backup by GitHub Actions** (BAK-1 to BAK-5). Neon's free plan can only go back 6 hours, so without it a mistake found the next day is permanent. Cost: you add two secrets in GitHub once and keep one passphrase. The other way is to rely on Neon's 6 hours and people's own exports, which is simpler but risky once a friend's data is in it.
++3. **Privacy notice.** Recommended: **a short page in the app now** (PRIV-02), because a friend's health data is personal data and the notice tells them what they agree to. A lawyer reviews it later, before money or a public launch.
++4. **No keep-awake pinger.** Recommended: **accept the 1-minute wake-up**. A service that pings the API every few minutes would keep Render awake but would also keep the database awake around the clock, which uses up Neon's 100 hours in about 17 days and then stops the database until the next month.
++5. **Security headers and Content Security Policy** (PROD-6). Recommended: **add them now**. They are a few lines in `render.yaml`, cost nothing, and make "no trackers" something the browser enforces, not only a promise.
++6. **How the friend reports problems.** Recommended: **they message you and you paste it here** (FT-3). An in-app "report a problem" form is more code and would send their text somewhere, which the privacy notice would then have to cover.
+diff --git a/notes/m8-commit-message.txt b/notes/m8-commit-message.txt
+new file mode 100644
+index 0000000..9c542a0
+--- /dev/null
++++ b/notes/m8-commit-message.txt
+@@ -0,0 +1,15 @@
++Milestone 8: download my data, privacy notice, security headers, backups
++
++- PRIV-01: Profile > Your data downloads one JSON file with everything the app
++  stores about the user (GET /api/me/export, DAT-11). A test fails when a new
++  table with user_id is neither exported nor named as left out (PRIV-01f).
++- PRIV-02: plain-language privacy notice at /privacy in Serbian and English,
++  linked from sign-up and Profile; opens without login.
++- PROD-6, PRIV-03: Content-Security-Policy and other security headers on the
++  web app (render.yaml), shared with vite preview so the e2e tests run with them.
++- PROD-2: the connection pool keeps no idle connections, so Neon can sleep.
++- BAK-1 to BAK-5: weekly encrypted database backup by GitHub Actions, kept 90
++  days, with restore steps in the README.
++- notes/m8-production-check.md and notes/m8-friends-test.md for the release.
++
++Spec: docs/specs/release.md
+diff --git a/notes/m8-friends-test.md b/notes/m8-friends-test.md
+new file mode 100644
+index 0000000..3d4c617
+--- /dev/null
++++ b/notes/m8-friends-test.md
+@@ -0,0 +1,42 @@
++# Friends' test (milestone 8, FT-1 to FT-5)
++
++Petar and one friend use the live app for 7 days in a row, each on their own phone, installed to the home screen.
++The test starts when milestone 8 is deployed and the backup restore drill (BAK-4) is done.
++
++- Start date: _(Petar fills in)_
++- Friend: _(first name only)_
++- Live app: https://pft-web-x2hy.onrender.com
++
++## What each person does in the week (FT-2)
++
++- [ ] Sign up and finish onboarding
++- [ ] Install the app to the home screen (Profile > Install the app, or Share > Add to Home Screen on iPhone)
++- [ ] Log at least 3 workouts
++- [ ] Log weight on at least 5 days
++- [ ] Log food on at least 4 days
++- [ ] Do the weekly check-in if it comes
++- [ ] Download their data once (Profile > Your data)
++- [ ] Use the app once without a connection (for example log a set in airplane mode)
++
++## How to report (FT-3)
++
++Tell Petar what happened, with a screenshot if you can. Petar posts it in the milestone 8 thread, and Claude adds it below.
++
++Severity:
++
++- **Blocking:** can't log in or log, wrong numbers, data lost. Fixed during the week, with a test first (FT-4).
++- **Annoying:** works but is hard, slow or confusing. Gets a plan: fix now or in v1.1.
++- **Idea:** something new. Goes to the product spec's Later column.
++
++## Reports
++
++| # | Date | Who | What happened | Severity | Status |
++| --- | --- | --- | --- | --- | --- |
++| | | | | | |
++
++## Done when (FT-5)
++
++- [ ] 7 days passed
++- [ ] No blocking report is open
++- [ ] Every annoying report has a plan
++- [ ] Petar signs off: v1 is released
+diff --git a/notes/m8-production-check.md b/notes/m8-production-check.md
+new file mode 100644
+index 0000000..79728ba
+--- /dev/null
++++ b/notes/m8-production-check.md
+@@ -0,0 +1,64 @@
++# Production check (milestone 8, PROD-1 to PROD-8)
++
++Checked by Claude on 30 Nov 2026 against the repository and the providers' current free-plan pages.
++Each item is **OK**, **fixed** (changed in milestone 8) or **Petar to check** (only visible in a dashboard).
++Petar ticks the boxes when done.
++
++## PROD-1 Secrets
++
++- **OK.** `JWT_SECRET` is generated by Render (`generateValue: true` in `render.yaml`); the API refuses to start with less than 32 bytes (AUT-7, `JwtSecretTest`).
++- **OK.** `DATABASE_URL`, `DATABASE_USERNAME`, `DATABASE_PASSWORD` and `WEB_ALLOWED_ORIGINS` are `sync: false`: they live only in Render.
++- **OK.** A search of the whole Git history (all 11 commits) for passwords, tokens and Neon connection strings found none.
++- [ ] **Petar to check.** Render > pft-api > Environment: all five values are set, and nobody else has access to the Render or Neon account.
++- [ ] **Petar to do (BAK-2).** GitHub > Settings > Secrets and variables > Actions: add `BACKUP_DATABASE_URL` and `BACKUP_PASSPHRASE` (see README, Backups). Save the passphrase in your password manager.
++
++## PROD-2 Database connection
++
++- **Fixed.** The API's connection pool now keeps no idle connections (`minimum-idle: 0`) and closes unused ones after 1 minute, so Neon's compute can go to sleep 5 minutes after the last use (`ProductionSettingsApiTest`).
++- [ ] **Petar to check.** Render > pft-api > Environment > `DATABASE_URL` ends with `?sslmode=require`.
++
++## PROD-3 Neon compute size
++
++- [ ] **Petar to check.** Neon > your project > Branches > main > Computes > Edit: set the size to a fixed **0.25 CU** (autoscaling off, or min and max both 0.25). Leave "Scale to zero" on (it can't be turned off on the free plan anyway).
++- Why: 100 CU-hours a month means about 400 awake hours at 0.25 CU, but only 50 hours at 2 CU. Two people use far less than 400.
++
++## PROD-4 Origins and cookies
++
++- **OK.** The refresh cookie is HttpOnly, Secure and SameSite=Strict (AUT-2), and the web app calls `/api` on its own address (AUT-6).
++- [ ] **Petar to check.** Render > pft-api > Environment > `WEB_ALLOWED_ORIGINS` is exactly `https://pft-web-x2hy.onrender.com` (no slash at the end).
++- **OK.** Render redirects `http://` to `https://` on both services and manages the certificates itself.
++
++## PROD-5 Error answers
++
++- **OK.** An unexpected error answers 500 with no stack trace, SQL, class name or message (`ProductionSettingsApiTest`). The details go only to the server log.
++
++## PROD-6 Security headers
++
++- **Fixed.** `render.yaml` now sends Content-Security-Policy (own address only), Strict-Transport-Security, X-Content-Type-Options, Referrer-Policy, Permissions-Policy and X-Frame-Options on the web app. The same values are used in the end-to-end tests, so a policy that breaks a screen fails there first (E2E-18).
++- [ ] **Petar to check after deploy.** Render applies `headers` from the Blueprint when it syncs. If Render > pft-web > Headers shows nothing after the deploy, press "Manual sync" on the Blueprint.
++
++## PROD-7 Free-tier limits (re-checked 30 Nov 2026)
++
++| Service | Limit | What happens when it is hit | Expected for 2 people |
++| --- | --- | --- | --- |
++| Render web service (API) | 750 instance hours a month per workspace | All free services stop until the 1st of next month | At most about 744 (the API alone, awake all month); really far less because it sleeps |
++| Render web service | Sleeps after 15 min without requests, about 1 min to wake | First request after a pause is slow | Accepted (decision 4) |
++| Render web service | Can be restarted by Render at any time; no disk; only the last 2 deploys can be rolled back | A restart is a short wake-up; nothing is stored on the API's disk | OK |
++| Render static site (web) | Counted in the workspace's monthly bandwidth and build minutes | Builds or the site stop for the month if no card is on file | A few MB a day |
++| Neon storage | 1 GB per project | Writes fail, data stays readable; `pg_dump` still works | A few MB a year |
++| Neon compute | 100 CU-hours a month | Database stops until next month | Well under 100 awake hours |
++| Neon data transfer | 5 GB a month | Database stops until next month | Tiny; a weekly backup is a few MB |
++| Neon history | 6 hours of point-in-time restore | Older mistakes can't be undone in Neon | Covered by the weekly backup (BAK) |
++
++- [ ] **Petar to check once a week during the friends' test.** Render > Billing (or workspace) > Monthly included usage, and Neon > Billing > Usage. Tell Claude if any number is above half of its limit.
++- Sources: [Render free plan](https://render.com/docs/free), [Neon plans](https://neon.com/docs/introduction/plans).
++
++## PROD-8 Logs
++
++- **OK.** The API writes no log lines of its own except a warning when `JWT_SECRET` is missing locally. Spring logs an unexpected error with its stack trace and the request path, never a request body, so passwords, tokens and health answers are not logged. Emails are not logged either.
++- [ ] **Petar to know.** Render > pft-api > Logs shows them. Free logs are kept for a short time only, so copy anything important into this thread.
++
++## Backups (BAK)
++
++- **Fixed.** `.github/workflows/backup.yml` runs every Monday at 03:00 (Serbian winter time) and on demand, and keeps an encrypted dump for 90 days. Claude checked the dump, encrypt, decrypt and restore commands against a local PostgreSQL.
++- [ ] **Petar to do (BAK-4) before the friends' test.** Add the two secrets, run the workflow by hand, download the artifact and restore it into the local Docker database (README, Restore a backup). Check the row counts look right, for example `SELECT count(*) FROM workout;` in both.
+diff --git a/render.yaml b/render.yaml
+index 66f44e5..1e2e60c 100644
+--- a/render.yaml
++++ b/render.yaml
+@@ -29,6 +29,26 @@ services:
+     buildCommand: npm ci && npm run build
+     staticPublishPath: dist
+     autoDeployTrigger: checksPass
++    # PROD-6, PRIV-03: same values as web/src/build/securityHeaders.ts (a test checks they match).
++    headers:
++      - path: /*
++        name: Content-Security-Policy
++        value: "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
++      - path: /*
++        name: Strict-Transport-Security
++        value: "max-age=31536000; includeSubDomains"
++      - path: /*
++        name: X-Content-Type-Options
++        value: "nosniff"
++      - path: /*
++        name: Referrer-Policy
++        value: "same-origin"
++      - path: /*
++        name: Permissions-Policy
++        value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
++      - path: /*
++        name: X-Frame-Options
++        value: "DENY"
+     routes:
+       # AUT-6: the web calls /api on its own origin, so the refresh cookie is first party.
+       # This rule must stay before the /* rule.
+diff --git a/web/e2e/privacy.e2e.ts b/web/e2e/privacy.e2e.ts
+new file mode 100644
+index 0000000..ba8a805
+--- /dev/null
++++ b/web/e2e/privacy.e2e.ts
+@@ -0,0 +1,106 @@
++import { expect, test, type Page } from '@playwright/test';
++import { readFile } from 'node:fs/promises';
++import { expectNoViolations } from './accessibility';
++import { logEverySet, moveDaysSoTodayIsTraining, onboardBeginner, uniqueEmail } from './journey';
++
++const APP_ORIGIN = 'http://localhost:4173';
++
++async function openTab(page: Page, name: string) {
++  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name, exact: true }).click();
++}
++
++/** PRIV-03: every request the page makes, and every message the browser logs about a blocked one. */
++function watchRequests(page: Page) {
++  const hosts = new Set<string>();
++  const blocked: string[] = [];
++  page.on('request', (request) => {
++    const url = new URL(request.url());
++    if (url.protocol.startsWith('http')) {
++      hosts.add(url.origin);
++    }
++  });
++  page.on('console', (message) => {
++    if (/Content Security Policy/i.test(message.text())) {
++      blocked.push(message.text());
++    }
++  });
++  return { hosts, blocked };
++}
++
++test('E2E-16, PRIV-01: after logging a workout, a weight and a meal, the downloaded file holds all three and my email', async ({
++  page,
++}) => {
++  test.setTimeout(120_000);
++  const email = uniqueEmail('export');
++  await onboardBeginner(page, email, '3');
++  await moveDaysSoTodayIsTraining(page);
++
++  await openTab(page, 'Today');
++  const workoutCard = page.getByRole('region', { name: 'Training day' });
++  await workoutCard.getByRole('button', { name: 'Start' }).click();
++  await logEverySet(page, '40');
++  await page.getByRole('button', { name: 'Finish' }).click();
++  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
++  await page.getByRole('button', { name: 'Back to Today' }).click();
++
++  await page.getByLabel('Morning weight').fill('94.6');
++  await page.getByRole('form', { name: 'Quick weight entry' }).getByRole('button', { name: 'Save' }).click();
++  await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();
++
++  await page.getByRole('button', { name: 'Pick Breakfast' }).click();
++  await page.getByRole('button', { name: /^Add .* to breakfast$/ }).first().click();
++  await expect(page.getByRole('button', { name: 'Mark eaten' })).toBeVisible();
++
++  await openTab(page, 'Profile');
++  const downloading = page.waitForEvent('download');
++  await page.getByRole('button', { name: 'Download my data' }).click();
++  const download = await downloading;
++
++  expect(download.suggestedFilename()).toMatch(/^pft-export-\d{4}-\d{2}-\d{2}\.json$/);
++  const exported = JSON.parse(await readFile(await download.path(), 'utf8')) as {
++    account: { email: string };
++    workouts: unknown[];
++    dailyLogs: { weightKg?: number }[];
++    foodEntries: { mealType: string }[];
++  };
++  expect(exported.account.email).toBe(email);
++  expect(exported.workouts).toHaveLength(1);
++  expect(exported.dailyLogs.map((log) => log.weightKg)).toContain(94.6);
++  expect(exported.foodEntries.map((entry) => entry.mealType)).toContain('BREAKFAST');
++});
++
++test('E2E-17, PRIV-02b: the privacy notice is linked from sign-up and Profile, opens without login and passes the WCAG AA checks', async ({
++  page,
++}) => {
++  await page.goto('/');
++  await page.getByRole('link', { name: 'privacy notice' }).click();
++  await expect(page).toHaveURL(/\/privacy$/);
++  await expect(page.getByRole('heading', { level: 1, name: 'Privacy' })).toBeVisible();
++  await expectNoViolations(page, 'privacy notice');
++
++  await page.getByRole('link', { name: 'Back to the app' }).click();
++  await onboardBeginner(page, uniqueEmail('privacy'));
++  await openTab(page, 'Profile');
++  await page.getByRole('link', { name: 'Privacy notice' }).click();
++  await expect(page.getByRole('heading', { level: 1, name: 'Privacy' })).toBeVisible();
++});
++
++test('E2E-18, PRIV-03, PROD-6: the app talks only to its own address, is served with the security headers and nothing is blocked', async ({
++  page,
++}) => {
++  const { hosts, blocked } = watchRequests(page);
++
++  const response = await page.goto('/');
++  const headers = response?.headers() ?? {};
++  expect(headers['content-security-policy']).toContain("default-src 'self'");
++  expect(headers['x-content-type-options']).toBe('nosniff');
++  expect(headers['x-frame-options']).toBe('DENY');
++  expect(headers['referrer-policy']).toBe('same-origin');
++
++  await onboardBeginner(page, uniqueEmail('trackers'));
++  await openTab(page, 'Profile');
++  await expect(page.getByRole('heading', { name: 'Your data' })).toBeVisible();
++
++  expect([...hosts]).toEqual([APP_ORIGIN]);
++  expect(blocked).toEqual([]);
++});
+diff --git a/web/src/api/apiClient.test.ts b/web/src/api/apiClient.test.ts
+index b6c84d8..5b266b1 100644
+--- a/web/src/api/apiClient.test.ts
++++ b/web/src/api/apiClient.test.ts
+@@ -119,4 +119,41 @@ describe('apiClient', () => {
+ 
+     expect(authHeader(calls.find((call) => call.path === '/api/me'))).toBeUndefined();
+   });
++
++  it('DAT-11, PRIV-01b: the export is downloaded as a file named by the server', async () => {
++    const { fetcher, calls } = fakeFetch({
++      '/api/auth/login': [json(200, { accessToken: 'token-1' })],
++      '/api/me/export': [
++        new Response('{"formatVersion":1}', {
++          status: 200,
++          headers: {
++            'Content-Type': 'application/json',
++            'Content-Disposition': 'attachment; filename="pft-export-2026-12-01.json"',
++          },
++        }),
++      ],
++    });
++    const api = createApiClient(fetcher);
++    await api.logIn('petar@mail.com', 'squat-every-day');
++
++    const file = await api.exportMyData();
++
++    expect(authHeader(calls[1])).toBe('Bearer token-1');
++    expect(file.fileName).toBe('pft-export-2026-12-01.json');
++    expect(await file.content.text()).toBe('{"formatVersion":1}');
++  });
++
++  it('PRIV-01b: without a file name from the server the export is still named pft-export.json', async () => {
++    const { fetcher } = fakeFetch({ '/api/me/export': [json(200, { formatVersion: 1 })] });
++
++    const file = await createApiClient(fetcher).exportMyData();
++
++    expect(file.fileName).toBe('pft-export.json');
++  });
++
++  it('PRIV-01h: a failed export is an error, not a file', async () => {
++    const { fetcher } = fakeFetch({});
++
++    await expect(createApiClient(fetcher).exportMyData()).rejects.toMatchObject({ code: 'NETWORK' });
++  });
+ });
+diff --git a/web/src/api/apiClient.ts b/web/src/api/apiClient.ts
+index 72d4a65..4257df3 100644
+--- a/web/src/api/apiClient.ts
++++ b/web/src/api/apiClient.ts
+@@ -46,6 +46,7 @@ export interface PftApi {
+   logIn(email: string, password: string): Promise<void>;
+   logOut(): Promise<void>;
+   deleteAccount(confirmEmail: string): Promise<void>;
++  exportMyData(): Promise<ExportFile>;
+   getAccount(): Promise<Account>;
+   getProfile(): Promise<ProfileAnswers>;
+   saveBody(body: BodyData): Promise<ProfileAnswers>;
+@@ -89,6 +90,20 @@ export interface PftApi {
+   deleteMealTemplate(dayKind: DayKind): Promise<void>;
+ }
+ 
++/** PRIV-01: the downloaded file with everything the app stores about me. */
++export interface ExportFile {
++  fileName: string;
++  content: Blob;
++}
++
++const EXPORT_FALLBACK_NAME = 'pft-export.json';
++
++/** PRIV-01b: the name the server gave in Content-Disposition, or a plain one. */
++function fileNameOf(response: Response): string {
++  const disposition = response.headers.get('Content-Disposition') ?? '';
++  return /filename="([^"]+)"/.exec(disposition)?.[1] ?? EXPORT_FALLBACK_NAME;
++}
++
+ /** Workouts between two days (oldest first), or the latest ones (newest first). */
+ export type WorkoutRange = { from: string; to: string } | { latest: number };
+ 
+@@ -106,6 +121,17 @@ export function createApiClient(fetcher: typeof fetch = fetch.bind(globalThis)):
+   let refreshing: Promise<boolean> | null = null;
+ 
+   async function send<T>(method: Method, path: string, body?: unknown, mayRefresh = true): Promise<T> {
++    const response = await call(method, path, body, mayRefresh);
++    return (response.status === 204 ? undefined : await response.json()) as T;
++  }
++
++  async function download(path: string): Promise<ExportFile> {
++    const response = await call('GET', path);
++    return { fileName: fileNameOf(response), content: await response.blob() };
++  }
++
++  /** A successful response, after one session refresh on a 401; otherwise an ApiError. */
++  async function call(method: Method, path: string, body?: unknown, mayRefresh = true): Promise<Response> {
+     let response: Response;
+     try {
+       response = await fetcher(path, {
+@@ -121,12 +147,12 @@ export function createApiClient(fetcher: typeof fetch = fetch.bind(globalThis)):
+       throw new ApiError(0, 'NETWORK');
+     }
+     if (response.status === 401 && mayRefresh && !path.startsWith('/api/auth/') && (await refresh())) {
+-      return send<T>(method, path, body, false);
++      return call(method, path, body, false);
+     }
+     if (!response.ok) {
+       throw await apiErrorFrom(response);
+     }
+-    return (response.status === 204 ? undefined : await response.json()) as T;
++    return response;
+   }
+ 
+   function refresh(): Promise<boolean> {
+@@ -165,6 +191,7 @@ export function createApiClient(fetcher: typeof fetch = fetch.bind(globalThis)):
+       await send<undefined>('POST', '/api/me/deletion', { confirmEmail });
+       accessToken = null;
+     },
++    exportMyData: () => download('/api/me/export'),
+     getAccount: () => send('GET', '/api/me'),
+     getProfile: () => send('GET', '/api/profile'),
+     saveBody: (body) => send('PUT', '/api/profile/body', body),
+diff --git a/web/src/app/App.test.tsx b/web/src/app/App.test.tsx
+index 531343e..109b4c0 100644
+--- a/web/src/app/App.test.tsx
++++ b/web/src/app/App.test.tsx
+@@ -209,4 +209,12 @@ describe('App', () => {
+       await vi.waitFor(async () => expect(await todayCache.load()).toBeUndefined());
+     });
+   });
++
++  it('PRIV-02b, UI-2: /privacy opens the privacy notice without logging in', async () => {
++    const api = fakeApi();
++    await renderWithI18n(<App workoutStore={memoryStore()} api={api} loadApiStatus={up} path="/privacy" />);
++
++    expect(await screen.findByRole('heading', { level: 1, name: 'Privacy' })).toBeInTheDocument();
++    expect(api.restoreSession).not.toHaveBeenCalled();
++  });
+ });
+diff --git a/web/src/app/App.tsx b/web/src/app/App.tsx
+index 4024ec0..66364ce 100644
+--- a/web/src/app/App.tsx
++++ b/web/src/app/App.tsx
+@@ -10,7 +10,7 @@ import { memoryTodayCache, type TodayCache, type TodaySnapshot } from '../offlin
+ import { ApiStatusBadge } from '../shell/ApiStatusBadge';
+ import type { LocalWorkoutStore } from '../workout/localWorkouts';
+ import { Home } from './Home';
+-import { Questionnaire } from './lazyScreens';
++import { PrivacyPage, Questionnaire } from './lazyScreens';
+ 
+ type View =
+   | { kind: 'starting' }
+@@ -25,6 +25,23 @@ interface AppProps {
+   /** Where the last Today data is kept to open offline (PWA-5, PWA-6). */
+   todayCache?: TodayCache;
+   isOnline?: () => boolean;
++  /** The address path; /privacy opens the privacy notice without a session (PRIV-02b). */
++  path?: string;
++}
++
++const PRIVACY_PATH = '/privacy';
++
++/** The privacy notice at /privacy (PRIV-02b), otherwise the app for the current session. */
++export function App({ path = window.location.pathname, ...props }: AppProps) {
++  const { t } = useTranslation();
++  if (path === PRIVACY_PATH) {
++    return (
++      <Suspense fallback={<p className="text-muted">{t('common.loading')}</p>}>
++        <PrivacyPage />
++      </Suspense>
++    );
++  }
++  return <SessionApp {...props} />;
+ }
+ 
+ /**
+@@ -32,7 +49,7 @@ interface AppProps {
+  * until it is complete and valid (PRF-00a, PRF-06d), then Today, Plan and Profile. Offline with a copy of Today on
+  * this phone, Today opens from the copy until the connection comes back (PWA-5, PWA-7).
+  */
+-export function App({ api, loadApiStatus, workoutStore, todayCache: givenCache, isOnline = () => navigator.onLine }: AppProps) {
++function SessionApp({ api, loadApiStatus, workoutStore, todayCache: givenCache, isOnline = () => navigator.onLine }: Omit<AppProps, 'path'>) {
+   const { t } = useTranslation();
+   const [view, setView] = useState<View>({ kind: 'starting' });
+   const [fallbackCache] = useState(memoryTodayCache);
+diff --git a/web/src/app/lazyScreens.ts b/web/src/app/lazyScreens.ts
+index 4c6d3d9..fdc54ab 100644
+--- a/web/src/app/lazyScreens.ts
++++ b/web/src/app/lazyScreens.ts
+@@ -22,3 +22,4 @@ export const Questionnaire = lazy(() => import('../onboarding/Questionnaire').th
+ export function prefetchScreens() {
+   Object.values(loaders).forEach((load) => void load());
+ }
++export const PrivacyPage = lazy(() => import('../privacy/PrivacyPage').then((module) => ({ default: module.PrivacyPage })));
+diff --git a/web/src/auth/AuthScreen.test.tsx b/web/src/auth/AuthScreen.test.tsx
+index 48a9bcf..34fa6f9 100644
+--- a/web/src/auth/AuthScreen.test.tsx
++++ b/web/src/auth/AuthScreen.test.tsx
+@@ -63,4 +63,10 @@ describe('AuthScreen', () => {
+ 
+     expect(screen.getByRole('heading', { name: 'Please read before you start' })).toBeInTheDocument();
+   });
++
++  it('PRIV-02b: sign-up says it accepts the privacy notice and links to it', async () => {
++    await renderWithI18n(<AuthScreen signUp={vi.fn()} logIn={vi.fn()} />);
++
++    expect(screen.getByRole('link', { name: 'privacy notice' })).toHaveAttribute('href', '/privacy');
++  });
+ });
+diff --git a/web/src/auth/AuthScreen.tsx b/web/src/auth/AuthScreen.tsx
+index 120fc76..767190b 100644
+--- a/web/src/auth/AuthScreen.tsx
++++ b/web/src/auth/AuthScreen.tsx
+@@ -114,7 +114,11 @@ export function AuthScreen({ signUp, logIn }: AuthScreenProps) {
+             {t('auth.acceptNotice')}{' '}
+             <button type="button" className="font-semibold text-link underline" onClick={() => setShowDisclaimer(!showDisclaimer)}>
+               {t('auth.disclaimerLink')}
+-            </button>
++            </button>{' '}
++            {t('auth.andThe')}{' '}
++            <a href="/privacy" className="font-semibold text-link underline">
++              {t('auth.privacyLink')}
++            </a>
+             .
+           </p>
+         )}
+diff --git a/web/src/build/securityHeaders.test.ts b/web/src/build/securityHeaders.test.ts
+new file mode 100644
+index 0000000..aac9f21
+--- /dev/null
++++ b/web/src/build/securityHeaders.test.ts
+@@ -0,0 +1,37 @@
++// @vitest-environment node
++import { readFileSync } from 'node:fs';
++import { CONTENT_SECURITY_POLICY, SECURITY_HEADERS } from './securityHeaders';
++
++const renderBlueprint = readFileSync(new URL('../../../render.yaml', import.meta.url), 'utf8');
++
++/** The value Render sends for a header on every path of the web service, as written in render.yaml. */
++function renderHeader(name: string): string | undefined {
++  const pattern = new RegExp(`- path: /\\*\\s+name: ${name}\\s+value: "([^"]*)"`);
++  return pattern.exec(renderBlueprint)?.[1];
++}
++
++describe('PROD-6: security headers', () => {
++  it('PRIV-03: the browser may load scripts, styles, fonts, images and data only from the app itself', () => {
++    expect(CONTENT_SECURITY_POLICY).toContain("default-src 'self'");
++    expect(CONTENT_SECURITY_POLICY).toContain("script-src 'self'");
++    expect(CONTENT_SECURITY_POLICY).toContain("connect-src 'self'");
++    expect(CONTENT_SECURITY_POLICY).toContain("frame-ancestors 'none'");
++    expect(CONTENT_SECURITY_POLICY).not.toContain('unsafe-inline');
++    expect(CONTENT_SECURITY_POLICY).not.toMatch(/https?:/);
++  });
++
++  it('PROD-6: the spec headers are all set', () => {
++    expect(Object.keys(SECURITY_HEADERS).sort()).toEqual([
++      'Content-Security-Policy',
++      'Permissions-Policy',
++      'Referrer-Policy',
++      'Strict-Transport-Security',
++      'X-Content-Type-Options',
++      'X-Frame-Options',
++    ]);
++  });
++
++  it.each(Object.entries(SECURITY_HEADERS))('PROD-6: render.yaml sends %s with the same value as the tests use', (name, value) => {
++    expect(renderHeader(name)).toBe(value);
++  });
++});
+diff --git a/web/src/build/securityHeaders.ts b/web/src/build/securityHeaders.ts
+new file mode 100644
+index 0000000..5b94466
+--- /dev/null
++++ b/web/src/build/securityHeaders.ts
+@@ -0,0 +1,27 @@
++/**
++ * PROD-6, PRIV-03: the headers the web app is served with. render.yaml sends the same values in production
++ * (checked by a test) and `vite preview` sends them in the end-to-end tests, so a policy that breaks the app fails there.
++ */
++export const CONTENT_SECURITY_POLICY = [
++  "default-src 'self'",
++  "script-src 'self'",
++  "style-src 'self'",
++  "img-src 'self' data:",
++  "font-src 'self'",
++  "connect-src 'self'",
++  "manifest-src 'self'",
++  "worker-src 'self'",
++  "object-src 'none'",
++  "base-uri 'self'",
++  "form-action 'self'",
++  "frame-ancestors 'none'",
++].join('; ');
++
++export const SECURITY_HEADERS: Readonly<Record<string, string>> = {
++  'Content-Security-Policy': CONTENT_SECURITY_POLICY,
++  'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
++  'X-Content-Type-Options': 'nosniff',
++  'Referrer-Policy': 'same-origin',
++  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
++  'X-Frame-Options': 'DENY',
++};
+diff --git a/web/src/i18n/locales/en.json b/web/src/i18n/locales/en.json
+index 69705ca..c408557 100644
+--- a/web/src/i18n/locales/en.json
++++ b/web/src/i18n/locales/en.json
+@@ -47,7 +47,9 @@
+       "TOO_MANY_ATTEMPTS": "Too many attempts. Try again in 15 minutes",
+       "emailFormat": "Enter a valid email",
+       "passwordLength": "The password needs {{min}} to {{max}} characters"
+-    }
++    },
++    "andThe": "and the",
++    "privacyLink": "privacy notice"
+   },
+   "onboarding": {
+     "stepOf": "Step {{step}} of {{total}}",
+@@ -269,7 +271,15 @@
+     "deleteConfirm": "Type your email to confirm",
+     "delete": "Delete my account",
+     "deleted": "Your account and data were deleted.",
+-    "targets": "Your targets"
++    "targets": "Your targets",
++    "yourData": {
++      "title": "Your data",
++      "body": "One file with your profile, workouts, weights, meals and check-ins.",
++      "download": "Download my data",
++      "preparing": "Preparing…",
++      "failed": "Couldn't download. Try again",
++      "privacyLink": "Privacy notice"
++    }
+   },
+   "gym": {
+     "session": {
+@@ -669,5 +679,39 @@
+       "ready": "New version ready",
+       "reload": "Reload"
+     }
++  },
++  "privacy": {
++    "title": "Privacy",
++    "updated": "Last updated 30 November 2026",
++    "back": "Back to the app",
++    "intro": "PFT is a small app made for its owner and a few friends. This page says, in plain words, what it keeps about you and what you can do about it.",
++    "stored": {
++      "title": "What we store",
++      "body": "Your email and password (the password only as a scrambled hash nobody can read back), your onboarding answers (sex, birth date, height, weight, activity, goal, training days, food choices, allergies, health conditions and the disclaimer you accepted), your targets, workouts and sets, own exercises, daily weight, waist and steps, check-in answers, food entries, your own meals and day templates."
++    },
++    "why": {
++      "title": "Why",
++      "body": "Only to work out your calorie target and gym plan, suggest meals and show your progress. Nothing is sold, shared or used for anything else."
++    },
++    "where": {
++      "title": "Where it is kept",
++      "body": "The database runs at Neon and the app's server at Render, both in Frankfurt in the EU. All traffic is encrypted (HTTPS). The app on your phone also keeps a copy of today's screen and workouts not yet sent, until you log out."
++    },
++    "who": {
++      "title": "Who can see it",
++      "body": "Only you, through your account. The app's owner can reach the database to fix problems, and looks at your data only when that is needed."
++    },
++    "howLong": {
++      "title": "How long",
++      "body": "Until you delete your account. Deleting removes your data at once. A weekly encrypted backup can still hold it for up to 90 days, after which the backup is deleted automatically."
++    },
++    "rights": {
++      "title": "Your rights",
++      "body": "You can download all your data (Profile, Your data) and delete your account (Profile, Delete account) at any time. For anything else, such as correcting data, ask the person who shared the app with you."
++    },
++    "trackers": {
++      "title": "No ads or trackers",
++      "body": "The app has no ads, no analytics and no third-party trackers. It loads nothing from other websites, and your browser is told to refuse anything that tries."
++    }
+   }
+ }
+diff --git a/web/src/i18n/locales/sr-Latn.json b/web/src/i18n/locales/sr-Latn.json
+index 2080a1f..43b15f0 100644
+--- a/web/src/i18n/locales/sr-Latn.json
++++ b/web/src/i18n/locales/sr-Latn.json
+@@ -47,7 +47,9 @@
+       "TOO_MANY_ATTEMPTS": "Previše pokušaja. Pokušaj ponovo za 15 minuta",
+       "emailFormat": "Unesi ispravan imejl",
+       "passwordLength": "Lozinka mora imati od {{min}} do {{max}} znakova"
+-    }
++    },
++    "andThe": "i",
++    "privacyLink": "obaveštenje o privatnosti"
+   },
+   "onboarding": {
+     "stepOf": "Korak {{step}} od {{total}}",
+@@ -269,7 +271,15 @@
+     "deleteConfirm": "Upiši svoj imejl da potvrdiš",
+     "delete": "Obriši moj nalog",
+     "deleted": "Tvoj nalog i podaci su obrisani.",
+-    "targets": "Tvoji ciljevi"
++    "targets": "Tvoji ciljevi",
++    "yourData": {
++      "title": "Tvoji podaci",
++      "body": "Jedan fajl sa tvojim profilom, treninzima, težinom, obrocima i nedeljnim proverama.",
++      "download": "Preuzmi moje podatke",
++      "preparing": "Pripremam…",
++      "failed": "Preuzimanje nije uspelo. Pokušaj ponovo",
++      "privacyLink": "Obaveštenje o privatnosti"
++    }
+   },
+   "gym": {
+     "session": {
+@@ -669,5 +679,39 @@
+       "ready": "Nova verzija je spremna",
+       "reload": "Učitaj ponovo"
+     }
++  },
++  "privacy": {
++    "title": "Privatnost",
++    "updated": "Poslednja izmena 30. novembra 2026.",
++    "back": "Nazad u aplikaciju",
++    "intro": "PFT je mala aplikacija napravljena za njenog vlasnika i nekoliko prijatelja. Ova stranica jednostavnim rečima kaže šta aplikacija čuva o tebi i šta možeš s tim da uradiš.",
++    "stored": {
++      "title": "Šta čuvamo",
++      "body": "Tvoj imejl i lozinku (lozinku samo kao šifrovani heš koji niko ne može da pročita), tvoje odgovore iz upitnika (pol, datum rođenja, visina, težina, aktivnost, cilj, dani treninga, izbor hrane, alergije, zdravstvena stanja i prihvaćeno odricanje od odgovornosti), tvoje ciljeve, treninge i serije, sopstvene vežbe, dnevnu težinu, struk i korake, odgovore na nedeljne provere, unose hrane, sopstvene obroke i šablone dana."
++    },
++    "why": {
++      "title": "Zašto",
++      "body": "Samo da bi aplikacija izračunala tvoj kalorijski cilj i plan treninga, predložila obroke i pokazala tvoj napredak. Ništa se ne prodaje, ne deli i ne koristi ni za šta drugo."
++    },
++    "where": {
++      "title": "Gde se čuva",
++      "body": "Baza podataka je kod Neon-a, a server aplikacije kod Render-a, oba u Frankfurtu u EU. Sav saobraćaj je šifrovan (HTTPS). Aplikacija na tvom telefonu čuva i kopiju današnjeg ekrana i treninge koji još nisu poslati, dok se ne odjaviš."
++    },
++    "who": {
++      "title": "Ko može da vidi",
++      "body": "Samo ti, preko svog naloga. Vlasnik aplikacije može da pristupi bazi da bi popravio probleme i gleda tvoje podatke samo kad je to potrebno."
++    },
++    "howLong": {
++      "title": "Koliko dugo",
++      "body": "Dok ne obrišeš nalog. Brisanje odmah uklanja tvoje podatke. Nedeljna šifrovana rezervna kopija može da ih sadrži još do 90 dana, a zatim se automatski briše."
++    },
++    "rights": {
++      "title": "Tvoja prava",
++      "body": "U svakom trenutku možeš da preuzmeš sve svoje podatke (Profil, Tvoji podaci) i da obrišeš nalog (Profil, Obriši nalog). Za sve ostalo, na primer ispravku podataka, obrati se osobi koja ti je preporučila aplikaciju."
++    },
++    "trackers": {
++      "title": "Bez reklama i praćenja",
++      "body": "Aplikacija nema reklame, analitiku ni alate za praćenje trećih strana. Ne učitava ništa sa drugih sajtova, a tvoj pregledač dobija uputstvo da odbije sve što to pokuša."
++    }
+   }
+ }
+diff --git a/web/src/privacy/PrivacyPage.test.tsx b/web/src/privacy/PrivacyPage.test.tsx
+new file mode 100644
+index 0000000..68e79be
+--- /dev/null
++++ b/web/src/privacy/PrivacyPage.test.tsx
+@@ -0,0 +1,30 @@
++import { screen } from '@testing-library/react';
++import { renderWithI18n } from '../test/renderWithI18n';
++import { PrivacyPage } from './PrivacyPage';
++
++describe('PrivacyPage', () => {
++  it('PRIV-02a: says what is stored, why, where, who sees it, how long, my rights and that there are no trackers', async () => {
++    await renderWithI18n(<PrivacyPage />);
++
++    expect(screen.getByRole('heading', { level: 1, name: 'Privacy' })).toBeInTheDocument();
++    for (const heading of ['What we store', 'Why', 'Where it is kept', 'Who can see it', 'How long', 'Your rights', 'No ads or trackers']) {
++      expect(screen.getByRole('heading', { level: 2, name: heading })).toBeInTheDocument();
++    }
++    expect(screen.getByText(/Frankfurt/)).toBeInTheDocument();
++    expect(screen.getByText(/up to 90 days/)).toBeInTheDocument();
++  });
++
++  it('PRIV-02c, UI-2: shows when it was last updated and has a way back', async () => {
++    await renderWithI18n(<PrivacyPage />);
++
++    expect(screen.getByText('Last updated 30 November 2026')).toBeInTheDocument();
++    expect(screen.getByRole('link', { name: 'Back to the app' })).toHaveAttribute('href', '/');
++  });
++
++  it('UI-2, UI-3: the page is in Serbian too', async () => {
++    await renderWithI18n(<PrivacyPage />, 'sr-Latn');
++
++    expect(screen.getByRole('heading', { level: 1, name: 'Privatnost' })).toBeInTheDocument();
++    expect(screen.getByRole('link', { name: 'Nazad u aplikaciju' })).toBeInTheDocument();
++  });
++});
+diff --git a/web/src/privacy/PrivacyPage.tsx b/web/src/privacy/PrivacyPage.tsx
+new file mode 100644
+index 0000000..435ff6e
+--- /dev/null
++++ b/web/src/privacy/PrivacyPage.tsx
+@@ -0,0 +1,29 @@
++import { useTranslation } from 'react-i18next';
++
++/** PRIV-02a: the sections of the notice, in reading order. Each has a title and a body in the translation files. */
++const SECTIONS = ['stored', 'why', 'where', 'who', 'howLong', 'rights', 'trackers'] as const;
++
++/** PRIV-02: what the app stores about me, where, who sees it and for how long, in plain words. Opens without login. */
++export function PrivacyPage() {
++  const { t } = useTranslation();
++  return (
++    <article className="flex flex-col gap-5" aria-labelledby="privacy-title">
++      <a href="/" className="self-start text-sm font-semibold text-link underline">
++        {t('privacy.back')}
++      </a>
++      <header className="flex flex-col gap-1">
++        <h1 id="privacy-title" className="font-display text-3xl font-bold tracking-tight">
++          {t('privacy.title')}
++        </h1>
++        <p className="text-sm text-muted">{t('privacy.updated')}</p>
++      </header>
++      <p>{t('privacy.intro')}</p>
++      {SECTIONS.map((section) => (
++        <section key={section} className="flex flex-col gap-2">
++          <h2 className="font-display text-xl font-bold">{t(`privacy.${section}.title`)}</h2>
++          <p className="text-[15px] leading-relaxed">{t(`privacy.${section}.body`)}</p>
++        </section>
++      ))}
++    </article>
++  );
++}
+diff --git a/web/src/profile/ProfileScreen.test.tsx b/web/src/profile/ProfileScreen.test.tsx
+index 2964668..60f646c 100644
+--- a/web/src/profile/ProfileScreen.test.tsx
++++ b/web/src/profile/ProfileScreen.test.tsx
+@@ -68,4 +68,13 @@ describe('ProfileScreen', () => {
+ 
+     expect(install).toHaveBeenCalled();
+   });
++
++  it('PRIV-01a, UI-1: Profile has the Your data card above Delete account', async () => {
++    await renderProfile();
++
++    const yourData = await screen.findByRole('heading', { name: 'Your data' });
++    const deleteTitle = screen.getByRole('heading', { name: 'Delete account' });
++    expect(yourData.compareDocumentPosition(deleteTitle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
++    expect(screen.getByRole('button', { name: 'Download my data' })).toBeInTheDocument();
++  });
+ });
+diff --git a/web/src/profile/ProfileScreen.tsx b/web/src/profile/ProfileScreen.tsx
+index 7810051..4d017a2 100644
+--- a/web/src/profile/ProfileScreen.tsx
++++ b/web/src/profile/ProfileScreen.tsx
+@@ -14,6 +14,7 @@ import { Button } from '../ui/Button';
+ import { formatNumber } from '../ui/numbers';
+ import { DeleteAccount } from './DeleteAccount';
+ import { FollowPlanSwitch } from './FollowPlanSwitch';
++import { YourData } from './YourData';
+ 
+ type EditableStep = Exclude<OnboardingStep, 'SUMMARY'>;
+ const SECTIONS: EditableStep[] = ['BODY', 'GOAL', 'TRAINING', 'FOOD', 'HEALTH'];
+@@ -27,7 +28,8 @@ interface ProfileScreenProps {
+ }
+ 
+ /**
+- * PRF-05: every answer can be changed; a save works the targets out again (PRF-05b). Also log out and delete.
++ * PRF-05: every answer can be changed; a save works the targets out again (PRF-05b). Also download my data (PRIV-01),
++ * log out and delete.
+  * HOME-01h: the targets card leads the screen.
+  */
+ export function ProfileScreen({ api, email, disclaimerVersion, onLogOut, onDeleted }: ProfileScreenProps) {
+@@ -141,6 +143,7 @@ export function ProfileScreen({ api, email, disclaimerVersion, onLogOut, onDelet
+       <Button variant="secondary" onClick={onLogOut}>
+         {t('profile.logOut')}
+       </Button>
++      <YourData exportMyData={api.exportMyData} />
+       <DeleteAccount email={email} onDelete={deleteAccount} />
+     </section>
+   );
+diff --git a/web/src/profile/YourData.test.tsx b/web/src/profile/YourData.test.tsx
+new file mode 100644
+index 0000000..f78035b
+--- /dev/null
++++ b/web/src/profile/YourData.test.tsx
+@@ -0,0 +1,63 @@
++import { screen } from '@testing-library/react';
++import userEvent from '@testing-library/user-event';
++import { ApiError } from '../api/ApiError';
++import type { ExportFile } from '../api/apiClient';
++import { renderWithI18n } from '../test/renderWithI18n';
++import { YourData } from './YourData';
++
++const FILE: ExportFile = { fileName: 'pft-export-2026-12-01.json', content: new Blob(['{}']) };
++
++describe('YourData', () => {
++  it('PRIV-01a, UI-1: the card explains the file and links to the privacy notice', async () => {
++    await renderWithI18n(<YourData exportMyData={vi.fn(async () => FILE)} save={vi.fn()} />);
++
++    expect(screen.getByRole('heading', { name: 'Your data' })).toBeInTheDocument();
++    expect(screen.getByText('One file with your profile, workouts, weights, meals and check-ins.')).toBeInTheDocument();
++    expect(screen.getByRole('link', { name: 'Privacy notice' })).toHaveAttribute('href', '/privacy');
++  });
++
++  it('PRIV-01, PRIV-01b: pressing Download my data saves the file from the API', async () => {
++    const save = vi.fn();
++    await renderWithI18n(<YourData exportMyData={vi.fn(async () => FILE)} save={save} />);
++
++    await userEvent.click(screen.getByRole('button', { name: 'Download my data' }));
++
++    expect(save).toHaveBeenCalledWith(FILE);
++  });
++
++  it('PRIV-01h: while the file is made the button says Preparing and is disabled', async () => {
++    await renderWithI18n(<YourData exportMyData={() => new Promise(() => {})} save={vi.fn()} />);
++
++    await userEvent.click(screen.getByRole('button', { name: 'Download my data' }));
++
++    expect(screen.getByRole('button', { name: 'Preparing…' })).toBeDisabled();
++  });
++
++  it('PRIV-01h: a failed download says so, saves nothing and can be tried again', async () => {
++    const save = vi.fn();
++    const exportMyData = vi.fn().mockRejectedValueOnce(new ApiError(500, 'UNKNOWN')).mockResolvedValueOnce(FILE);
++    await renderWithI18n(<YourData exportMyData={exportMyData} save={save} />);
++
++    await userEvent.click(screen.getByRole('button', { name: 'Download my data' }));
++
++    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't download. Try again");
++    expect(save).not.toHaveBeenCalled();
++    await userEvent.click(screen.getByRole('button', { name: 'Download my data' }));
++    expect(save).toHaveBeenCalledWith(FILE);
++    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
++  });
++
++  it('PRIV-01h: without a connection it says the download needs one', async () => {
++    await renderWithI18n(<YourData exportMyData={vi.fn().mockRejectedValue(new ApiError(0, 'NETWORK'))} save={vi.fn()} />);
++
++    await userEvent.click(screen.getByRole('button', { name: 'Download my data' }));
++
++    expect(await screen.findByRole('alert')).toHaveTextContent('Needs a connection');
++  });
++
++  it('UI-3: the card is in Serbian too', async () => {
++    await renderWithI18n(<YourData exportMyData={vi.fn(async () => FILE)} save={vi.fn()} />, 'sr-Latn');
++
++    expect(screen.getByRole('button', { name: 'Preuzmi moje podatke' })).toBeInTheDocument();
++  });
++});
+diff --git a/web/src/profile/YourData.tsx b/web/src/profile/YourData.tsx
+new file mode 100644
+index 0000000..8393e3f
+--- /dev/null
++++ b/web/src/profile/YourData.tsx
+@@ -0,0 +1,57 @@
++import { useId, useState } from 'react';
++import { useTranslation } from 'react-i18next';
++import { ApiError } from '../api/ApiError';
++import type { ExportFile } from '../api/apiClient';
++import { Button } from '../ui/Button';
++import { saveFile } from './saveFile';
++
++interface YourDataProps {
++  exportMyData: () => Promise<ExportFile>;
++  save?: (file: ExportFile) => void;
++}
++
++type Problem = 'failed' | 'offline';
++
++function problemOf(error: unknown): Problem {
++  return error instanceof ApiError && error.code === 'NETWORK' ? 'offline' : 'failed';
++}
++
++/** PRIV-01a, PRIV-01h: download everything the app stores about me as one file, with a link to the privacy notice. */
++export function YourData({ exportMyData, save = saveFile }: YourDataProps) {
++  const { t } = useTranslation();
++  const titleId = useId();
++  const [busy, setBusy] = useState(false);
++  const [problem, setProblem] = useState<Problem>();
++
++  async function download() {
++    setBusy(true);
++    setProblem(undefined);
++    try {
++      save(await exportMyData());
++    } catch (error) {
++      setProblem(problemOf(error));
++    } finally {
++      setBusy(false);
++    }
++  }
++
++  return (
++    <section aria-labelledby={titleId} className="flex flex-col gap-3 rounded-card bg-surface-2 p-5">
++      <h2 id={titleId} className="font-display text-xl font-bold">
++        {t('profile.yourData.title')}
++      </h2>
++      <p className="text-sm">{t('profile.yourData.body')}</p>
++      {problem && (
++        <p role="alert" className="text-sm font-medium text-link">
++          {t(problem === 'offline' ? 'offline.needsConnection' : 'profile.yourData.failed')}
++        </p>
++      )}
++      <Button variant="secondary" disabled={busy} onClick={() => void download()}>
++        {t(busy ? 'profile.yourData.preparing' : 'profile.yourData.download')}
++      </Button>
++      <a href="/privacy" className="self-start text-sm font-semibold text-link underline">
++        {t('profile.yourData.privacyLink')}
++      </a>
++    </section>
++  );
++}
+diff --git a/web/src/profile/saveFile.test.ts b/web/src/profile/saveFile.test.ts
+new file mode 100644
+index 0000000..690669a
+--- /dev/null
++++ b/web/src/profile/saveFile.test.ts
+@@ -0,0 +1,19 @@
++import { saveFile } from './saveFile';
++
++describe('saveFile', () => {
++  it('PRIV-01b: the browser saves the file under its name and the temporary address is released', () => {
++    const createObjectURL = vi.fn(() => 'blob:export');
++    const revokeObjectURL = vi.fn();
++    const clicked: { download: string; href: string }[] = [];
++    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
++      clicked.push({ download: this.download, href: this.href });
++    });
++
++    saveFile({ fileName: 'pft-export-2026-12-01.json', content: new Blob(['{}']) }, { createObjectURL, revokeObjectURL });
++
++    expect(clicked).toEqual([{ download: 'pft-export-2026-12-01.json', href: 'blob:export' }]);
++    expect(revokeObjectURL).toHaveBeenCalledWith('blob:export');
++    expect(document.querySelector('a[download]')).toBeNull();
++    click.mockRestore();
++  });
++});
+diff --git a/web/src/profile/saveFile.ts b/web/src/profile/saveFile.ts
+new file mode 100644
+index 0000000..cfc09ea
+--- /dev/null
++++ b/web/src/profile/saveFile.ts
+@@ -0,0 +1,22 @@
++import type { ExportFile } from '../api/apiClient';
++
++/** The two URL functions saveFile needs; tests pass fakes because jsdom has neither. */
++export interface ObjectUrls {
++  createObjectURL(content: Blob): string;
++  revokeObjectURL(url: string): void;
++}
++
++/** PRIV-01b: makes the browser save the file under its own name, then frees the temporary address. */
++export function saveFile(file: ExportFile, urls: ObjectUrls = URL): void {
++  const url = urls.createObjectURL(file.content);
++  const link = document.createElement('a');
++  link.href = url;
++  link.download = file.fileName;
++  document.body.append(link);
++  try {
++    link.click();
++  } finally {
++    link.remove();
++    urls.revokeObjectURL(url);
++  }
++}
+diff --git a/web/src/test/fakeApi.ts b/web/src/test/fakeApi.ts
+index e06d8fe..cb54c0d 100644
+--- a/web/src/test/fakeApi.ts
++++ b/web/src/test/fakeApi.ts
+@@ -40,6 +40,7 @@ export function fakeApi(overrides: Partial<PftApi> = {}): PftApi & Record<keyof
+     logIn: vi.fn(async () => undefined),
+     logOut: vi.fn(async () => undefined),
+     deleteAccount: vi.fn(async () => undefined),
++    exportMyData: vi.fn(async () => ({ fileName: 'pft-export-2026-12-01.json', content: new Blob(['{}']) })),
+     getAccount: vi.fn(async () => account()),
+     getProfile: vi.fn(async () => profile),
+     saveBody: vi.fn(async () => profile),
+diff --git a/web/vite.config.ts b/web/vite.config.ts
+index bc81ffb..94d9c77 100644
+--- a/web/vite.config.ts
++++ b/web/vite.config.ts
+@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
+ import { defineConfig } from 'vite';
+ import { fontPreloadPlugin } from './vite/fontPreloadPlugin';
+ import { precachePlugin, SERVICE_WORKER_ENTRY } from './vite/precachePlugin';
++import { SECURITY_HEADERS } from './src/build/securityHeaders';
+ import { startBudgetPlugin } from './vite/startBudgetPlugin';
+ 
+ const fromHere = (path: string) => fileURLToPath(new URL(path, import.meta.url));
+@@ -27,6 +28,10 @@ export default defineConfig({
+       '/api': 'http://localhost:8080',
+     },
+   },
++  // PROD-6: the end-to-end tests run against the built app with the production headers.
++  preview: {
++    headers: { ...SECURITY_HEADERS },
++  },
+   test: {
+     environment: 'jsdom',
+     globals: true,

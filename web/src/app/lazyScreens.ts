@@ -22,3 +22,4 @@ export const Questionnaire = lazy(() => import('../onboarding/Questionnaire').th
 export function prefetchScreens() {
   Object.values(loaders).forEach((load) => void load());
 }
+export const PrivacyPage = lazy(() => import('../privacy/PrivacyPage').then((module) => ({ default: module.PrivacyPage })));

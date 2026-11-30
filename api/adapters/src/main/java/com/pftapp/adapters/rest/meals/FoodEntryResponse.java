@@ -8,11 +8,11 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 /** DAY-1, DAY-4, DAY-5. */
-record FoodEntryResponse(UUID id, LocalDate date, MealType mealType, EntryKind kind, String refId, String nameSr,
+public record FoodEntryResponse(UUID id, LocalDate date, MealType mealType, EntryKind kind, String refId, String nameSr,
                          String nameEn, double amount, NutrientsResponse nutrients, boolean eaten,
                          boolean allergenWarning) {
 
-    static FoodEntryResponse from(FoodEntry entry) {
+    public static FoodEntryResponse from(FoodEntry entry) {
         return new FoodEntryResponse(entry.id(), entry.date(), entry.mealType(), entry.kind(), entry.refId(),
                 entry.nameSr(), entry.nameEn(), entry.amount(), NutrientsResponse.from(entry.nutrients()), entry.eaten(),
                 entry.allergenWarning());

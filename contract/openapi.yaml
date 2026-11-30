@@ -156,6 +156,29 @@ paths:
                 $ref: "#/components/schemas/Account"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /api/me/export:
+    get:
+      operationId: exportMyData
+      summary: Everything the app stores about the caller, as one JSON file to download (PRIV-01, DAT-11)
+      description: >
+        Sent with Content-Disposition attachment; filename="pft-export-<date>.json" (today in Serbian time) and
+        Cache-Control no-store. Leaves out the password hash, sessions and login attempts (PRIV-01d).
+        Sections reuse the API's own shapes: profile answers as in Profile, targets as Targets, workouts as Workout,
+        daily logs as DayLog, food entries as FoodEntry, templates as MealTemplate.
+      tags: [account]
+      responses:
+        "200":
+          description: The export.
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataExport"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
   /api/me/deletion:
     post:
       operationId: deleteAccount
@@ -1193,6 +1216,66 @@ components:
           schema:
             $ref: "#/components/schemas/Problem"
   schemas:
+    DataExport:
+      type: object
+      description: PRIV-01c. Keys are English in both languages; choices use the API's enum names (PRIV-01g).
+      required: [formatVersion, exportedAt, account, profile, trainingSchedule, ownExercises, workouts, dailyLogs,
+                 planChanges, foodEntries, myMeals, mealTemplates]
+      properties:
+        formatVersion: { type: integer, enum: [1] }
+        exportedAt: { type: string, format: date-time }
+        account:
+          type: object
+          properties:
+            email: { type: string }
+            createdAt: { type: string, format: date-time }
+        profile:
+          type: object
+          description: Every onboarding answer; a step not answered yet is left out.
+          properties:
+            body: { type: object }
+            goal: { type: object }
+            training: { type: object }
+            food: { type: object }
+            health:
+              type: object
+              properties:
+                conditions: { type: array, items: { type: string } }
+                disclaimerVersion: { type: integer }
+                disclaimerAcceptedAt: { type: string, format: date-time }
+            planDate: { type: string, format: date }
+            planStart: { type: string, format: date }
+        targets:
+          type: object
+          description: Left out until onboarding is far enough to work them out.
+        trainingSchedule:
+          type: object
+          properties:
+            movedDays: { type: array, items: { type: string } }
+            followPlan: { type: boolean }
+        ownExercises: { type: array, items: { type: object } }
+        workouts: { type: array, items: { type: object } }
+        dailyLogs: { type: array, items: { type: object } }
+        planChanges: { type: array, items: { type: object } }
+        foodEntries: { type: array, items: { type: object } }
+        myMeals:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              name: { type: string }
+              mealTypes: { type: array, items: { type: string } }
+              ingredients:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    foodId: { type: string }
+                    nameSr: { type: string }
+                    nameEn: { type: string }
+                    grams: { type: number }
+        mealTemplates: { type: array, items: { type: object } }
     Problem:
       type: object
       required: [title, status, code]

@@ -10,7 +10,7 @@ import java.util.TreeSet;
 
 public record TrainingDto(Integer daysPerWeek, Integer sessionMinutes, Experience experience, Set<Equipment> equipment) {
 
-    static TrainingDto from(TrainingChoice training) {
+    public static TrainingDto from(TrainingChoice training) {
         return new TrainingDto(training.daysPerWeek(), training.sessionMinutes(), training.experience(),
                 new TreeSet<>(training.equipment()));
     }

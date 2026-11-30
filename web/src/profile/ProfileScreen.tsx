@@ -14,6 +14,7 @@ import { Button } from '../ui/Button';
 import { formatNumber } from '../ui/numbers';
 import { DeleteAccount } from './DeleteAccount';
 import { FollowPlanSwitch } from './FollowPlanSwitch';
+import { YourData } from './YourData';
 
 type EditableStep = Exclude<OnboardingStep, 'SUMMARY'>;
 const SECTIONS: EditableStep[] = ['BODY', 'GOAL', 'TRAINING', 'FOOD', 'HEALTH'];
@@ -27,7 +28,8 @@ interface ProfileScreenProps {
 }
 
 /**
- * PRF-05: every answer can be changed; a save works the targets out again (PRF-05b). Also log out and delete.
+ * PRF-05: every answer can be changed; a save works the targets out again (PRF-05b). Also download my data (PRIV-01),
+ * log out and delete.
  * HOME-01h: the targets card leads the screen.
  */
 export function ProfileScreen({ api, email, disclaimerVersion, onLogOut, onDeleted }: ProfileScreenProps) {
@@ -141,6 +143,7 @@ export function ProfileScreen({ api, email, disclaimerVersion, onLogOut, onDelet
       <Button variant="secondary" onClick={onLogOut}>
         {t('profile.logOut')}
       </Button>
+      <YourData exportMyData={api.exportMyData} />
       <DeleteAccount email={email} onDelete={deleteAccount} />
     </section>
   );

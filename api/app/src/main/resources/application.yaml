@@ -8,6 +8,10 @@ spring:
     hikari:
       connection-timeout: 5000
       maximum-pool-size: 5
+      # PROD-2: close idle connections after a minute and keep none open, so Neon's compute can sleep
+      # while nobody uses the app (free plan: 100 compute hours a month).
+      minimum-idle: 0
+      idle-timeout: 60000
 
 server:
   port: ${PORT:8080}

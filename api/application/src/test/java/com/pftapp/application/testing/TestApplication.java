@@ -22,6 +22,8 @@ import com.pftapp.application.meals.SuggestMeals;
 import com.pftapp.application.onboarding.CompleteOnboarding;
 import com.pftapp.application.onboarding.SaveAnswers;
 import com.pftapp.application.onboarding.ShowTargets;
+import com.pftapp.application.privacy.ExportUserData;
+import com.pftapp.application.privacy.UserDataSources;
 import com.pftapp.application.progress.AcceptedChanges;
 import com.pftapp.application.progress.AnswerCheckIn;
 import com.pftapp.application.progress.LogDay;
@@ -99,4 +101,9 @@ public class TestApplication {
     public final ShowProgress showProgress = new ShowProgress(progressData);
     public final AnswerCheckIn answerCheckIn = new AnswerCheckIn(progressData, planChanges);
     public final ShowWeek showWeek = new ShowWeek(progressData, showPlan, getWorkouts, exercises, loggedFood);
+
+    public final ExportUserData exportUserData = new ExportUserData(
+            new UserDataSources(accounts, answers, schedules, ownExercises, workouts, dailyLogs, planChanges, foodEntries,
+                    myMealStore, mealTemplateStore),
+            showTargets, foodCatalogue, clock);
 }

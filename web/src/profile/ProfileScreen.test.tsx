@@ -68,4 +68,13 @@ describe('ProfileScreen', () => {
 
     expect(install).toHaveBeenCalled();
   });
+
+  it('PRIV-01a, UI-1: Profile has the Your data card above Delete account', async () => {
+    await renderProfile();
+
+    const yourData = await screen.findByRole('heading', { name: 'Your data' });
+    const deleteTitle = screen.getByRole('heading', { name: 'Delete account' });
+    expect(yourData.compareDocumentPosition(deleteTitle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Download my data' })).toBeInTheDocument();
+  });
 });

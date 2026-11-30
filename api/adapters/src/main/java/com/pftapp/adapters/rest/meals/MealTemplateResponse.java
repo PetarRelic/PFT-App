@@ -9,7 +9,7 @@ import com.pftapp.domain.food.MealType;
 import java.util.List;
 
 /** MEAL-10a. */
-record MealTemplateResponse(DayKind dayKind, List<Entry> entries) {
+public record MealTemplateResponse(DayKind dayKind, List<Entry> entries) {
 
     record Entry(MealType mealType, EntryKind kind, String refId, String nameSr, String nameEn, double amount,
                  NutrientsResponse nutrients) {
@@ -20,7 +20,7 @@ record MealTemplateResponse(DayKind dayKind, List<Entry> entries) {
         }
     }
 
-    static MealTemplateResponse from(MealTemplate template) {
+    public static MealTemplateResponse from(MealTemplate template) {
         return new MealTemplateResponse(template.kind(), template.entries().stream().map(Entry::from).toList());
     }
 }

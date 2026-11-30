@@ -80,4 +80,12 @@ public class JdbcFoodEntries implements FoodEntryStore {
                 .query(ENTRY)
                 .list();
     }
+
+    @Override
+    public List<FoodEntry> all(UserId userId) {
+        return jdbc.sql("SELECT " + COLUMNS + " FROM food_entry WHERE user_id = ? ORDER BY entry_date, created_at, id")
+                .param(userId.value())
+                .query(ENTRY)
+                .list();
+    }
 }

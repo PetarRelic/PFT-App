@@ -9,7 +9,7 @@ import java.time.LocalDate;
 
 public record BodyDto(Sex sex, LocalDate birthDate, Double heightCm, Double weightKg, ActivityLevel activityLevel) {
 
-    static BodyDto from(BodyData body) {
+    public static BodyDto from(BodyData body) {
         return new BodyDto(body.sex(), body.birthDate(), body.heightCm(), body.weightKg(), body.activityLevel());
     }
 

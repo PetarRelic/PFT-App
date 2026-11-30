@@ -47,7 +47,9 @@
       "TOO_MANY_ATTEMPTS": "Too many attempts. Try again in 15 minutes",
       "emailFormat": "Enter a valid email",
       "passwordLength": "The password needs {{min}} to {{max}} characters"
-    }
+    },
+    "andThe": "and the",
+    "privacyLink": "privacy notice"
   },
   "onboarding": {
     "stepOf": "Step {{step}} of {{total}}",
@@ -269,7 +271,15 @@
     "deleteConfirm": "Type your email to confirm",
     "delete": "Delete my account",
     "deleted": "Your account and data were deleted.",
-    "targets": "Your targets"
+    "targets": "Your targets",
+    "yourData": {
+      "title": "Your data",
+      "body": "One file with your profile, workouts, weights, meals and check-ins.",
+      "download": "Download my data",
+      "preparing": "Preparing…",
+      "failed": "Couldn't download. Try again",
+      "privacyLink": "Privacy notice"
+    }
   },
   "gym": {
     "session": {
@@ -668,6 +678,40 @@
     "update": {
       "ready": "New version ready",
       "reload": "Reload"
+    }
+  },
+  "privacy": {
+    "title": "Privacy",
+    "updated": "Last updated 30 November 2026",
+    "back": "Back to the app",
+    "intro": "PFT is a small app made for its owner and a few friends. This page says, in plain words, what it keeps about you and what you can do about it.",
+    "stored": {
+      "title": "What we store",
+      "body": "Your email and password (the password only as a scrambled hash nobody can read back), your onboarding answers (sex, birth date, height, weight, activity, goal, training days, food choices, allergies, health conditions and the disclaimer you accepted), your targets, workouts and sets, own exercises, daily weight, waist and steps, check-in answers, food entries, your own meals and day templates."
+    },
+    "why": {
+      "title": "Why",
+      "body": "Only to work out your calorie target and gym plan, suggest meals and show your progress. Nothing is sold, shared or used for anything else."
+    },
+    "where": {
+      "title": "Where it is kept",
+      "body": "The database runs at Neon and the app's server at Render, both in Frankfurt in the EU. All traffic is encrypted (HTTPS). The app on your phone also keeps a copy of today's screen and workouts not yet sent, until you log out."
+    },
+    "who": {
+      "title": "Who can see it",
+      "body": "Only you, through your account. The app's owner can reach the database to fix problems, and looks at your data only when that is needed."
+    },
+    "howLong": {
+      "title": "How long",
+      "body": "Until you delete your account. Deleting removes your data at once. A weekly encrypted backup can still hold it for up to 90 days, after which the backup is deleted automatically."
+    },
+    "rights": {
+      "title": "Your rights",
+      "body": "You can download all your data (Profile, Your data) and delete your account (Profile, Delete account) at any time. For anything else, such as correcting data, ask the person who shared the app with you."
+    },
+    "trackers": {
+      "title": "No ads or trackers",
+      "body": "The app has no ads, no analytics and no third-party trackers. It loads nothing from other websites, and your browser is told to refuse anything that tries."
     }
   }
 }

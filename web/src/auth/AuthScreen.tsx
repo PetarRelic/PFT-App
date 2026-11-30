@@ -114,7 +114,11 @@ export function AuthScreen({ signUp, logIn }: AuthScreenProps) {
             {t('auth.acceptNotice')}{' '}
             <button type="button" className="font-semibold text-link underline" onClick={() => setShowDisclaimer(!showDisclaimer)}>
               {t('auth.disclaimerLink')}
-            </button>
+            </button>{' '}
+            {t('auth.andThe')}{' '}
+            <a href="/privacy" className="font-semibold text-link underline">
+              {t('auth.privacyLink')}
+            </a>
             .
           </p>
         )}

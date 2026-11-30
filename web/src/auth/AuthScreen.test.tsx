@@ -63,4 +63,10 @@ describe('AuthScreen', () => {
 
     expect(screen.getByRole('heading', { name: 'Please read before you start' })).toBeInTheDocument();
   });
+
+  it('PRIV-02b: sign-up says it accepts the privacy notice and links to it', async () => {
+    await renderWithI18n(<AuthScreen signUp={vi.fn()} logIn={vi.fn()} />);
+
+    expect(screen.getByRole('link', { name: 'privacy notice' })).toHaveAttribute('href', '/privacy');
+  });
 });

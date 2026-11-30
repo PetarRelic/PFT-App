@@ -1,0 +1,60 @@
+# BAK-1 to BAK-3 (docs/specs/release.md): a weekly encrypted dump of the production database, kept 90 days.
+# Neon's free plan only goes back 6 hours, so this is the copy that survives a mistake found the next day.
+# Needs two repository secrets (Settings > Secrets and variables > Actions):
+#   BACKUP_DATABASE_URL  the Neon connection string, postgresql://user:password@host/db?sslmode=require
+#   BACKUP_PASSPHRASE    a long passphrase, also kept in Petar's password manager; without it the backup can't be read
+name: Database backup
+
+on:
+  schedule:
+    # Mondays 02:00 UTC: 03:00 in Serbia in winter, 04:00 in summer.
+    - cron: '0 2 * * 1'
+  # BAK-5: run it by hand before a deploy that changes the database (Actions > Database backup > Run workflow).
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: database-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Install the PostgreSQL 17 client (must not be older than Neon's server)
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -q postgresql-client-17
+
+      - name: Dump and encrypt
+        env:
+          BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          if [ -z "$BACKUP_DATABASE_URL" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "::error::Add the BACKUP_DATABASE_URL and BACKUP_PASSPHRASE secrets first (see README, Backups)."
+            exit 1
+          fi
+          name="pft-backup-$(date -u +%Y-%m-%d)"
+          /usr/lib/postgresql/17/bin/pg_dump --format=custom --no-owner --no-privileges "$BACKUP_DATABASE_URL" \
+            | gpg --batch --yes --pinentry-mode loopback --symmetric --cipher-algo AES256 \
+                  --passphrase-file <(printf '%s' "$BACKUP_PASSPHRASE") --output "$name.dump.gpg"
+          size=$(stat -c %s "$name.dump.gpg")
+          if [ "$size" -lt 1024 ]; then
+            echo "::error::The backup is only $size bytes, so the dump probably failed."
+            exit 1
+          fi
+          echo "BACKUP_NAME=$name" >> "$GITHUB_ENV"
+          echo "Backup $name.dump.gpg: $size bytes"
+
+      - name: Keep it for 90 days (BAK-3)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.BACKUP_NAME }}
+          path: ${{ env.BACKUP_NAME }}.dump.gpg
+          retention-days: 90
+          if-no-files-found: error

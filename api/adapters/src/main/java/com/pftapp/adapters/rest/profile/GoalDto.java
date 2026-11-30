@@ -6,7 +6,7 @@ import com.pftapp.domain.onboarding.GoalChoice;
 
 public record GoalDto(Double goalWeightKg, Pace pace) {
 
-    static GoalDto from(GoalChoice goal) {
+    public static GoalDto from(GoalChoice goal) {
         return new GoalDto(goal.goalWeightKg(), goal.pace());
     }
 

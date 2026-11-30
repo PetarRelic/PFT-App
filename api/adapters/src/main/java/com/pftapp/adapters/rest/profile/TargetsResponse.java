@@ -24,7 +24,7 @@ public record TargetsResponse(
     public record PerMeal(double kcal, double proteinG) {
     }
 
-    static TargetsResponse from(PlanTargets targets) {
+    public static TargetsResponse from(PlanTargets targets) {
         MacroPlan macros = targets.macros();
         List<String> flags = Stream.concat(
                         targets.calorieFlags().stream().map(Enum::name),

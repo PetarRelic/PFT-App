@@ -1,0 +1,30 @@
+import { screen } from '@testing-library/react';
+import { renderWithI18n } from '../test/renderWithI18n';
+import { PrivacyPage } from './PrivacyPage';
+
+describe('PrivacyPage', () => {
+  it('PRIV-02a: says what is stored, why, where, who sees it, how long, my rights and that there are no trackers', async () => {
+    await renderWithI18n(<PrivacyPage />);
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Privacy' })).toBeInTheDocument();
+    for (const heading of ['What we store', 'Why', 'Where it is kept', 'Who can see it', 'How long', 'Your rights', 'No ads or trackers']) {
+      expect(screen.getByRole('heading', { level: 2, name: heading })).toBeInTheDocument();
+    }
+    expect(screen.getByText(/Frankfurt/)).toBeInTheDocument();
+    expect(screen.getByText(/up to 90 days/)).toBeInTheDocument();
+  });
+
+  it('PRIV-02c, UI-2: shows when it was last updated and has a way back', async () => {
+    await renderWithI18n(<PrivacyPage />);
+
+    expect(screen.getByText('Last updated 30 November 2026')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to the app' })).toHaveAttribute('href', '/');
+  });
+
+  it('UI-2, UI-3: the page is in Serbian too', async () => {
+    await renderWithI18n(<PrivacyPage />, 'sr-Latn');
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Privatnost' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Nazad u aplikaciju' })).toBeInTheDocument();
+  });
+});

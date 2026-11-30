@@ -18,4 +18,7 @@ public interface FoodEntryStore {
 
     /** Entries from one date to another, both included, in the order they were added. */
     List<FoodEntry> between(UserId userId, LocalDate from, LocalDate to);
+
+    /** PRIV-01c: every entry, by date and then in the order they were added. */
+    List<FoodEntry> all(UserId userId);
 }

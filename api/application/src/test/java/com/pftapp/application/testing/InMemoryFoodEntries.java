@@ -6,6 +6,7 @@ import com.pftapp.application.meals.FoodEntryStore;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -37,6 +38,11 @@ public class InMemoryFoodEntries implements FoodEntryStore {
         return new ArrayList<>(of(userId).values()).stream()
                 .filter(entry -> !entry.date().isBefore(from) && !entry.date().isAfter(to))
                 .toList();
+    }
+
+    @Override
+    public List<FoodEntry> all(UserId userId) {
+        return of(userId).values().stream().sorted(Comparator.comparing(FoodEntry::date)).toList();
     }
 
     private Map<UUID, FoodEntry> of(UserId userId) {

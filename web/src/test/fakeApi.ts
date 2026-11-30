@@ -40,6 +40,7 @@ export function fakeApi(overrides: Partial<PftApi> = {}): PftApi & Record<keyof 
     logIn: vi.fn(async () => undefined),
     logOut: vi.fn(async () => undefined),
     deleteAccount: vi.fn(async () => undefined),
+    exportMyData: vi.fn(async () => ({ fileName: 'pft-export-2026-12-01.json', content: new Blob(['{}']) })),
     getAccount: vi.fn(async () => account()),
     getProfile: vi.fn(async () => profile),
     saveBody: vi.fn(async () => profile),

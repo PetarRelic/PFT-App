@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import { fontPreloadPlugin } from './vite/fontPreloadPlugin';
 import { precachePlugin, SERVICE_WORKER_ENTRY } from './vite/precachePlugin';
+import { SECURITY_HEADERS } from './src/build/securityHeaders';
 import { startBudgetPlugin } from './vite/startBudgetPlugin';
 
 const fromHere = (path: string) => fileURLToPath(new URL(path, import.meta.url));
@@ -26,6 +27,10 @@ export default defineConfig({
     proxy: {
       '/api': 'http://localhost:8080',
     },
+  },
+  // PROD-6: the end-to-end tests run against the built app with the production headers.
+  preview: {
+    headers: { ...SECURITY_HEADERS },
   },
   test: {
     environment: 'jsdom',

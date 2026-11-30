@@ -21,7 +21,7 @@ public class InMemoryUserAccounts implements UserAccounts {
         if (findByEmail(email).isPresent()) {
             throw new EmailTakenException();
         }
-        UserAccount account = new UserAccount(new UserId(UUID.randomUUID()), email, passwordHash);
+        UserAccount account = new UserAccount(new UserId(UUID.randomUUID()), email, passwordHash, createdAt);
         accounts.put(account.id(), account);
         return account;
     }

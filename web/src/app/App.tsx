@@ -10,7 +10,7 @@ import { memoryTodayCache, type TodayCache, type TodaySnapshot } from '../offlin
 import { ApiStatusBadge } from '../shell/ApiStatusBadge';
 import type { LocalWorkoutStore } from '../workout/localWorkouts';
 import { Home } from './Home';
-import { Questionnaire } from './lazyScreens';
+import { PrivacyPage, Questionnaire } from './lazyScreens';
 
 type View =
   | { kind: 'starting' }
@@ -25,6 +25,23 @@ interface AppProps {
   /** Where the last Today data is kept to open offline (PWA-5, PWA-6). */
   todayCache?: TodayCache;
   isOnline?: () => boolean;
+  /** The address path; /privacy opens the privacy notice without a session (PRIV-02b). */
+  path?: string;
+}
+
+const PRIVACY_PATH = '/privacy';
+
+/** The privacy notice at /privacy (PRIV-02b), otherwise the app for the current session. */
+export function App({ path = window.location.pathname, ...props }: AppProps) {
+  const { t } = useTranslation();
+  if (path === PRIVACY_PATH) {
+    return (
+      <Suspense fallback={<p className="text-muted">{t('common.loading')}</p>}>
+        <PrivacyPage />
+      </Suspense>
+    );
+  }
+  return <SessionApp {...props} />;
 }
 
 /**
@@ -32,7 +49,7 @@ interface AppProps {
  * until it is complete and valid (PRF-00a, PRF-06d), then Today, Plan and Profile. Offline with a copy of Today on
  * this phone, Today opens from the copy until the connection comes back (PWA-5, PWA-7).
  */
-export function App({ api, loadApiStatus, workoutStore, todayCache: givenCache, isOnline = () => navigator.onLine }: AppProps) {
+function SessionApp({ api, loadApiStatus, workoutStore, todayCache: givenCache, isOnline = () => navigator.onLine }: Omit<AppProps, 'path'>) {
   const { t } = useTranslation();
   const [view, setView] = useState<View>({ kind: 'starting' });
   const [fallbackCache] = useState(memoryTodayCache);
