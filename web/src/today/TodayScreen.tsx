@@ -6,7 +6,7 @@ import type { Targets } from '../api/types';
 import { TodayMealsCard } from '../meals/TodayMealsCard';
 import type { ProgressApi } from '../progress/progressApi';
 import { TodayProgressCard } from '../progress/TodayProgressCard';
-import { belgradeToday, dayLabel } from '../workout/gymText';
+import { belgradeToday, dayKindOf, dayLabel } from '../workout/gymText';
 import { LocalWorkoutList } from '../workout/LocalWorkoutList';
 import type { LocalWorkout } from '../workout/localWorkouts';
 import { TargetsCard } from './TargetsCard';
@@ -68,7 +68,7 @@ export function TodayScreen({ loadTargets, loadToday, refreshKey, localWorkouts,
       <TodayProgressCard api={progressApi} />
       <TodayMealsCard loadDay={loadMealDay} today={belgradeToday()} onOpen={onOpenMeals} />
       <h2 className="font-display text-xl font-bold">{t('today.title')}</h2>
-      {targets ? <TargetsCard targets={targets} /> : <p className="text-muted">{t('common.loading')}</p>}
+      {targets ? <TargetsCard targets={targets} todayKind={today && dayKindOf(today.day)} /> : <p className="text-muted">{t('common.loading')}</p>}
     </section>
   );
 }

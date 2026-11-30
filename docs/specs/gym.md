@@ -57,6 +57,7 @@ The rules spec is newer and more exact, so it wins in these three places. The pr
 - **GYM-02d** Given this week is a deload week (PRG-6), then the session shows "Deload week" with the lower sets, weights and the higher RIR.
 - **GYM-02e** "Today" is the date in the Europe/Belgrade time zone for every user. **\[ASSUMPTION: all users are in Serbia for v1; a time zone per user can come later\]**
 - **GYM-02f** Today keeps the calorie and macro card from milestone 3 below the workout.
+- **GYM-02g** Given my training days and rest days have different calorie targets (MAC-9), the card leads with today's target, labelled "Today, training day" or "Today, rest day", and shows the weekly average under it as "Average per day". Today counts as a training day by the same rule as Meals: it has a planned session or a logged workout. Until today's plan has loaded, the card shows only the average. When both days have the same target, the card keeps one number, labelled "Daily calories". The onboarding summary (PRF-00e) has no "today", so it labels the number "Average per day" whenever the two days differ.
 
 ## Logging (GYM-03, PRG-7, WRK)
 

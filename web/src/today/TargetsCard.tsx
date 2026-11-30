@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import type { DayKind } from '../api/mealTypes';
 import type { DayMacros, Targets } from '../api/types';
 import { formatDate, formatNumber } from '../ui/numbers';
 
@@ -37,19 +38,39 @@ function MacroRow({ title, day }: { title?: string; day: DayMacros }) {
   );
 }
 
+interface Headline {
+  labelKey: string;
+  kcal: number;
+  showAverage: boolean;
+}
+
+/** GYM-02g: today's target leads when training and rest days differ; otherwise one number, daily or average. */
+function headlineFor(targets: Targets, oneDayType: boolean, todayKind?: DayKind): Headline {
+  if (oneDayType) return { labelKey: 'onboarding.summary.dailyTarget', kcal: targets.targetKcal, showAverage: false };
+  if (todayKind === 'TRAINING') return { labelKey: 'onboarding.summary.todayTraining', kcal: targets.trainingDay.kcal, showAverage: true };
+  if (todayKind === 'REST') return { labelKey: 'onboarding.summary.todayRest', kcal: targets.restDay.kcal, showAverage: true };
+  return { labelKey: 'onboarding.summary.averagePerDay', kcal: targets.targetKcal, showAverage: false };
+}
+
 /** PRF-00e: daily calories, macros, goal date, weekly loss and plain-word notes for any flag. */
-export function TargetsCard({ targets, trainingDays }: { targets: Targets; trainingDays?: number }) {
+export function TargetsCard({ targets, trainingDays, todayKind }: { targets: Targets; trainingDays?: number; todayKind?: DayKind }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language;
   const oneDayType = sameDay(targets.trainingDay, targets.restDay);
+  const headline = headlineFor(targets, oneDayType, todayKind);
   return (
     <section className="flex flex-col gap-4 rounded-card bg-surface p-5">
       <div className="flex items-end justify-between gap-3 rounded-[20px] bg-ink px-5 py-4 text-bg">
         <div className="flex flex-col">
-          <span className="text-xs font-semibold tracking-wider uppercase opacity-75">{t('onboarding.summary.dailyTarget')}</span>
-          <span className="font-display text-4xl font-bold">
-            {formatNumber(targets.targetKcal, language)} <span className="text-lg">{t('common.kcal')}</span>
-          </span>
+          <div role="group" aria-label={t(headline.labelKey)} className="flex flex-col">
+            <span className="text-xs font-semibold tracking-wider uppercase opacity-75">{t(headline.labelKey)}</span>
+            <span className="font-display text-4xl font-bold">
+              {formatNumber(headline.kcal, language)} <span className="text-lg">{t('common.kcal')}</span>
+            </span>
+          </div>
+          {headline.showAverage && (
+            <span className="text-xs font-semibold opacity-75">{t('onboarding.summary.averageLine', { kcal: formatNumber(targets.targetKcal, language) })}</span>
+          )}
         </div>
         <div className="flex flex-col text-right">
           <span className="text-xs font-semibold tracking-wider uppercase opacity-75">{t('onboarding.summary.goalDate')}</span>

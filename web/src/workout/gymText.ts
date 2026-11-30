@@ -1,4 +1,5 @@
-import type { ExerciseResult } from '../api/gymTypes';
+import type { ExerciseResult, PlanDay } from '../api/gymTypes';
+import type { DayKind } from '../api/mealTypes';
 import { WEEKDAYS, type Weekday } from '../api/types';
 import { formatNumber } from '../ui/numbers';
 
@@ -67,4 +68,9 @@ export function loggableDays(today: string): string[] {
 
 function daysBefore(isoDate: string, days: number): string {
   return new Date(Date.parse(`${isoDate}T00:00:00Z`) - days * DAY_MS).toISOString().slice(0, 10);
+}
+
+/** GYM-02g: the same rule as Meals, a day with a planned session or a logged workout is a training day. */
+export function dayKindOf(day: PlanDay): DayKind {
+  return day.session || day.workouts.length > 0 ? 'TRAINING' : 'REST';
 }

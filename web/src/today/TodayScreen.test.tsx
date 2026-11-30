@@ -48,6 +48,23 @@ describe('TodayScreen', () => {
     expect(workout.compareDocumentPosition(targets) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it("GYM-02g: the targets card leads with today's training-day target", async () => {
+    setUp({
+      loadTargets: vi.fn(async () => ({ ...CAL_A_TARGETS, targetKcal: 1790, trainingDay: { ...CAL_A_TARGETS.trainingDay, kcal: 1940 } })),
+    });
+
+    expect(await screen.findByRole('group', { name: 'Today, training day' })).toHaveTextContent('1,940');
+  });
+
+  it('GYM-02g: a day with no session is a rest day for the targets card', async () => {
+    setUp({
+      loadTargets: vi.fn(async () => ({ ...CAL_A_TARGETS, targetKcal: 1790, restDay: { ...CAL_A_TARGETS.restDay, kcal: 1680 } })),
+      loadToday: vi.fn(async () => today({ day: { date: '2026-12-01', status: 'REST', workouts: [] } })),
+    });
+
+    expect(await screen.findByRole('group', { name: 'Today, rest day' })).toHaveTextContent('1,680');
+  });
+
   it('GYM-02d: starts the session with the deload week mark', async () => {
     const { onStart } = setUp();
 
