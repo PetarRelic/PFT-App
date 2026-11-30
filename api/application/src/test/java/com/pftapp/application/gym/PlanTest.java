@@ -5,9 +5,11 @@ import com.pftapp.application.account.UserId;
 import com.pftapp.application.onboarding.StepMissingException;
 import com.pftapp.application.testing.TestApplication;
 import com.pftapp.domain.account.EmailAddress;
+import com.pftapp.domain.calories.Pace;
 import com.pftapp.domain.gym.ScheduleConflict;
 import com.pftapp.domain.gym.SessionType;
 import com.pftapp.domain.gym.SuggestionReason;
+import com.pftapp.domain.onboarding.GoalChoice;
 import com.pftapp.domain.profile.Experience;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -114,6 +116,19 @@ class PlanTest {
         assertThat(first.prescription().rirMin()).isEqualTo(3);
         assertThat(first.suggestion().reason()).isEqualTo(SuggestionReason.DELOAD);
         assertThat(app.showPlan.week(user, MONDAY.plusWeeks(4)).deload()).isFalse();
+    }
+
+    @Test
+    @DisplayName("GYM-01g: a profile edit weeks later does not move week 1, so the deload week stays in week 6")
+    void gym01gProfileEdit() {
+        UserId user = onboardedUser(app, "petar@mail.com", training(4, Experience.INTERMEDIATE));
+        app.clock.advance(Duration.ofDays(14));
+
+        app.saveAnswers.saveGoal(user, new GoalChoice(83, Pace.HALF_PERCENT));
+
+        WeekView week = app.showPlan.week(user, MONDAY.plusWeeks(5));
+        assertThat(week.weekNumber()).isEqualTo(6);
+        assertThat(week.deload()).isTrue();
     }
 
     @Test

@@ -80,6 +80,21 @@ class JdbcAnswersStoreTest {
     }
 
     @Test
+    @DisplayName("GYM-01g, DAT-8: the plan start survives a profile edit that moves the plan date")
+    void planStart() {
+        Answers edited = Answers.empty()
+                .withBody(new BodyData(Sex.MALE, LocalDate.of(1991, 6, 15), 180, 95, ActivityLevel.MODERATE))
+                .completedOn(LocalDate.of(2026, 12, 1))
+                .completedOn(LocalDate.of(2026, 12, 22));
+
+        store.save(user, edited);
+
+        Answers loaded = store.load(user);
+        assertThat(loaded.planDate()).contains(LocalDate.of(2026, 12, 22));
+        assertThat(loaded.planStart()).contains(LocalDate.of(2026, 12, 1));
+    }
+
+    @Test
     @DisplayName("PRF-03b, PRF-04b: empty sets stay empty")
     void emptySets() {
         Answers answers = Answers.empty()

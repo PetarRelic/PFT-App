@@ -24,6 +24,7 @@ import java.sql.Date;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -91,12 +92,17 @@ public class JdbcAnswersStore implements AnswersStore {
         columns.put("disclaimer_accepted_at", health.map(value -> Timestamp.from(value.acceptedAt())).orElse(null));
 
         columns.put("plan_date", answers.planDate().map(Date::valueOf).orElse(null));
+        columns.put("plan_start", answers.planStart().map(Date::valueOf).orElse(null));
         return columns;
     }
 
     private static Answers toAnswers(ResultSet rs) throws SQLException {
         return new Answers(body(rs), goal(rs), training(rs), food(rs), health(rs),
-                Optional.ofNullable(rs.getDate("plan_date")).map(Date::toLocalDate));
+                date(rs, "plan_date"), date(rs, "plan_start"));
+    }
+
+    private static Optional<LocalDate> date(ResultSet rs, String column) throws SQLException {
+        return Optional.ofNullable(rs.getDate(column)).map(Date::toLocalDate);
     }
 
     private static Optional<BodyData> body(ResultSet rs) throws SQLException {

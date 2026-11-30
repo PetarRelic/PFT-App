@@ -31,7 +31,7 @@ final class UserGym {
         this.schedule = schedule;
         this.workouts = List.copyOf(workouts);
         this.history = new ExerciseHistory(workouts);
-        this.calendar = new DeloadCalendar(training.experience(), answers.planDate().orElseThrow(), history);
+        this.calendar = new DeloadCalendar(training.experience(), answers.planStart().orElseThrow(), history);
         this.planner = new WeekPlanner(catalogue);
     }
 

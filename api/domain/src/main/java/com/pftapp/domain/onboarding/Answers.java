@@ -7,6 +7,7 @@ import java.util.Optional;
 /**
  * Everything the user answered so far (PRF-00c). A step that is not answered yet is empty.
  * The plan date is set when the questionnaire is completed (PRF-00f) and moved on each profile edit (PRF-05b).
+ * The plan start is the first plan date and never moves, so week 1 of the gym plan stays put (GYM-01g).
  */
 public record Answers(
         Optional<BodyData> body,
@@ -14,35 +15,36 @@ public record Answers(
         Optional<TrainingChoice> training,
         Optional<FoodChoice> food,
         Optional<HealthChoice> health,
-        Optional<LocalDate> planDate) {
+        Optional<LocalDate> planDate,
+        Optional<LocalDate> planStart) {
 
     public static Answers empty() {
         return new Answers(Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
-                Optional.empty());
+                Optional.empty(), Optional.empty());
     }
 
     public Answers withBody(BodyData value) {
-        return new Answers(Optional.of(value), goal, training, food, health, planDate);
+        return new Answers(Optional.of(value), goal, training, food, health, planDate, planStart);
     }
 
     public Answers withGoal(GoalChoice value) {
-        return new Answers(body, Optional.of(value), training, food, health, planDate);
+        return new Answers(body, Optional.of(value), training, food, health, planDate, planStart);
     }
 
     public Answers withTraining(TrainingChoice value) {
-        return new Answers(body, goal, Optional.of(value), food, health, planDate);
+        return new Answers(body, goal, Optional.of(value), food, health, planDate, planStart);
     }
 
     public Answers withFood(FoodChoice value) {
-        return new Answers(body, goal, training, Optional.of(value), health, planDate);
+        return new Answers(body, goal, training, Optional.of(value), health, planDate, planStart);
     }
 
     public Answers withHealth(HealthChoice value) {
-        return new Answers(body, goal, training, food, Optional.of(value), planDate);
+        return new Answers(body, goal, training, food, Optional.of(value), planDate, planStart);
     }
 
     public Answers completedOn(LocalDate day) {
-        return new Answers(body, goal, training, food, health, Optional.of(day));
+        return new Answers(body, goal, training, food, health, Optional.of(day), planStart.or(() -> Optional.of(day)));
     }
 
     public boolean isComplete() {
