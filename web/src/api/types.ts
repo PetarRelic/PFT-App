@@ -66,6 +66,10 @@ export interface FoodChoice {
   dislikedGroups: FoodGroup[];
   mealsPerDay: number;
   carbStyle: CarbStyle;
+  /** PRF-04e: catalogue food ids. Left out means none. */
+  dislikedFoods?: string[];
+  /** PRF-04f: catalogue food ids still eaten although their group is disliked. */
+  exceptions?: string[];
 }
 
 export interface HealthChoice {

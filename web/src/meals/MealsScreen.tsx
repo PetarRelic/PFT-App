@@ -1,0 +1,170 @@
+import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import type { EntryChange, EntryRequest, FoodEntry, MealDay, MealSuggestions, MealType, SuggestedMeal } from '../api/mealTypes';
+import { addDays } from '../progress/progressText';
+import { dayLabel } from '../workout/gymText';
+import { EntryList } from './EntryList';
+import { FilterLine } from './FilterLine';
+import { FoodSearchSheet } from './FoodSearchSheet';
+import { KcalCard } from './KcalCard';
+import type { MealsApi } from './mealsApi';
+import { canEat, canGoBack, canGoForward, firstOpenSlot } from './mealsText';
+import { MealSheet } from './MealSheet';
+import { MyMealsPanel } from './MyMealsPanel';
+import { SuggestionList } from './SuggestionList';
+import { useMealDay } from './useMealDay';
+
+type OpenSheet = { kind: 'meal'; meal: SuggestedMeal } | { kind: 'food' };
+
+/** UI-6 to UI-8: one day of meals, its suggestions, and my meals and templates. */
+export function MealsScreen({ api, today }: { api: MealsApi; today: string }) {
+  const { t } = useTranslation();
+  const [date, setDate] = useState(today);
+  const [managing, setManaging] = useState(false);
+  const { day, failed, reload } = useMealDay(api.getMealDay, date);
+
+  if (managing) {
+    return <MyMealsPanel api={api} onBack={() => setManaging(false)} />;
+  }
+  return (
+    <section className="flex flex-col gap-4" aria-labelledby="meals-title">
+      <div className="flex items-center justify-between gap-3">
+        <h1 id="meals-title" className="font-display text-3xl leading-tight font-bold tracking-tight">
+          {t('nav.meals')}
+        </h1>
+        <button type="button" onClick={() => setManaging(true)} className="min-h-11 rounded-pill border border-line bg-surface px-4 text-[13px] font-semibold">
+          {t('meals.manage')}
+        </button>
+      </div>
+      <DayPicker date={date} today={day?.today ?? today} onChange={setDate} />
+      {!day && !failed && <p className="text-muted">{t('common.loading')}</p>}
+      {failed && <p className="text-sm text-link">{t('common.unknownError')}</p>}
+      {day && <MealDayView key={day.date} day={day} api={api} onChanged={reload} />}
+    </section>
+  );
+}
+
+function DayPicker({ date, today, onChange }: { date: string; today: string; onChange: (date: string) => void }) {
+  const { t, i18n } = useTranslation();
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <button type="button" aria-label={t('meals.day.previous')} disabled={!canGoBack(date, today)} onClick={() => onChange(addDays(date, -1))} className="min-h-11 min-w-11 rounded-pill bg-surface-2 font-bold disabled:opacity-40">
+        ‹
+      </button>
+      <span className="text-center text-sm font-semibold tracking-wider text-link uppercase">{date === today ? t('meals.day.today') : dayLabel(date, i18n.language)}</span>
+      <button type="button" aria-label={t('meals.day.next')} disabled={!canGoForward(date, today)} onClick={() => onChange(addDays(date, 1))} className="min-h-11 min-w-11 rounded-pill bg-surface-2 font-bold disabled:opacity-40">
+        ›
+      </button>
+    </div>
+  );
+}
+
+interface MealDayViewProps {
+  day: MealDay;
+  api: MealsApi;
+  onChanged: () => void;
+}
+
+function MealDayView({ day, api, onChanged }: MealDayViewProps) {
+  const { t, i18n } = useTranslation();
+  const [chosen, setChosen] = useState<MealType>();
+  const [sheet, setSheet] = useState<OpenSheet>();
+  const [suggestions, setSuggestions] = useState<MealSuggestions>();
+  const [problem, setProblem] = useState(false);
+  const [templateSaved, setTemplateSaved] = useState(false);
+  const mealType = chosen ?? firstOpenSlot(day.slots, day.entries.map((entry) => entry.mealType));
+  const eatable = canEat(day.date, day.today);
+
+  useEffect(() => {
+    let active = true;
+    void api
+      .getMealSuggestions(day.date, mealType)
+      .then((result) => active && setSuggestions(result))
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [api, day, mealType]);
+
+  async function act(action: () => Promise<unknown>) {
+    try {
+      await action();
+      setProblem(false);
+    } catch {
+      setProblem(true);
+    }
+    onChanged();
+  }
+
+  const add = (request: Omit<EntryRequest, 'mealType'>) => {
+    setSheet(undefined);
+    void act(() => api.addFoodEntry(day.date, { ...request, mealType }));
+  };
+  const change = (entry: FoodEntry, update: EntryChange) => void act(() => api.changeFoodEntry(entry.id, update));
+  const remove = (entry: FoodEntry) => void act(() => api.deleteFoodEntry(entry.id));
+  const saveTemplate = () =>
+    void act(async () => {
+      await api.saveMealTemplate(day.dayKind, day.date);
+      setTemplateSaved(true);
+    });
+  const kindName = t(`meals.dayKind.${day.dayKind}`);
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-sm text-muted">{day.filledFromTemplate ? t('meals.template.filled', { kind: kindName.toLocaleLowerCase(i18n.language) }) : kindName}</span>
+        <button type="button" disabled={day.entries.length === 0} onClick={saveTemplate} className="min-h-11 rounded-pill border border-line bg-surface px-4 text-[13px] font-semibold disabled:opacity-40">
+          {t('meals.template.save', { kind: kindName.toLocaleLowerCase(i18n.language) })}
+        </button>
+      </div>
+      {templateSaved && <p className="text-sm font-semibold text-good">{t('meals.template.saved', { kind: kindName.toLocaleLowerCase(i18n.language) })}</p>}
+      <KcalCard day={day} />
+      <div role="tablist" aria-label={t('meals.typeTabs')} className="grid gap-1.5 rounded-pill bg-surface-2 p-1" style={{ gridTemplateColumns: `repeat(${day.slots.length}, minmax(0, 1fr))` }}>
+        {day.slots.map((slot) => (
+          <button
+            key={slot}
+            type="button"
+            role="tab"
+            aria-selected={slot === mealType}
+            onClick={() => setChosen(slot)}
+            className="min-h-11 rounded-pill text-sm font-semibold text-muted aria-selected:bg-surface aria-selected:text-ink aria-selected:shadow-sm"
+          >
+            {t(`meals.types.${slot}`)}
+          </button>
+        ))}
+      </div>
+      <FilterLine filters={day.filters} />
+      {problem && <p className="text-sm font-semibold text-link">{t('meals.problem')}</p>}
+      <EntryList entries={day.entries.filter((entry) => entry.mealType === mealType)} canEat={eatable} onChange={change} onRemove={remove} />
+      {suggestions && suggestions.mealType === mealType && (
+        <SuggestionList
+          suggestions={suggestions}
+          mealType={mealType}
+          lowCarb={day.target.lowCarb}
+          onOpen={(meal) => setSheet({ kind: 'meal', meal })}
+          onAdd={(meal) => add({ kind: meal.origin, refId: meal.id, amount: 1 })}
+        />
+      )}
+      <button type="button" onClick={() => setSheet({ kind: 'food' })} className="min-h-12 rounded-pill border-2 border-dashed border-line px-5 text-sm font-semibold">
+        {t('meals.logOther')}
+      </button>
+      {sheet?.kind === 'meal' && (
+        <MealSheet
+          meal={sheet.meal}
+          canEat={eatable}
+          api={api}
+          onAdd={(servings, eaten) => add({ kind: sheet.meal.origin, refId: sheet.meal.id, amount: servings, eaten })}
+          onClose={() => setSheet(undefined)}
+        />
+      )}
+      {sheet?.kind === 'food' && (
+        <FoodSearchSheet
+          search={api.searchFoods}
+          canEat={eatable}
+          onAdd={(food, grams, eaten) => add({ kind: 'FOOD', refId: food.id, amount: grams, eaten })}
+          onClose={() => setSheet(undefined)}
+        />
+      )}
+    </>
+  );
+}

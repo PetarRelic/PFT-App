@@ -95,7 +95,7 @@ export function ProfileScreen({ api, email, disclaimerVersion, onLogOut, onDelet
             <TrainingStep initial={answers.training} submitLabel={save} onSave={(value) => saved(api.saveTraining(value))} />
           )}
           {editing === section && section === 'FOOD' && (
-            <FoodStep initial={answers.food} submitLabel={save} onSave={(value) => saved(api.saveFood(value))} />
+            <FoodStep initial={answers.food} submitLabel={save} foods={api} onSave={(value) => saved(api.saveFood(value))} />
           )}
           {editing === section && section === 'HEALTH' && (
             <HealthStep

@@ -11,6 +11,14 @@ import com.pftapp.application.gym.LogWorkout;
 import com.pftapp.application.gym.MoveTrainingDays;
 import com.pftapp.application.gym.OwnExercises;
 import com.pftapp.application.gym.ShowPlan;
+import com.pftapp.application.meals.FindFoods;
+import com.pftapp.application.meals.LogFood;
+import com.pftapp.application.meals.LoggedFood;
+import com.pftapp.application.meals.MealData;
+import com.pftapp.application.meals.MealTemplates;
+import com.pftapp.application.meals.MyMeals;
+import com.pftapp.application.meals.ShowMealDay;
+import com.pftapp.application.meals.SuggestMeals;
 import com.pftapp.application.onboarding.CompleteOnboarding;
 import com.pftapp.application.onboarding.SaveAnswers;
 import com.pftapp.application.onboarding.ShowTargets;
@@ -24,6 +32,8 @@ import com.pftapp.application.progress.ShowWeek;
 import com.pftapp.application.session.LogOut;
 import com.pftapp.application.session.RefreshSession;
 import com.pftapp.application.session.SessionIssuer;
+import com.pftapp.domain.food.FoodCatalogue;
+import com.pftapp.domain.food.RecipeBook;
 import com.pftapp.domain.gym.ExerciseCatalogue;
 
 import java.time.Instant;
@@ -50,10 +60,11 @@ public class TestApplication {
     public final GetAccount getAccount = new GetAccount(accounts, answers, clock);
     public final InMemoryDailyLogs dailyLogs = new InMemoryDailyLogs();
     public final InMemoryPlanChanges planChanges = new InMemoryPlanChanges();
-    public final FakeFoodLog foodLog = new FakeFoodLog();
     public final RecordWeight recordWeight = new RecordWeight(dailyLogs);
+    public final FoodCatalogue foodCatalogue = FoodCatalogue.standard();
+    public final RecipeBook recipeBook = RecipeBook.standard(foodCatalogue);
 
-    public final SaveAnswers saveAnswers = new SaveAnswers(accounts, answers, recordWeight, clock);
+    public final SaveAnswers saveAnswers = new SaveAnswers(accounts, answers, recordWeight, foodCatalogue, clock);
     public final ShowTargets showTargets = new ShowTargets(accounts, answers, new AcceptedChanges(planChanges), clock);
     public final CompleteOnboarding completeOnboarding = new CompleteOnboarding(accounts, answers, recordWeight, clock);
 
@@ -69,9 +80,23 @@ public class TestApplication {
     public final GetWorkouts getWorkouts = new GetWorkouts(gymData, workouts);
     public final OwnExercises exercises = new OwnExercises(gymData, ownExercises, workouts);
 
-    public final ProgressData progressData = new ProgressData(accounts, answers, dailyLogs, planChanges, foodLog, clock);
+    public final InMemoryFoodEntries foodEntries = new InMemoryFoodEntries();
+    public final InMemoryMyMeals myMealStore = new InMemoryMyMeals();
+    public final InMemoryMealTemplates mealTemplateStore = new InMemoryMealTemplates();
+    public final InMemoryFoodDays foodDays = new InMemoryFoodDays();
+    public final MealData mealData = new MealData(accounts, answers, showTargets, showPlan, foodCatalogue, recipeBook,
+            myMealStore, clock);
+    public final ShowMealDay showMealDay = new ShowMealDay(mealData, foodEntries, mealTemplateStore, foodDays);
+    public final SuggestMeals suggestMeals = new SuggestMeals(mealData, foodEntries);
+    public final LogFood logFood = new LogFood(mealData, foodEntries, foodDays);
+    public final MyMeals myMeals = new MyMeals(mealData, myMealStore);
+    public final MealTemplates mealTemplates = new MealTemplates(mealData, foodEntries, mealTemplateStore);
+    public final FindFoods findFoods = new FindFoods(foodCatalogue, recipeBook);
+    public final LoggedFood loggedFood = new LoggedFood(mealData, foodEntries);
+
+    public final ProgressData progressData = new ProgressData(accounts, answers, dailyLogs, planChanges, loggedFood, clock);
     public final LogDay logDay = new LogDay(progressData, dailyLogs, answers, planChanges);
     public final ShowProgress showProgress = new ShowProgress(progressData);
     public final AnswerCheckIn answerCheckIn = new AnswerCheckIn(progressData, planChanges);
-    public final ShowWeek showWeek = new ShowWeek(progressData, showPlan, getWorkouts, exercises);
+    public final ShowWeek showWeek = new ShowWeek(progressData, showPlan, getWorkouts, exercises, loggedFood);
 }

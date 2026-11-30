@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PftApi } from '../api/apiClient';
 import type { PlanDay, Workout } from '../api/gymTypes';
+import { MealsScreen } from '../meals/MealsScreen';
 import { PlanScreen } from '../plan/PlanScreen';
 import { ProgressScreen } from '../progress/ProgressScreen';
 import { ProfileScreen } from '../profile/ProfileScreen';
@@ -13,8 +14,9 @@ import { useSyncSnapshot } from '../workout/useSync';
 import { WorkoutScreen } from '../workout/WorkoutScreen';
 import { WorkoutSync } from '../workout/workoutSync';
 
-type Tab = 'today' | 'plan' | 'progress' | 'profile';
-const TABS: Tab[] = ['today', 'plan', 'progress', 'profile'];
+type Tab = 'today' | 'plan' | 'meals' | 'progress' | 'profile';
+/** UI-5: Meals sits between Plan and Progress. */
+const TABS: Tab[] = ['today', 'plan', 'meals', 'progress', 'profile'];
 
 interface HomeProps {
   api: PftApi;
@@ -25,7 +27,7 @@ interface HomeProps {
   onDeleted: () => void;
 }
 
-/** The signed-in app: Today, Plan, Progress and Profile, and the Workout screen over them while a workout is open. */
+/** The signed-in app: Today, Plan, Meals, Progress and Profile, and the Workout screen over them while a workout is open. */
 export function Home({ api, email, disclaimerVersion, workoutStore, onLogOut, onDeleted }: HomeProps) {
   const { t, i18n } = useTranslation();
   const [tab, setTab] = useState<Tab>('today');
@@ -65,14 +67,14 @@ export function Home({ api, email, disclaimerVersion, workoutStore, onLogOut, on
   }
   return (
     <>
-      <nav aria-label={t('app.name')} className="grid grid-cols-4 gap-1 rounded-pill bg-surface-2 p-1">
+      <nav aria-label={t('app.name')} className="grid grid-cols-5 gap-0.5 rounded-pill bg-surface-2 p-1">
         {TABS.map((item) => (
           <button
             key={item}
             type="button"
             aria-current={tab === item ? 'page' : undefined}
             onClick={() => setTab(item)}
-            className="min-h-11 rounded-pill text-sm font-semibold aria-[current=page]:bg-surface aria-[current=page]:shadow-sm"
+            className="min-h-11 rounded-pill px-0.5 text-[13px] font-semibold sm:text-sm aria-[current=page]:bg-surface aria-[current=page]:shadow-sm"
           >
             {t(`nav.${item}`)}
           </button>
@@ -87,10 +89,13 @@ export function Home({ api, email, disclaimerVersion, workoutStore, onLogOut, on
           onContinue={(workout: LocalWorkout) => setOpen(workout.draft)}
           onDiscard={(id) => void sync.discard(id)}
           progressApi={api}
+          loadMealDay={api.getMealDay}
+          onOpenMeals={() => setTab('meals')}
           {...workoutActions}
         />
       )}
       {tab === 'plan' && <PlanScreen loadWeek={loadWeek} moveTrainingDays={api.moveTrainingDays} today={belgradeToday()} {...workoutActions} />}
+      {tab === 'meals' && <MealsScreen api={api} today={belgradeToday()} />}
       {tab === 'progress' && <ProgressScreen api={api} />}
       {tab === 'profile' && <ProfileScreen api={api} email={email} disclaimerVersion={disclaimerVersion} onLogOut={onLogOut} onDeleted={onDeleted} />}
     </>

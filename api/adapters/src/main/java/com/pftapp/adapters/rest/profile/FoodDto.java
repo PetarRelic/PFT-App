@@ -10,12 +10,14 @@ import com.pftapp.domain.onboarding.FoodGroup;
 import java.util.Set;
 import java.util.TreeSet;
 
+/** PRF-04. dislikedFoods and exceptions may be left out, which means none (PRF-04e, PRF-04f). */
 public record FoodDto(DietType dietType, Set<Allergen> allergies, Set<FoodGroup> dislikedGroups, Integer mealsPerDay,
-                      CarbStyle carbStyle) {
+                      CarbStyle carbStyle, Set<String> dislikedFoods, Set<String> exceptions) {
 
     static FoodDto from(FoodChoice food) {
         return new FoodDto(food.dietType(), new TreeSet<>(food.allergies()), new TreeSet<>(food.dislikedGroups()),
-                food.mealsPerDay(), food.carbStyle());
+                food.mealsPerDay(), food.carbStyle(), new TreeSet<>(food.dislikedFoods()),
+                new TreeSet<>(food.exceptions()));
     }
 
     FoodChoice toDomain() {
@@ -26,6 +28,11 @@ public record FoodDto(DietType dietType, Set<Allergen> allergies, Set<FoodGroup>
                 .check(mealsPerDay, "mealsPerDay")
                 .check(carbStyle, "carbStyle")
                 .throwIfMissing();
-        return new FoodChoice(dietType, allergies, dislikedGroups, mealsPerDay, carbStyle);
+        return new FoodChoice(dietType, allergies, dislikedGroups, mealsPerDay, carbStyle, orNone(dislikedFoods),
+                orNone(exceptions));
+    }
+
+    private static Set<String> orNone(Set<String> ids) {
+        return ids == null ? Set.of() : ids;
     }
 }

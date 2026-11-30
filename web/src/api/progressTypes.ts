@@ -90,6 +90,8 @@ export interface WeekSummary {
   stepDays: number;
   waistCm?: number;
   waistChangeCm?: number;
-  /** PROG-03e: missing until food logging. */
+  /** DAY-7: days with eaten food of at least half the day's target. */
+  foodLoggedDays?: number;
+  /** PROG-03e: days within 10% of the target. Missing in a week with no food logged. */
   daysWithinTarget?: number;
 }

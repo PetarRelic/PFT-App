@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { fakeApi } from '../test/fakeApi';
 import { renderWithI18n } from '../test/renderWithI18n';
 import { ProgressScreen } from './ProgressScreen';
-import { checkIn, progress } from './progressFixtures';
+import { checkIn, progress, weekSummary } from './progressFixtures';
 
 describe('ProgressScreen', () => {
   it('UI-1, PROG-02: shows the 7-day average, the chart and the tiles', async () => {
@@ -88,12 +88,21 @@ describe('ProgressScreen', () => {
     expect(await within(week).findByText('3 of 4')).toBeInTheDocument();
     expect(within(week).getByText('−0.4 kg')).toBeInTheDocument();
     expect(within(week).getByText('Barbell bench press')).toBeInTheDocument();
-    expect(within(week).getByText('Comes with meal logging')).toBeInTheDocument();
+    expect(within(week).getByText('No food logged this week')).toBeInTheDocument();
     expect(within(week).getByRole('button', { name: 'Next week' })).toBeDisabled();
 
     await userEvent.click(within(week).getByRole('button', { name: 'Previous week' }));
 
     expect(api.getWeekSummary).toHaveBeenLastCalledWith('2026-11-16');
+  });
+
+  it('PROG-03e: shows the days on target out of 7 with the food-logged days', async () => {
+    const api = fakeApi({ getWeekSummary: vi.fn(async (weekStart: string) => weekSummary({ weekStart, foodLoggedDays: 6, daysWithinTarget: 4 })) });
+    renderWithI18n(<ProgressScreen api={api} />);
+
+    const week = await screen.findByRole('region', { name: /Week of/ });
+
+    expect(await within(week).findByText('4 of 7 days (6 logged)')).toBeInTheDocument();
   });
 
   it('PROG-03a: with no finished week there is no summary', async () => {

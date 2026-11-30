@@ -5,11 +5,11 @@ import java.util.List;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
 
-/** The summary of one finished week (PROG-03). Days within the calorie target come with food logging (PROG-03e). */
+/** The summary of one finished week (PROG-03), with the days food was logged and on target (PROG-03e, DAY-7). */
 public record WeekSummaryView(LocalDate weekStart, OptionalDouble averageKg, int weighIns, OptionalDouble weightChangeKg,
                               boolean followPlan, int sessionsDone, int sessionsPlanned, int ownWorkouts,
                               List<TopSetView> topSets, OptionalInt stepsAverage, int stepDays, OptionalDouble waistCm,
-                              OptionalDouble waistChangeCm) {
+                              OptionalDouble waistChangeCm, int foodLoggedDays, int daysOnTarget) {
 
     public WeekSummaryView {
         topSets = List.copyOf(topSets);

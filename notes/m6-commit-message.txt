@@ -1,0 +1,11 @@
+Add milestone 6: food catalogue, recipes, meal suggestions and food logging
+
+- docs/specs/meals.md: approved spec (FOOD, RCP, SUG, DAY, MEAL-9/10, UI-5..10, E2E-9..11)
+- 169 foods (USDA SR Legacy + typical Serbian labels) and 47 recipes as CSV in the domain
+- Domain: catalogue, recipes, filters with disliked foods and exceptions, suggester, day check
+- Application: meal day, suggestions, food log, my meals, day templates, LoggedFood replaces the FoodLog stub
+- Flyway V5: food_entry, my_meal, meal_template, food_day, disliked foods on profile
+- Contract and REST: /api/foods, /api/recipes, /api/meals/days, /api/meals/entries, /api/my-meals, /api/meal-templates
+- Web: Meals tab, recipe and food sheets, my meals editor, templates, Today meals card,
+  disliked foods and exceptions in onboarding and Profile, calories on target in the weekly summary
+- Tests: API verify, Vitest, Playwright E2E-9 and E2E-10 (E2E-11 as an API test)

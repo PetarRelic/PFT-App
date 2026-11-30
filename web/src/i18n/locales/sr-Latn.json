@@ -133,7 +133,7 @@
       "SOY": "Soja",
       "SESAME": "Susam",
       "dislikes": "Grupe namirnica koje ne voliš",
-      "dislikesHint": "Pojedinačne namirnice i izuzeci, kao tunjevina iz konzerve, stižu kasnije",
+      "dislikesHint": "Predlozi ih izostavljaju. Ispod možeš izabrati pojedinačne namirnice i namirnice koje ipak jedeš iz grupe koju ne voliš",
       "groups": {
         "FISH": "Riba",
         "SEAFOOD": "Morski plodovi",
@@ -152,7 +152,13 @@
       "BALANCED": "Uravnoteženo",
       "BALANCED_hint": "Ugljeni hidrati popunjavaju ostatak posle proteina i masti",
       "LOW_CARB": "Malo ugljenih hidrata",
-      "LOW_CARB_hint": "Manje ugljenih hidrata, nešto više na dane treninga"
+      "LOW_CARB_hint": "Manje ugljenih hidrata, nešto više na dane treninga",
+      "dislikedFoods": "Pojedinačne namirnice koje ne voliš",
+      "addDisliked": "Dodaj namirnicu koju ne voliš",
+      "exceptions": "Ipak jedeš ({{groups}})",
+      "addException": "Dodaj namirnicu koju ipak jedeš, npr. tunjevinu iz konzerve",
+      "noneChosen": "Nijedna",
+      "foodsInvalid": "Neke izabrane namirnice nisu ispravne. Ukloni ih i pokušaj ponovo."
     },
     "health": {
       "eyebrow": "Zdravlje",
@@ -205,13 +211,13 @@
   "nav": {
     "today": "Danas",
     "plan": "Plan",
+    "meals": "Obroci",
     "progress": "Napredak",
     "profile": "Profil"
   },
   "today": {
     "eyebrow": "Danas",
-    "title": "Tvoji dnevni ciljevi",
-    "comingSoon": "Predlozi obroka stižu ovde u jednoj od sledećih faza."
+    "title": "Tvoji dnevni ciljevi"
   },
   "profile": {
     "title": "Profil",
@@ -478,8 +484,7 @@
       "sessions": "Odrađeni treninzi",
       "sessionsValue": "{{done}} od {{planned}}",
       "ownWorkouts": "Sopstveni treninzi",
-      "withinTarget": "Dani unutar 10% cilja",
-      "comingWithMeals": "Stiže sa upisivanjem obroka",
+      "withinTarget": "Kalorije u cilju",
       "steps": "Koraci",
       "stepsValue": "{{steps}} dnevno ({{days}} dana)",
       "noSteps": "Nije upisano",
@@ -490,7 +495,9 @@
         "SAME": "isto",
         "DOWN": "manje",
         "NEW": "prvi put"
-      }
+      },
+      "withinTargetValue": "{{days}} od 7 dana ({{logged}} upisano)",
+      "noFood": "Ove nedelje nije upisana hrana"
     },
     "today": {
       "title": "Težina i koraci",
@@ -499,6 +506,132 @@
       "steps": "{{steps}} od {{target}} koraka",
       "noSteps": "Koraci: {{target}} dnevno",
       "edit": "Izmeni danas"
+    }
+  },
+  "meals": {
+    "manage": "Moji obroci",
+    "close": "Zatvori",
+    "day": {
+      "previous": "Prethodni dan",
+      "next": "Sledeći dan",
+      "today": "Danas"
+    },
+    "dayKind": {
+      "TRAINING": "Dan treninga",
+      "REST": "Dan odmora"
+    },
+    "types": {
+      "BREAKFAST": "Doručak",
+      "LUNCH": "Ručak",
+      "DINNER": "Večera",
+      "SNACK": "Užina"
+    },
+    "typeTabs": "Vrsta obroka",
+    "card": {
+      "label": "Preostale kalorije",
+      "left": "kcal preostalo",
+      "over": "kcal preko",
+      "eatenPlanned": "{{eaten}} pojedeno · {{planned}} / {{target}} planirano",
+      "macrosLeft": "Preostalo proteina {{protein}} g · Masti {{fat}} g · UH {{carbs}} g"
+    },
+    "status": {
+      "IN_WINDOW": "U ciljnom opsegu",
+      "ROOM_LEFT": "Ima mesta za još",
+      "OVER_TARGET": "Preko današnjeg cilja",
+      "UNDER_FLOOR": "Ispod bezbednog minimuma od {{floor}} kcal. Dodaj još hrane.",
+      "LOW_PROTEIN": "Dodaj oko {{grams}} g proteina"
+    },
+    "macro": {
+      "protein": "P {{value}} g",
+      "fat": "M {{value}} g",
+      "carbs": "UH {{value}} g"
+    },
+    "filters": {
+      "line": "Prilagođeno tebi: {{what}}",
+      "vegetarian": "vegetarijanski",
+      "no": "bez: {{what}}",
+      "except": "osim: {{what}}"
+    },
+    "entries": "U ovom obroku",
+    "servings": "{{value}} × porcija",
+    "less": "Manje: {{name}}",
+    "more": "Više: {{name}}",
+    "remove": "Ukloni: {{name}}",
+    "eaten": "Pojedeno ✓",
+    "markEaten": "Označi kao pojedeno",
+    "allergenWarning": "Sadrži nešto na šta si alergičan",
+    "problem": "Nije sačuvano. Proveri dan i količinu.",
+    "suggestions": {
+      "label": "Predlozi",
+      "fits": "Uklapa se",
+      "over": "+{{kcal}} kcal preko",
+      "carbsOver": "+{{grams}} g UH",
+      "noMatch": "Nijedan obrok se ne uklapa u ono što je ostalo danas.",
+      "closest": "Ovi su najbliži.",
+      "tooStrict": "Previše strogo? Proveri namirnice koje ne voliš u Profilu.",
+      "showAll": "Prikaži sve ({{count}})",
+      "showTop": "Prikaži manje"
+    },
+    "minutes": "{{minutes}} min",
+    "mine": "Moj obrok",
+    "addTo": "Dodaj {{name}} – {{meal}}",
+    "portion": "Porcija",
+    "lessPortion": "Manja porcija",
+    "morePortion": "Veća porcija",
+    "sheet": {
+      "ingredients": "Sastojci",
+      "steps": "Priprema",
+      "add": "Dodaj",
+      "addEaten": "Dodaj kao pojedeno",
+      "saveMine": "Sačuvaj kao moj obrok",
+      "savedMine": "Sačuvano u moje obroke"
+    },
+    "logOther": "Upiši drugu namirnicu",
+    "search": {
+      "label": "Nađi namirnicu",
+      "placeholder": "Upiši bar 2 slova",
+      "none": "Nema takve namirnice",
+      "results": "Pronađene namirnice",
+      "per100g": "{{kcal}} kcal / 100 g",
+      "change": "Promeni",
+      "grams": "Količina",
+      "gramsRange": "Od 1 do 2000 g"
+    },
+    "template": {
+      "save": "Sačuvaj kao šablon – {{kind}}",
+      "saved": "Sačuvano. Sledeći dan ove vrste ({{kind}}) počinje ovim obrocima.",
+      "filled": "Popunjeno iz šablona: {{kind}}",
+      "title": "Šabloni dana",
+      "howTo": "Sačuvaj dan sa ekrana Obroci. Novi dan iste vrste počinje njegovim obrocima.",
+      "meals": "Obroka: {{count}}",
+      "none": "Nije sačuvan",
+      "delete": "Obriši šablon – {{kind}}",
+      "deleteShort": "Obriši"
+    },
+    "my": {
+      "title": "Moji obroci",
+      "back": "Nazad na obroke",
+      "new": "Novi obrok",
+      "empty": "Još nemaš svojih obroka.",
+      "edit": "Izmeni: {{name}}",
+      "delete": "Obriši: {{name}}",
+      "editTitle": "Izmeni obrok",
+      "name": "Naziv",
+      "mealTypes": "Vrste obroka",
+      "ingredients": "Sastojci",
+      "gramsOf": "Grama: {{name}}",
+      "addFood": "Dodaj namirnicu",
+      "perServing": "Jedna porcija"
+    },
+    "today": {
+      "title": "Obroci danas",
+      "eaten": "Pojedeno",
+      "planned": "Planirano",
+      "protein": "Pojedeno proteina",
+      "ofTarget": "{{value}} od {{target}} kcal",
+      "kcal": "{{value}} kcal",
+      "grams": "{{value}} od {{target}} g",
+      "open": "Otvori obroke"
     }
   }
 }

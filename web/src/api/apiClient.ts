@@ -9,6 +9,20 @@ import type {
   Workout,
   WorkoutRequest,
 } from './gymTypes';
+import type {
+  DayKind,
+  EntryChange,
+  EntryRequest,
+  Food,
+  FoodEntry,
+  MealDay,
+  MealSuggestions,
+  MealTemplate,
+  MealType,
+  MyMeal,
+  MyMealRequest,
+  Recipe,
+} from './mealTypes';
 import type { ChartRange, CheckIn, DayLog, DayLogRequest, Progress, WeekSummary } from './progressTypes';
 import type {
   Account,
@@ -58,6 +72,21 @@ export interface PftApi {
   deleteDayLog(date: string): Promise<void>;
   getWeekSummary(weekStart: string): Promise<WeekSummary>;
   answerCheckIn(weekStart: string, accept: boolean): Promise<CheckIn>;
+  searchFoods(query: string): Promise<Food[]>;
+  getFoods(ids: string[]): Promise<Food[]>;
+  getRecipe(recipeId: string): Promise<Recipe>;
+  getMealDay(date: string): Promise<MealDay>;
+  getMealSuggestions(date: string, mealType: MealType): Promise<MealSuggestions>;
+  addFoodEntry(date: string, entry: EntryRequest): Promise<FoodEntry>;
+  changeFoodEntry(entryId: string, change: EntryChange): Promise<FoodEntry>;
+  deleteFoodEntry(entryId: string): Promise<void>;
+  listMyMeals(): Promise<MyMeal[]>;
+  addMyMeal(meal: MyMealRequest): Promise<MyMeal>;
+  changeMyMeal(mealId: string, meal: MyMealRequest): Promise<MyMeal>;
+  deleteMyMeal(mealId: string): Promise<void>;
+  listMealTemplates(): Promise<MealTemplate[]>;
+  saveMealTemplate(dayKind: DayKind, fromDate: string): Promise<MealTemplate>;
+  deleteMealTemplate(dayKind: DayKind): Promise<void>;
 }
 
 /** Workouts between two days (oldest first), or the latest ones (newest first). */
@@ -164,5 +193,20 @@ export function createApiClient(fetcher: typeof fetch = fetch.bind(globalThis)):
     deleteDayLog: (date) => send('DELETE', `/api/progress/days/${date}`),
     getWeekSummary: (weekStart) => send('GET', `/api/progress/weeks/${weekStart}`),
     answerCheckIn: (weekStart, accept) => send('PUT', '/api/progress/check-in', { weekStart, accept }),
+    searchFoods: (query) => send('GET', withQuery('/api/foods', { query })),
+    getFoods: async (ids) => (ids.length === 0 ? [] : send('GET', withQuery('/api/foods', { ids: ids.join(',') }))),
+    getRecipe: (recipeId) => send('GET', `/api/recipes/${encodeURIComponent(recipeId)}`),
+    getMealDay: (date) => send('GET', `/api/meals/days/${date}`),
+    getMealSuggestions: (date, mealType) => send('GET', withQuery(`/api/meals/days/${date}/suggestions`, { mealType })),
+    addFoodEntry: (date, entry) => send('POST', `/api/meals/days/${date}/entries`, entry),
+    changeFoodEntry: (entryId, change) => send('PUT', `/api/meals/entries/${entryId}`, change),
+    deleteFoodEntry: (entryId) => send('DELETE', `/api/meals/entries/${entryId}`),
+    listMyMeals: () => send('GET', '/api/my-meals'),
+    addMyMeal: (meal) => send('POST', '/api/my-meals', meal),
+    changeMyMeal: (mealId, meal) => send('PUT', `/api/my-meals/${encodeURIComponent(mealId)}`, meal),
+    deleteMyMeal: (mealId) => send('DELETE', `/api/my-meals/${encodeURIComponent(mealId)}`),
+    listMealTemplates: () => send('GET', '/api/meal-templates'),
+    saveMealTemplate: (dayKind, fromDate) => send('PUT', `/api/meal-templates/${dayKind}`, { fromDate }),
+    deleteMealTemplate: (dayKind) => send('DELETE', `/api/meal-templates/${dayKind}`),
   };
 }

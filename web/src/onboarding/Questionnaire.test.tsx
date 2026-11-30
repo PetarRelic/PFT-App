@@ -1,6 +1,7 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ApiError } from '../api/ApiError';
+import { food } from '../meals/mealsFixtures';
 import { answers, CAL_A_BODY, fakeApi } from '../test/fakeApi';
 import { renderWithI18n } from '../test/renderWithI18n';
 import { Questionnaire } from './Questionnaire';
@@ -158,7 +159,31 @@ describe('Questionnaire', () => {
       dislikedGroups: ['MUSHROOMS'],
       mealsPerDay: 4,
       carbStyle: 'BALANCED',
+      dislikedFoods: [],
+      exceptions: [],
     });
+  });
+
+  it('PRF-04e, PRF-04f, UI-10: a disliked single food and canned tuna as an exception to disliked fish are saved', async () => {
+    const tuna = food({ id: 'tuna-water', nameSr: 'Tunjevina u sopstvenom soku', nameEn: 'Canned tuna in water', category: 'FISH', allergens: ['FISH'], unit: undefined });
+    const beetroot = food({ id: 'beetroot', nameSr: 'Cvekla', nameEn: 'Beetroot', category: 'VEGETABLES', allergens: [], unit: undefined });
+    const api = fakeApi({
+      getProfile: vi.fn(async () => answers({ onboarding: { nextStep: 'FOOD', complete: false } })),
+      searchFoods: vi.fn(async (query: string) => (query.startsWith('tun') ? [tuna] : [beetroot, tuna])),
+    });
+    await renderQuestionnaire(api);
+
+    const groups = await screen.findByRole('group', { name: 'Food groups you dislike' });
+    await userEvent.click(within(groups).getByLabelText('Fish'));
+    await userEvent.type(screen.getByLabelText('Add a food you dislike'), 'cv');
+    expect(await screen.findByRole('button', { name: /Beetroot/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Canned tuna/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Beetroot/ }));
+    await userEvent.type(screen.getByLabelText('Add a food you still eat, like canned tuna'), 'tun');
+    await userEvent.click(await screen.findByRole('button', { name: /Canned tuna/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+
+    expect(api.saveFood).toHaveBeenCalledWith(expect.objectContaining({ dislikedGroups: ['FISH'], dislikedFoods: ['beetroot'], exceptions: ['tuna-water'] }));
   });
 
   it('PRF-04e: vegetarian marks the meat groups as not needed and does not send them', async () => {

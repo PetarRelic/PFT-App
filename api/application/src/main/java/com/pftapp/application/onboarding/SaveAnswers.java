@@ -1,7 +1,11 @@
 package com.pftapp.application.onboarding;
 
+import com.pftapp.application.account.InputProblem;
+import com.pftapp.application.account.InvalidInputException;
 import com.pftapp.application.account.UserAccounts;
 import com.pftapp.application.account.UserId;
+import com.pftapp.domain.food.FoodCatalogue;
+import com.pftapp.domain.food.FoodChoiceCheck;
 import com.pftapp.domain.onboarding.Answers;
 import com.pftapp.domain.onboarding.BodyData;
 import com.pftapp.domain.onboarding.FoodChoice;
@@ -25,11 +29,14 @@ public class SaveAnswers {
 
     private final UserAnswers userAnswers;
     private final WeightListener weightListener;
+    private final FoodCatalogue catalogue;
     private final Clock clock;
 
-    public SaveAnswers(UserAccounts accounts, AnswersStore store, WeightListener weightListener, Clock clock) {
+    public SaveAnswers(UserAccounts accounts, AnswersStore store, WeightListener weightListener, FoodCatalogue catalogue,
+                       Clock clock) {
         this.userAnswers = new UserAnswers(accounts, store);
         this.weightListener = weightListener;
+        this.catalogue = catalogue;
         this.clock = clock;
     }
 
@@ -56,7 +63,12 @@ public class SaveAnswers {
         return save(userId, OnboardingStep.TRAINING, answers -> answers.withTraining(training));
     }
 
+    /** PRF-04e, PRF-04f: disliked foods are catalogue foods and exceptions belong to a disliked group. */
     public Answers saveFood(UserId userId, FoodChoice food) {
+        List<String> problems = FoodChoiceCheck.problems(food, catalogue);
+        if (!problems.isEmpty()) {
+            throw new InvalidInputException(problems.stream().map(InputProblem::format).toList());
+        }
         return save(userId, OnboardingStep.FOOD, answers -> answers.withFood(food));
     }
 

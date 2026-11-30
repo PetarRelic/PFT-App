@@ -40,12 +40,6 @@ class ProgressConfiguration {
         return new JdbcPlanChanges(jdbc);
     }
 
-    /** Food logging comes in milestone 6; until then no day counts as logged (decision 2, ADJ-9). */
-    @Bean
-    FoodLog foodLog() {
-        return (userId, from, to) -> 0;
-    }
-
     @Bean
     WeightListener weightListener(DailyLogStore logs) {
         return new RecordWeight(logs);
@@ -73,8 +67,9 @@ class ProgressConfiguration {
     }
 
     @Bean
-    ShowWeek showWeek(ProgressData data, ShowPlan showPlan, GetWorkouts getWorkouts, OwnExercises exercises) {
-        return new ShowWeek(data, showPlan, getWorkouts, exercises);
+    ShowWeek showWeek(ProgressData data, ShowPlan showPlan, GetWorkouts getWorkouts, OwnExercises exercises,
+                      FoodLog foodLog) {
+        return new ShowWeek(data, showPlan, getWorkouts, exercises, foodLog);
     }
 
     @Bean

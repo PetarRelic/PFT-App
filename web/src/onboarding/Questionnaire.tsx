@@ -114,7 +114,7 @@ export function Questionnaire({ api, disclaimerVersion, onComplete, onLogOut }: 
         />
       )}
       {step === 'TRAINING' && <TrainingStep initial={answers.training} submitLabel={next} onSave={(value) => saved(api.saveTraining(value))} />}
-      {step === 'FOOD' && <FoodStep initial={answers.food} submitLabel={next} onSave={(value) => saved(api.saveFood(value))} />}
+      {step === 'FOOD' && <FoodStep initial={answers.food} submitLabel={next} foods={api} onSave={(value) => saved(api.saveFood(value))} />}
       {step === 'HEALTH' && (
         <HealthStep
           initial={answers.health}

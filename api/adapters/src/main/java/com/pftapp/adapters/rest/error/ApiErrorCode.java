@@ -18,7 +18,8 @@ public enum ApiErrorCode {
     WORKOUT_LOCKED(HttpStatus.CONFLICT, "The workout can no longer be changed"),
     NOT_FOUND(HttpStatus.NOT_FOUND, "Not found"),
     LOG_INVALID(HttpStatus.UNPROCESSABLE_CONTENT, "The day's values are not allowed"),
-    SUGGESTION_CLOSED(HttpStatus.CONFLICT, "This suggestion can no longer be answered");
+    SUGGESTION_CLOSED(HttpStatus.CONFLICT, "This suggestion can no longer be answered"),
+    MEAL_INVALID(HttpStatus.UNPROCESSABLE_CONTENT, "The entry is not allowed");
 
     private final HttpStatus status;
     private final String title;

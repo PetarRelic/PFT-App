@@ -2,10 +2,14 @@ package com.pftapp.application.progress;
 
 import com.pftapp.application.account.InvalidInputException;
 import com.pftapp.application.account.UserId;
+import com.pftapp.application.meals.EntryKind;
+import com.pftapp.application.meals.FoodEntry;
 import com.pftapp.application.onboarding.HealthAnswer;
 import com.pftapp.application.testing.TestApplication;
 import com.pftapp.domain.account.EmailAddress;
 import com.pftapp.domain.calories.Pace;
+import com.pftapp.domain.food.MealType;
+import com.pftapp.domain.food.Nutrients;
 import com.pftapp.domain.gym.LoggedExercise;
 import com.pftapp.domain.gym.SessionType;
 import com.pftapp.domain.gym.SetResult;
@@ -75,6 +79,14 @@ class ProgressTest {
             for (int day = 0; day < 7; day++) {
                 app.dailyLogs.save(user, weight(WEEK.minusWeeks(2 - week).plusDays(day), averages[week]));
             }
+        }
+    }
+
+    /** DAY-7, DAY-8: 2,400 kcal eaten on every day from two weeks before WEEK to three weeks after it. */
+    private void logFoodEveryDay() {
+        for (int day = -14; day < 28; day++) {
+            app.foodEntries.save(user, new FoodEntry(UUID.randomUUID(), WEEK.plusDays(day), MealType.LUNCH, EntryKind.FOOD,
+                    "chicken-breast", "Pileći file", "Chicken breast", 2000, new Nutrients(2400, 450, 52, 0, 0), true, false));
         }
     }
 
@@ -205,7 +217,7 @@ class ProgressTest {
     @DisplayName("PROG-04a: a flat scale with food logged suggests 2210 to 2110 kcal")
     void prog04a() {
         threeWeeks(95.2, 95.1, 95.0);
-        app.foodLog.logEveryDay();
+        logFoodEveryDay();
 
         CheckInView checkIn = checkIn();
 
@@ -218,7 +230,7 @@ class ProgressTest {
     @DisplayName("PROG-04b: an accepted change moves the target and macros everywhere")
     void prog04b() {
         threeWeeks(95.2, 95.1, 95.0);
-        app.foodLog.logEveryDay();
+        logFoodEveryDay();
 
         CheckInView answered = app.answerCheckIn.answer(user, WEEK, true);
 
@@ -232,7 +244,7 @@ class ProgressTest {
     @DisplayName("PROG-04c: Not now saves the answer and changes nothing")
     void prog04c() {
         threeWeeks(95.2, 95.1, 95.0);
-        app.foodLog.logEveryDay();
+        logFoodEveryDay();
 
         app.answerCheckIn.answer(user, WEEK, false);
 
@@ -246,7 +258,7 @@ class ProgressTest {
         threeWeeks(95.2, 95.1, 95.0);
         assertThatThrownBy(() -> app.answerCheckIn.answer(user, WEEK, true)).isInstanceOf(SuggestionClosedException.class);
 
-        app.foodLog.logEveryDay();
+        logFoodEveryDay();
         app.answerCheckIn.answer(user, WEEK, true);
 
         assertThatThrownBy(() -> app.answerCheckIn.answer(user, WEEK, false)).isInstanceOf(SuggestionClosedException.class);
@@ -259,7 +271,7 @@ class ProgressTest {
     @DisplayName("PROG-04e: a profile edit works out CAL again and keeps the accepted changes on top")
     void prog04e() {
         threeWeeks(95.2, 95.1, 95.0);
-        app.foodLog.logEveryDay();
+        logFoodEveryDay();
         app.answerCheckIn.answer(user, WEEK, true);
 
         app.saveAnswers.saveGoal(user, new GoalChoice(85, Pace.HALF_PERCENT));
@@ -272,7 +284,7 @@ class ProgressTest {
     @DisplayName("CHK-5: after an accepted change, nothing is suggested until two full weeks on the new target")
     void chk5() {
         threeWeeks(95.2, 95.1, 95.0);
-        app.foodLog.logEveryDay();
+        logFoodEveryDay();
         app.answerCheckIn.answer(user, WEEK, true);
         for (int day = 7; day < 28; day++) {
             app.dailyLogs.save(user, weight(WEEK.plusDays(day), 95.0));
@@ -358,5 +370,38 @@ class ProgressTest {
     private static Workout workout(LocalDate date, Optional<SessionType> type, String exerciseId, SetResult set) {
         LoggedExercise exercise = new LoggedExercise(exerciseId, Optional.empty(), false, OptionalInt.empty(), List.of(set));
         return new Workout(UUID.randomUUID(), date, type, Instant.parse("2026-12-05T08:00:00Z"), false, false, List.of(exercise));
+    }
+
+    @Test
+    @DisplayName("PROG-03e: the summary counts the days food was logged and the days on target")
+    void prog03e() {
+        threeWeeks(95.2, 95.1, 95.0);
+        int target = app.showTargets.current(user).macros().restDay().kcal();
+        for (int day = 0; day < 5; day++) {
+            double kcal = day < 3 ? target : target / 2.0;
+            app.foodEntries.save(user, new FoodEntry(UUID.randomUUID(), WEEK.plusDays(day), MealType.LUNCH, EntryKind.FOOD,
+                    "chicken-breast", "Pileći file", "Chicken breast", 100, new Nutrients(kcal, 0, 0, 0, 0), true, false));
+        }
+
+        WeekSummaryView week = app.showWeek.summary(user, WEEK);
+
+        assertThat(week.foodLoggedDays()).isEqualTo(5);
+        assertThat(week.daysOnTarget()).isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("DAY-8: a flat scale with food logged on 5 of 7 days is TOO_SLOW, on 4 days LOG_FOOD_FIRST")
+    void day8() {
+        threeWeeks(95.2, 95.1, 95.0);
+        for (int day = 0; day < 4; day++) {
+            app.foodEntries.save(user, new FoodEntry(UUID.randomUUID(), WEEK.plusDays(day), MealType.LUNCH, EntryKind.FOOD,
+                    "chicken-breast", "Pileći file", "Chicken breast", 2000, new Nutrients(2400, 450, 52, 0, 0), true, false));
+        }
+        CheckInResult fourDays = checkIn().checkIn().result();
+        app.foodEntries.save(user, new FoodEntry(UUID.randomUUID(), WEEK.plusDays(6), MealType.LUNCH, EntryKind.FOOD,
+                "chicken-breast", "Pileći file", "Chicken breast", 2000, new Nutrients(2400, 450, 52, 0, 0), true, false));
+
+        assertThat(fourDays).isEqualTo(CheckInResult.LOG_FOOD_FIRST);
+        assertThat(checkIn().checkIn().result()).isEqualTo(CheckInResult.TOO_SLOW);
     }
 }

@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PlanDay, Today, Workout } from '../api/gymTypes';
+import type { MealDay } from '../api/mealTypes';
 import type { Targets } from '../api/types';
+import { TodayMealsCard } from '../meals/TodayMealsCard';
 import type { ProgressApi } from '../progress/progressApi';
 import { TodayProgressCard } from '../progress/TodayProgressCard';
-import { dayLabel } from '../workout/gymText';
+import { belgradeToday, dayLabel } from '../workout/gymText';
 import { LocalWorkoutList } from '../workout/LocalWorkoutList';
 import type { LocalWorkout } from '../workout/localWorkouts';
 import { TargetsCard } from './TargetsCard';
@@ -22,13 +24,15 @@ interface TodayScreenProps {
   onContinue: (workout: LocalWorkout) => void;
   onDiscard: (id: string) => void;
   progressApi: ProgressApi;
+  loadMealDay: (date: string) => Promise<MealDay>;
+  onOpenMeals: () => void;
 }
 
 /**
  * UI-1: today's workout (GYM-02), the workouts kept on this phone (WRK-3 to WRK-5), weight and steps with the check-in
- * (progress UI-3), then the daily targets (GYM-02f).
+ * (progress UI-3), the meals card (meals UI-9), then the daily targets (GYM-02f).
  */
-export function TodayScreen({ loadTargets, loadToday, refreshKey, localWorkouts, onStart, onLogOwn, onEdit, onContinue, onDiscard, progressApi }: TodayScreenProps) {
+export function TodayScreen({ loadTargets, loadToday, refreshKey, localWorkouts, onStart, onLogOwn, onEdit, onContinue, onDiscard, progressApi, loadMealDay, onOpenMeals }: TodayScreenProps) {
   const { t, i18n } = useTranslation();
   const [targets, setTargets] = useState<Targets>();
   const [today, setToday] = useState<Today>();
@@ -62,9 +66,9 @@ export function TodayScreen({ loadTargets, loadToday, refreshKey, localWorkouts,
       {today && <WorkoutCard today={today} onStart={(day) => onStart(day, today.deload)} onLogOwn={onLogOwn} onEdit={onEdit} />}
       <LocalWorkoutList workouts={localWorkouts} onContinue={onContinue} onDiscard={onDiscard} />
       <TodayProgressCard api={progressApi} />
+      <TodayMealsCard loadDay={loadMealDay} today={belgradeToday()} onOpen={onOpenMeals} />
       <h2 className="font-display text-xl font-bold">{t('today.title')}</h2>
       {targets ? <TargetsCard targets={targets} /> : <p className="text-muted">{t('common.loading')}</p>}
-      <p className="rounded-card border border-dashed border-line p-5 text-sm text-muted">{t('today.comingSoon')}</p>
     </section>
   );
 }

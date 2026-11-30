@@ -49,7 +49,11 @@ export function WeekSummaryCard({ firstWeek, lastFinishedWeek, loadWeek }: WeekS
           {week.followPlan && <Row label={t('progress.week.sessions')}>{t('progress.week.sessionsValue', { done: week.sessionsDone, planned: week.sessionsPlanned })}</Row>}
           {(week.ownWorkouts > 0 || !week.followPlan) && <Row label={t('progress.week.ownWorkouts')}>{week.ownWorkouts}</Row>}
           <Row label={t('progress.week.withinTarget')}>
-            {week.daysWithinTarget === undefined ? <span className="font-normal text-muted">{t('progress.week.comingWithMeals')}</span> : week.daysWithinTarget}
+            {week.daysWithinTarget === undefined ? (
+              <span className="font-normal text-muted">{t('progress.week.noFood')}</span>
+            ) : (
+              t('progress.week.withinTargetValue', { days: week.daysWithinTarget, logged: week.foodLoggedDays ?? 0 })
+            )}
           </Row>
           <Row label={t('progress.week.steps')}>
             {week.stepsAverage === undefined ? t('progress.week.noSteps') : t('progress.week.stepsValue', { steps: number(week.stepsAverage), days: week.stepDays })}

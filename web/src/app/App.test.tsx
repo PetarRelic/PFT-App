@@ -63,7 +63,7 @@ describe('App', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Log in' }));
 
     expect(await screen.findByRole('heading', { name: 'Your daily targets' })).toBeInTheDocument();
-    expect(await screen.findByText(/2,210/)).toBeInTheDocument();
+    expect((await screen.findAllByText(/2,210/)).length).toBeGreaterThan(0);
   });
 
   it('PRF-06d: a complete account with an older accepted disclaimer goes back to the questionnaire', async () => {

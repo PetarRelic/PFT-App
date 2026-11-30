@@ -11,6 +11,8 @@ import com.pftapp.application.gym.ScheduleConflictException;
 import com.pftapp.application.gym.WorkoutInvalidException;
 import com.pftapp.application.gym.WorkoutLockedException;
 import com.pftapp.application.gym.WorkoutNotFoundException;
+import com.pftapp.application.meals.MealInvalidException;
+import com.pftapp.application.meals.MealItemNotFoundException;
 import com.pftapp.application.onboarding.RuleViolationException;
 import com.pftapp.application.onboarding.StepMissingException;
 import com.pftapp.application.progress.LogInvalidException;
@@ -128,6 +130,18 @@ public class ApiExceptionHandler {
     @ExceptionHandler(SuggestionClosedException.class)
     ResponseEntity<ProblemResponse> suggestionClosed() {
         return problem(ApiErrorCode.SUGGESTION_CLOSED, List.of());
+    }
+
+    @ExceptionHandler(MealInvalidException.class)
+    ResponseEntity<ProblemResponse> mealInvalid(MealInvalidException e) {
+        return problem(ApiErrorCode.MEAL_INVALID, e.problems().stream()
+                .map(problem -> new FieldErrorResponse(problem.rule().name(), problem.field(), null, null))
+                .toList());
+    }
+
+    @ExceptionHandler(MealItemNotFoundException.class)
+    ResponseEntity<ProblemResponse> mealItemNotFound() {
+        return problem(ApiErrorCode.NOT_FOUND, List.of());
     }
 
     private static ResponseEntity<ProblemResponse> problem(ApiErrorCode code, List<FieldErrorResponse> errors) {

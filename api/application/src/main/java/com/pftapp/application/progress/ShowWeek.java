@@ -36,13 +36,15 @@ public class ShowWeek {
     private final ShowPlan showPlan;
     private final GetWorkouts getWorkouts;
     private final OwnExercises exercises;
+    private final FoodLog foodLog;
     private final TopSets topSets = new TopSets();
 
-    public ShowWeek(ProgressData data, ShowPlan showPlan, GetWorkouts getWorkouts, OwnExercises exercises) {
+    public ShowWeek(ProgressData data, ShowPlan showPlan, GetWorkouts getWorkouts, OwnExercises exercises, FoodLog foodLog) {
         this.data = data;
         this.showPlan = showPlan;
         this.getWorkouts = getWorkouts;
         this.exercises = exercises;
+        this.foodLog = foodLog;
     }
 
     public WeekSummaryView summary(UserId userId, LocalDate monday) {
@@ -69,7 +71,9 @@ public class ShowWeek {
                 week.stepsAverage(),
                 week.stepDays(),
                 week.latestWaistCm(),
-                difference(week.latestWaistCm(), weekBefore.latestWaistCm()));
+                difference(week.latestWaistCm(), weekBefore.latestWaistCm()),
+                foodLog.daysLogged(userId, monday, monday.plusDays(6)),
+                foodLog.daysOnTarget(userId, monday, monday.plusDays(6)));
     }
 
     /** PROG-03a: a Monday from the first week with an entry up to the last finished week. */

@@ -133,7 +133,7 @@
       "SOY": "Soy",
       "SESAME": "Sesame",
       "dislikes": "Food groups you dislike",
-      "dislikesHint": "Single foods and exceptions, like canned tuna, come later",
+      "dislikesHint": "Suggestions leave these out. Below you can pick single foods, and foods you still eat from a disliked group",
       "groups": {
         "FISH": "Fish",
         "SEAFOOD": "Seafood",
@@ -152,7 +152,13 @@
       "BALANCED": "Balanced",
       "BALANCED_hint": "Carbs fill what protein and fat leave",
       "LOW_CARB": "Low carb",
-      "LOW_CARB_hint": "Fewer carbs, a bit more on training days"
+      "LOW_CARB_hint": "Fewer carbs, a bit more on training days",
+      "dislikedFoods": "Single foods you dislike",
+      "addDisliked": "Add a food you dislike",
+      "exceptions": "Still eaten from {{groups}}",
+      "addException": "Add a food you still eat, like canned tuna",
+      "noneChosen": "None",
+      "foodsInvalid": "Some chosen foods are not valid. Remove them and try again."
     },
     "health": {
       "eyebrow": "Health",
@@ -205,13 +211,13 @@
   "nav": {
     "today": "Today",
     "plan": "Plan",
+    "meals": "Meals",
     "progress": "Progress",
     "profile": "Profile"
   },
   "today": {
     "eyebrow": "Today",
-    "title": "Your daily targets",
-    "comingSoon": "Meal suggestions arrive here in a later milestone."
+    "title": "Your daily targets"
   },
   "profile": {
     "title": "Profile",
@@ -478,8 +484,7 @@
       "sessions": "Sessions done",
       "sessionsValue": "{{done}} of {{planned}}",
       "ownWorkouts": "Own workouts",
-      "withinTarget": "Days within 10% of target",
-      "comingWithMeals": "Comes with meal logging",
+      "withinTarget": "Calories on target",
       "steps": "Steps",
       "stepsValue": "{{steps}} a day ({{days}} days)",
       "noSteps": "Not logged",
@@ -490,7 +495,9 @@
         "SAME": "same",
         "DOWN": "down",
         "NEW": "first time"
-      }
+      },
+      "withinTargetValue": "{{days}} of 7 days ({{logged}} logged)",
+      "noFood": "No food logged this week"
     },
     "today": {
       "title": "Weight and steps",
@@ -499,6 +506,132 @@
       "steps": "{{steps}} of {{target}} steps",
       "noSteps": "Steps: {{target}} a day",
       "edit": "Edit today"
+    }
+  },
+  "meals": {
+    "manage": "My meals",
+    "close": "Close",
+    "day": {
+      "previous": "Previous day",
+      "next": "Next day",
+      "today": "Today"
+    },
+    "dayKind": {
+      "TRAINING": "Training day",
+      "REST": "Rest day"
+    },
+    "types": {
+      "BREAKFAST": "Breakfast",
+      "LUNCH": "Lunch",
+      "DINNER": "Dinner",
+      "SNACK": "Snack"
+    },
+    "typeTabs": "Meal type",
+    "card": {
+      "label": "Calories left",
+      "left": "kcal left",
+      "over": "kcal over",
+      "eatenPlanned": "{{eaten}} eaten · {{planned}} / {{target}} planned",
+      "macrosLeft": "Protein left {{protein}} g · Fat {{fat}} g · Carbs {{carbs}} g"
+    },
+    "status": {
+      "IN_WINDOW": "In your target window",
+      "ROOM_LEFT": "Room left for more",
+      "OVER_TARGET": "Over today's target",
+      "UNDER_FLOOR": "Under the safe minimum of {{floor}} kcal. Add more food.",
+      "LOW_PROTEIN": "Add about {{grams}} g protein"
+    },
+    "macro": {
+      "protein": "P {{value}} g",
+      "fat": "F {{value}} g",
+      "carbs": "C {{value}} g"
+    },
+    "filters": {
+      "line": "Filtered for you: {{what}}",
+      "vegetarian": "vegetarian",
+      "no": "no {{what}}",
+      "except": "except {{what}}"
+    },
+    "entries": "In this meal",
+    "servings": "{{value}} × serving",
+    "less": "Less of {{name}}",
+    "more": "More of {{name}}",
+    "remove": "Remove {{name}}",
+    "eaten": "Eaten ✓",
+    "markEaten": "Mark eaten",
+    "allergenWarning": "Has one of your allergens",
+    "problem": "That could not be saved. Check the day and the amount.",
+    "suggestions": {
+      "label": "Suggestions",
+      "fits": "Fits",
+      "over": "+{{kcal}} kcal over",
+      "carbsOver": "+{{grams}} g carbs",
+      "noMatch": "No meal fits what is left today.",
+      "closest": "These come closest.",
+      "tooStrict": "Too strict? Check your disliked foods in Profile.",
+      "showAll": "Show all ({{count}})",
+      "showTop": "Show fewer"
+    },
+    "minutes": "{{minutes}} min",
+    "mine": "My meal",
+    "addTo": "Add {{name}} to {{meal}}",
+    "portion": "Portion",
+    "lessPortion": "Smaller portion",
+    "morePortion": "Bigger portion",
+    "sheet": {
+      "ingredients": "Ingredients",
+      "steps": "Steps",
+      "add": "Add",
+      "addEaten": "Add as eaten",
+      "saveMine": "Save as my meal",
+      "savedMine": "Saved to my meals"
+    },
+    "logOther": "Log other food",
+    "search": {
+      "label": "Find a food",
+      "placeholder": "Type at least 2 letters",
+      "none": "No food found",
+      "results": "Foods found",
+      "per100g": "{{kcal}} kcal / 100 g",
+      "change": "Change",
+      "grams": "Amount",
+      "gramsRange": "From 1 to 2000 g"
+    },
+    "template": {
+      "save": "Save as {{kind}} template",
+      "saved": "Saved. Your next {{kind}} starts with these meals.",
+      "filled": "Filled from your {{kind}} template",
+      "title": "Day templates",
+      "howTo": "Save a day from the Meals screen. A new day of the same kind starts with its meals.",
+      "meals": "Meals: {{count}}",
+      "none": "Not saved",
+      "delete": "Delete {{kind}} template",
+      "deleteShort": "Delete"
+    },
+    "my": {
+      "title": "My meals",
+      "back": "Back to meals",
+      "new": "New meal",
+      "empty": "No meals of your own yet.",
+      "edit": "Edit {{name}}",
+      "delete": "Delete {{name}}",
+      "editTitle": "Edit meal",
+      "name": "Name",
+      "mealTypes": "Meal types",
+      "ingredients": "Ingredients",
+      "gramsOf": "Grams of {{name}}",
+      "addFood": "Add a food",
+      "perServing": "One serving"
+    },
+    "today": {
+      "title": "Meals today",
+      "eaten": "Eaten",
+      "planned": "Planned",
+      "protein": "Protein eaten",
+      "ofTarget": "{{value}} of {{target}} kcal",
+      "kcal": "{{value}} kcal",
+      "grams": "{{value}} of {{target}} g",
+      "open": "Open meals"
     }
   }
 }

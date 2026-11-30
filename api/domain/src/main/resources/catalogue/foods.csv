@@ -1,0 +1,175 @@
+# FOOD-1: food catalogue, values per 100 g. Lists inside a column are separated by |.
+# carbs are without fiber (as on EU labels); for USDA rows carbs = carbohydrate by difference minus fiber.
+# unit: household unit as name_sr|name_en|grams, empty when none.
+# source: usda:<FDC id> (USDA FoodData Central, SR Legacy, CC0) or label:typical (typical Serbian label values, FOOD-3).
+# hake: SR Legacy has no hake, so the row uses whiting (same family, Merlucciidae) values.
+id;name_sr;name_en;group;kcal;protein;fat;carbs;fiber;allergens;unit;source
+chicken-breast;Pileći file;Chicken breast;POULTRY;120;22.5;2.6;0;0;;;usda:171077
+chicken-thigh;Pileći zabatak bez kože;Chicken thigh, skinless;POULTRY;121;19.7;4.1;0;0;;;usda:173627
+chicken-drumstick;Pileći batak sa kožom;Chicken drumstick with skin;POULTRY;161;18.1;9.2;0.1;0;;;usda:172373
+turkey-breast;Ćureći file;Turkey breast;POULTRY;114;23.3;2.3;0;0;;;usda:174515
+turkey-ground;Mlevena ćuretina;Ground turkey;POULTRY;150;18.7;8.3;0;0;;;usda:172850
+chicken-liver;Pileća džigerica;Chicken liver;OFFAL;119;16.9;4.8;0.7;0;;;usda:171060
+beef-liver;Juneća džigerica;Beef liver;OFFAL;135;20.4;3.6;3.9;0;;;usda:169451
+beef-ground-lean;Mlevena junetina, posna;Lean ground beef (10% fat);RED_MEAT;176;20;10;0;0;;;usda:174030
+beef-ground-extra-lean;Mlevena junetina, ekstra posna;Extra lean ground beef (5% fat);RED_MEAT;137;21.4;5;0;0;;;usda:171790
+beef-round;Juneći but;Beef round;RED_MEAT;124;23.3;3.4;0;0;;;usda:171745
+beef-stew;Junetina za gulaš;Beef for stew;RED_MEAT;128;21.8;4.5;0.2;0;;;usda:171206
+beef-sirloin;Juneći ramstek;Beef sirloin;RED_MEAT;165;20.6;8.6;0;0;;;usda:168734
+veal-leg;Teleći but;Veal leg;RED_MEAT;107;21.3;1.8;0;0;;;usda:175269
+lamb-ground;Mlevena jagnjetina;Ground lamb;RED_MEAT;282;16.6;23.4;0;0;;;usda:174370
+beef-dried;Goveđa pršuta;Dried beef;RED_MEAT;153;31.1;1.9;2.8;0;;;usda:170604
+pork-tenderloin;Svinjski file;Pork tenderloin;PORK;109;21;2.2;0;0;;;usda:168249
+pork-loin;Svinjski karamenadl;Pork loin chop;PORK;155;21.6;6.9;0;0;;;usda:167839
+pork-ground;Mlevena svinjetina;Ground pork;PORK;263;16.9;21.2;0;0;;;usda:167902
+bacon;Slanina;Bacon;PORK;393;13.7;37.1;0;0;;;usda:168277
+pork-ham;Svinjska šunka;Pork ham;PORK;112;18;4;1;0;;kriška|slice|20;label:typical
+sausage-grill;Kobasica za roštilj;Grill sausage;PORK;285;14;25;1;0;;komad|piece|100;label:typical
+cevapi-raw;Ćevapi (sirovi);Ćevapi (raw);RED_MEAT;252;17;20;1;0;;komad|piece|25;label:typical
+pljeskavica-raw;Pljeskavica (sirova);Pljeskavica patty (raw);RED_MEAT;266;16;22;1;0;;komad|piece|150;label:typical
+turkey-ham;Ćureća šunka;Turkey ham;POULTRY;97;17;2.5;1.5;0;;kriška|slice|20;label:typical
+chicken-smoked;Dimljena pileća prsa;Smoked chicken breast;POULTRY;102;20;2;1;0;;kriška|slice|20;label:typical
+tuna-water;Tunjevina u vodi (konzerva);Canned tuna in water;FISH;86;19.4;1;0;0;FISH;konzerva|can|112;usda:173709
+tuna-oil;Tunjevina u ulju, oceđena;Canned tuna in oil, drained;FISH;198;29.1;8.2;0;0;FISH;konzerva|can|112;usda:173708
+hake;Oslić;Hake;FISH;90;18.3;1.3;0;0;FISH;;usda:173713
+trout;Pastrmka;Rainbow trout;FISH;141;19.9;6.2;0;0;FISH;;usda:173717
+salmon;Losos;Salmon;FISH;208;20.4;13.4;0;0;FISH;;usda:175167
+sardines;Sardine u ulju;Sardines in oil;FISH;208;24.6;11.5;0;0;FISH;konzerva|can|90;usda:175139
+shrimp;Škampi;Shrimp;SEAFOOD;85;20.1;0.5;0;0;SHELLFISH;;usda:175179
+squid;Lignje;Squid;SEAFOOD;92;15.6;1.4;3.1;0;SHELLFISH;;usda:174223
+egg;Jaje;Egg;EGGS;143;12.6;9.5;0.7;0;EGGS;jaje|egg|50;usda:171287
+egg-white;Belance;Egg white;EGGS;52;10.9;0.2;0.7;0;EGGS;belance|white|33;usda:172183
+milk-28;Mleko 2,8%;Milk 2.8%;DAIRY;57;3.2;2.8;4.7;0;LACTOSE;šolja|cup|250;label:typical
+milk-1;Mleko 1%;Milk 1%;DAIRY;42;3.4;1;5;0;LACTOSE;šolja|cup|250;usda:170872
+yogurt;Kiselo mleko 2,8%;Plain yogurt 2.8%;DAIRY;55;3.2;2.8;4.2;0;LACTOSE;čaša|cup|180;label:typical
+yogurt-low-fat;Jogurt, posni;Low-fat yogurt;DAIRY;63;5.3;1.6;7;0;LACTOSE;čaša|cup|180;usda:170886
+greek-yogurt;Grčki jogurt, posni;Greek yogurt, nonfat;DAIRY;59;10.2;0.4;3.6;0;LACTOSE;čaša|cup|150;usda:170894
+greek-yogurt-2;Grčki jogurt 2%;Greek yogurt 2%;DAIRY;73;10;1.9;3.9;0;LACTOSE;čaša|cup|150;usda:170903
+kefir;Kefir;Kefir;DAIRY;55;3.1;2.8;4.4;0;LACTOSE;čaša|cup|250;label:typical
+cottage-cheese;Posni sir;Low-fat cottage cheese;DAIRY;70;13;0.5;3;0;LACTOSE;;label:typical
+cottage-cheese-1;Zrnasti sir 1%;Cottage cheese 1%;DAIRY;72;12.4;1;2.7;0;LACTOSE;;usda:173417
+cottage-cheese-4;Zrnasti sir 4%;Cottage cheese 4%;DAIRY;98;11.1;4.3;3.4;0;LACTOSE;;usda:172179
+mladi-sir;Mladi sir;Fresh soft cheese (mladi sir);DAIRY;197;13;15;2.5;0;LACTOSE;;label:typical
+beli-sir;Beli sir (kravlji);White brined cheese;DAIRY;252;17;20;1;0;LACTOSE;;label:typical
+feta;Feta sir;Feta;DAIRY;265;14.2;21.5;3.9;0;LACTOSE;;usda:173420
+trapist;Trapist sir;Trapist cheese;DAIRY;338;25;26;1;0;LACTOSE;kriška|slice|20;label:typical
+gouda;Gauda;Gouda;DAIRY;356;24.9;27.4;2.2;0;LACTOSE;kriška|slice|20;usda:171241
+edam;Edamer;Edam;DAIRY;357;25;28.6;1.4;0;LACTOSE;kriška|slice|20;usda:173419
+mozzarella;Mocarela, light;Mozzarella, part skim;DAIRY;254;24.3;15.9;2.8;0;LACTOSE;;usda:170847
+parmesan;Parmezan, rendani;Parmesan, grated;DAIRY;420;28.4;27.8;13.9;0;LACTOSE;kašika|tbsp|5;usda:171247
+ricotta;Rikota;Ricotta;DAIRY;138;11.4;7.9;5.1;0;LACTOSE;;usda:171248
+cream-cheese-light;Krem sir, light;Light cream cheese;DAIRY;208;7.9;16.7;6.7;0;LACTOSE;kašika|tbsp|15;usda:169079
+kajmak;Kajmak;Kajmak;DAIRY;439;6;45;2.5;0;LACTOSE;kašika|tbsp|15;label:typical
+sour-cream;Pavlaka 20%;Sour cream 20%;DAIRY;206;2.8;20;3.6;0;LACTOSE;kašika|tbsp|15;label:typical
+butter;Puter;Butter;DAIRY;717;0.9;81.1;0.1;0;LACTOSE;kašičica|tsp|5;usda:173430
+whey-protein;Proteinski prah (surutka);Whey protein powder;DAIRY;352;78.1;1.6;3.2;3.1;LACTOSE;merica|scoop|30;usda:173180
+white-beans-dry;Pasulj beli, suvi;White beans, dry;LEGUMES;333;23.4;0.9;45.1;15.2;;;usda:175202
+white-beans-canned;Pasulj beli, konzerva;White beans, canned;LEGUMES;114;7.3;0.3;16.4;4.8;;;usda:175204
+red-beans-canned;Crveni pasulj, konzerva;Red kidney beans, canned;LEGUMES;124;8;1.1;16;5.5;;;usda:174285
+lentils-dry;Sočivo, suvo;Lentils, dry;LEGUMES;352;24.6;1.1;52.7;10.7;;;usda:172420
+chickpeas-canned;Leblebije, konzerva;Chickpeas, canned;LEGUMES;139;7.1;2.8;16.1;6.4;;;usda:173800
+chickpeas-dry;Leblebije, suve;Chickpeas, dry;LEGUMES;378;20.5;6;50.8;12.2;;;usda:173756
+peas-frozen;Grašak, smrznuti;Green peas, frozen;LEGUMES;77;5.2;0.4;9.1;4.5;;;usda:170016
+tofu;Tofu;Tofu;LEGUMES;144;17.3;8.7;0.5;2.3;SOY;;usda:172475
+hummus;Humus;Hummus;LEGUMES;237;7.8;17.8;9.5;5.5;SESAME;kašika|tbsp|15;usda:174289
+green-beans;Boranija;Green beans;VEGETABLES;31;1.8;0.2;4.3;2.7;;;usda:169961
+oats;Ovsene pahuljice;Rolled oats;GRAINS;379;13.2;6.5;57.6;10.1;GLUTEN;;usda:173904
+rice-white;Pirinač beli;White rice;GRAINS;365;7.1;0.7;78.7;1.3;;;usda:168877
+rice-brown;Pirinač integralni;Brown rice;GRAINS;367;7.5;3.2;72.7;3.6;;;usda:169703
+pasta;Testenina;Pasta;GRAINS;371;13;1.5;71.5;3.2;GLUTEN;;usda:169736
+egg-noodles;Rezanci sa jajima;Egg noodles;GRAINS;384;14.2;4.4;68;3.3;GLUTEN|EGGS;;usda:169731
+bread-white;Beli hleb;White bread;GRAINS;266;8.9;3.3;46.7;2.7;GLUTEN;kriška|slice|30;usda:174924
+bread-wholegrain;Integralni hleb;Wholegrain bread;GRAINS;252;12.5;3.5;36.7;6;GLUTEN;kriška|slice|35;usda:172688
+bread-rye;Raženi hleb;Rye bread;GRAINS;259;8.5;3.3;42.5;5.8;GLUTEN;kriška|slice|35;usda:172684
+lepinja;Lepinja;Lepinja flatbread;GRAINS;264;8.5;1.5;53;2.5;GLUTEN;komad|piece|120;label:typical
+pita-bread;Pita hleb;Pita bread;GRAINS;275;9.1;1.2;53.5;2.2;GLUTEN;komad|piece|60;usda:174915
+tortilla;Tortilja, pšenična;Wheat tortilla;GRAINS;295;8.5;7;48;3;GLUTEN;komad|piece|60;label:typical
+protein-tortilla;Proteinska tortilja;High-protein tortilla;GRAINS;287;20;7;30;12;GLUTEN;komad|piece|60;label:typical
+cornmeal;Kukuruzno brašno;Cornmeal;GRAINS;362;8.1;3.6;69.6;7.3;;;usda:169697
+flour;Pšenično brašno T-400;Wheat flour;GRAINS;364;10.3;1;73.6;2.7;GLUTEN;kašika|tbsp|10;usda:168894
+breadcrumbs;Prezle;Breadcrumbs;GRAINS;380;12;5;70;4;GLUTEN;kašika|tbsp|10;label:typical
+rice-cakes;Pirinčani krekeri;Rice cakes;GRAINS;387;8.2;2.8;77.3;4.2;;komad|piece|9;usda:170250
+crackers-wholewheat;Integralni krekeri;Whole-wheat crackers;GRAINS;416;11.3;7.6;64.6;10.9;GLUTEN;;usda:167933
+buckwheat;Heljda;Buckwheat groats;GRAINS;346;11.7;2.7;64.7;10.3;;;usda:170685
+couscous;Kuskus;Couscous;GRAINS;376;12.8;0.6;72.4;5;GLUTEN;;usda:169699
+bulgur;Bulgur;Bulgur;GRAINS;342;12.3;1.3;63.4;12.5;GLUTEN;;usda:170688
+quinoa;Kinoa;Quinoa;GRAINS;368;14.1;6.1;57.2;7;;;usda:168874
+millet;Proso;Millet;GRAINS;378;11;4.2;64.4;8.5;;;usda:169702
+burger-bun;Zemička;Bread roll;GRAINS;279;9.8;3.9;48.3;1.8;GLUTEN;komad|piece|60;usda:172796
+potato;Krompir;Potato;VEGETABLES;77;2.1;0.1;15.4;2.1;;komad|piece|170;usda:170026
+sweet-potato;Batat;Sweet potato;VEGETABLES;86;1.6;0.1;17.1;3;;;usda:168482
+tomato;Paradajz;Tomato;VEGETABLES;18;0.9;0.2;2.7;1.2;;komad|piece|120;usda:170457
+cucumber;Krastavac;Cucumber;VEGETABLES;15;0.7;0.1;3.1;0.5;;komad|piece|200;usda:168409
+pepper-red;Crvena paprika;Red pepper;VEGETABLES;26;1;0.3;3.9;2.1;;komad|piece|150;usda:170108
+pepper-green;Zelena paprika;Green pepper;VEGETABLES;20;0.9;0.2;2.9;1.7;;komad|piece|120;usda:170427
+chili;Ljuta paprika;Hot pepper;VEGETABLES;40;2;0.2;8;1.5;;;usda:170497
+onion;Crni luk;Onion;VEGETABLES;40;1.1;0.1;7.6;1.7;;glavica|onion|110;usda:170000
+garlic;Beli luk;Garlic;VEGETABLES;149;6.4;0.5;31;2.1;;čen|clove|5;usda:169230
+carrot;Šargarepa;Carrot;VEGETABLES;41;0.9;0.2;6.8;2.8;;komad|piece|70;usda:170393
+cabbage;Kupus;Cabbage;VEGETABLES;25;1.3;0.1;3.3;2.5;;;usda:169975
+red-cabbage;Crveni kupus;Red cabbage;VEGETABLES;31;1.4;0.2;5.3;2.1;;;usda:169977
+sauerkraut;Kiseli kupus;Sauerkraut;VEGETABLES;19;0.9;0.1;1.4;2.9;;;usda:169279
+zucchini;Tikvica;Zucchini;VEGETABLES;17;1.2;0.3;2.1;1;;komad|piece|200;usda:169291
+eggplant;Plavi patlidžan;Eggplant;VEGETABLES;25;1;0.2;2.9;3;;;usda:169228
+spinach;Spanać;Spinach;VEGETABLES;23;2.9;0.4;1.4;2.2;;;usda:168462
+chard;Blitva;Swiss chard;VEGETABLES;19;1.8;0.2;2.1;1.6;;;usda:169991
+lettuce;Zelena salata;Lettuce;VEGETABLES;15;1.4;0.2;1.6;1.3;;;usda:169249
+arugula;Rukola;Arugula;VEGETABLES;25;2.6;0.7;2.1;1.6;;;usda:169387
+cauliflower;Karfiol;Cauliflower;VEGETABLES;25;1.9;0.3;3;2;;;usda:169986
+broccoli;Brokoli;Broccoli;VEGETABLES;34;2.8;0.4;4;2.6;;;usda:170379
+mushrooms;Šampinjoni;Mushrooms;MUSHROOMS;22;3.1;0.3;2.3;1;;;usda:169251
+beetroot;Cvekla;Beetroot;VEGETABLES;43;1.6;0.2;6.8;2.8;;;usda:169145
+mixed-vegetables;Mešano povrće, smrznuto;Mixed vegetables, frozen;VEGETABLES;72;3.3;0.5;9.5;4;;;usda:170471
+tomatoes-canned;Pelat, paradajz iz konzerve;Canned tomatoes;VEGETABLES;16;0.8;0.3;1.6;1.9;;;usda:170051
+tomato-paste;Paradajz pire, koncentrat;Tomato paste;VEGETABLES;82;4.3;0.5;14.8;4.1;;kašika|tbsp|15;usda:170459
+corn-canned;Kukuruz šećerac, konzerva;Sweet corn, canned;VEGETABLES;67;2.3;1.2;12.3;2;;;usda:169214
+celery;Celer;Celery;VEGETABLES;14;0.7;0.2;1.4;1.6;;;usda:169988
+leek;Praziluk;Leek;VEGETABLES;61;1.5;0.3;12.4;1.8;;;usda:169246
+parsley;Peršun;Parsley;VEGETABLES;36;3;0.8;3;3.3;;;usda:170416
+radish;Rotkvice;Radishes;VEGETABLES;16;0.7;0.1;1.8;1.6;;;usda:169276
+pumpkin;Bundeva;Pumpkin;VEGETABLES;26;1;0.1;6;0.5;;;usda:168448
+pickles;Kiseli krastavci;Pickles;VEGETABLES;12;0.5;0.3;1.4;1;;;usda:168558
+olives;Masline;Olives;VEGETABLES;116;0.8;10.9;4.4;1.6;;;usda:169094
+ajvar;Ajvar, blagi;Ajvar, mild;VEGETABLES;94;1.5;6;7;3;;kašika|tbsp|20;label:typical
+apple;Jabuka;Apple;FRUIT;52;0.3;0.2;11.4;2.4;;komad|piece|180;usda:171688
+banana;Banana;Banana;FRUIT;89;1.1;0.3;20.2;2.6;;komad|piece|120;usda:173944
+plum;Šljiva;Plum;FRUIT;46;0.7;0.3;10;1.4;;komad|piece|60;usda:169949
+pear;Kruška;Pear;FRUIT;63;0.4;0.2;11.9;3.1;;komad|piece|180;usda:167776
+orange;Pomorandža;Orange;FRUIT;47;0.9;0.1;9.4;2.4;;komad|piece|150;usda:169097
+mandarin;Mandarina;Mandarin;FRUIT;53;0.8;0.3;11.5;1.8;;komad|piece|80;usda:169105
+strawberries;Jagode;Strawberries;FRUIT;32;0.7;0.3;5.7;2;;;usda:167762
+blueberries;Borovnice;Blueberries;FRUIT;57;0.7;0.3;12.1;2.4;;;usda:171711
+raspberries;Maline;Raspberries;FRUIT;52;1.2;0.7;5.4;6.5;;;usda:167755
+blackberries;Kupine;Blackberries;FRUIT;43;1.4;0.5;4.3;5.3;;;usda:173946
+grapes;Grožđe;Grapes;FRUIT;69;0.7;0.2;17.2;0.9;;;usda:174683
+apricot;Kajsija;Apricot;FRUIT;48;1.4;0.4;9.1;2;;komad|piece|40;usda:171697
+peach;Breskva;Peach;FRUIT;39;0.9;0.3;8;1.5;;komad|piece|150;usda:169928
+cherries;Trešnje;Cherries;FRUIT;63;1.1;0.2;13.9;2.1;;;usda:171719
+watermelon;Lubenica;Watermelon;FRUIT;30;0.6;0.2;7.2;0.4;;;usda:167765
+kiwi;Kivi;Kiwi;FRUIT;61;1.1;0.5;11.7;3;;komad|piece|75;usda:168153
+lemon-juice;Limunov sok;Lemon juice;FRUIT;22;0.4;0.2;6.6;0.3;;kašika|tbsp|15;usda:167747
+prunes;Suve šljive;Prunes;FRUIT;240;2.2;0.4;56.8;7.1;;;usda:168162
+raisins;Suvo grožđe;Raisins;FRUIT;299;3.3;0.3;74.8;4.5;;;usda:168165
+dried-figs;Suve smokve;Dried figs;FRUIT;249;3.3;0.9;54.1;9.8;;;usda:174665
+avocado;Avokado;Avocado;FRUIT;160;2;14.7;1.8;6.7;;;usda:171705
+walnuts;Orasi;Walnuts;NUTS_SEEDS;654;15.2;65.2;7;6.7;NUTS;;usda:170187
+almonds;Bademi;Almonds;NUTS_SEEDS;579;21.2;49.9;9.1;12.5;NUTS;;usda:170567
+hazelnuts;Lešnici;Hazelnuts;NUTS_SEEDS;628;15;60.8;7;9.7;NUTS;;usda:170581
+peanuts;Kikiriki, pečen;Peanuts, roasted;NUTS_SEEDS;587;24.4;49.7;12.9;8.4;NUTS;;usda:173806
+peanut-butter;Kikiriki puter;Peanut butter;NUTS_SEEDS;598;22.2;51.4;17.3;5;NUTS;kašika|tbsp|16;usda:172470
+sunflower-seeds;Suncokretove semenke;Sunflower seeds;NUTS_SEEDS;584;20.8;51.5;11.4;8.6;;;usda:170562
+pumpkin-seeds;Bundevine semenke;Pumpkin seeds;NUTS_SEEDS;559;30.2;49.1;4.7;6;;;usda:170556
+tahini;Tahini;Tahini;NUTS_SEEDS;592;17.4;53;16.8;4.7;SESAME;kašika|tbsp|15;usda:168604
+flaxseed;Laneno seme;Flaxseed;NUTS_SEEDS;534;18.3;42.2;1.6;27.3;;kašika|tbsp|10;usda:169414
+chia;Čija semenke;Chia seeds;NUTS_SEEDS;486;16.5;30.7;7.7;34.4;;kašika|tbsp|12;usda:170554
+olive-oil;Maslinovo ulje;Olive oil;FATS_OILS;884;0;100;0;0;;kašika|tbsp|13;usda:171413
+sunflower-oil;Suncokretovo ulje;Sunflower oil;FATS_OILS;884;0;100;0;0;;kašika|tbsp|13;usda:171017
+mayonnaise-light;Majonez, light;Light mayonnaise;FATS_OILS;361;0.4;40;0;0;EGGS;kašika|tbsp|15;usda:171443
+honey;Med;Honey;SWEETS_SAUCES;304;0.3;0;82.2;0.2;;kašičica|tsp|7;usda:169640
+sugar;Šećer;Sugar;SWEETS_SAUCES;387;0;0;100;0;;kašičica|tsp|5;usda:169655
+jam;Džem;Jam;SWEETS_SAUCES;278;0.4;0.1;67.8;1.1;;kašika|tbsp|20;usda:169641
+dark-chocolate;Crna čokolada 70%;Dark chocolate 70%;SWEETS_SAUCES;598;7.8;42.6;35;10.9;;kocka|square|5;usda:170273
+ketchup;Kečap;Ketchup;SWEETS_SAUCES;101;1;0.1;27.1;0.3;;kašika|tbsp|15;usda:168556
+mustard;Senf;Mustard;SWEETS_SAUCES;60;3.7;3.3;1.8;4;;kašičica|tsp|5;usda:172234
+soy-sauce;Soja sos;Soy sauce;SWEETS_SAUCES;53;8.1;0.6;4.1;0.8;SOY|GLUTEN;kašika|tbsp|15;usda:174277
+coffee;Kafa, crna;Coffee, black;OTHER;1;0.1;0;0;0;;šolja|cup|200;usda:171890

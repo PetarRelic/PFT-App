@@ -28,6 +28,7 @@ import com.pftapp.application.session.LogOut;
 import com.pftapp.application.session.RefreshSession;
 import com.pftapp.application.session.RefreshTokens;
 import com.pftapp.application.session.SessionIssuer;
+import com.pftapp.domain.food.FoodCatalogue;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -100,8 +101,9 @@ class AccountsConfiguration {
     }
 
     @Bean
-    SaveAnswers saveAnswers(UserAccounts accounts, AnswersStore answers, WeightListener weightListener, Clock clock) {
-        return new SaveAnswers(accounts, answers, weightListener, clock);
+    SaveAnswers saveAnswers(UserAccounts accounts, AnswersStore answers, WeightListener weightListener,
+                            FoodCatalogue foodCatalogue, Clock clock) {
+        return new SaveAnswers(accounts, answers, weightListener, foodCatalogue, clock);
     }
 
     @Bean

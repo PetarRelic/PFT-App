@@ -778,6 +778,327 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+  /api/foods:
+    get:
+      operationId: findFoods
+      summary: Searches the food catalogue, or reads foods by id (FOOD-6, PRF-04e)
+      tags: [meals]
+      parameters:
+        - name: query
+          in: query
+          required: false
+          description: >
+            At least 2 letters, in Serbian or English, accents and đ/dj ignored. Names starting with the query come first;
+            at most 20 foods. Fewer than 2 letters gives an empty list.
+          schema:
+            type: string
+        - name: ids
+          in: query
+          required: false
+          description: Food ids separated by commas, used instead of query. Unknown ids are left out.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The foods.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Food"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/recipes/{recipeId}:
+    get:
+      operationId: getRecipe
+      summary: One recipe with its ingredients per serving, steps and values per serving (MEAL-04a)
+      tags: [meals]
+      parameters:
+        - name: recipeId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The recipe.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Recipe"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/meals/days/{date}:
+    get:
+      operationId: getMealDay
+      summary: One day of the Meals screen (DAY-1 to DAY-6, MEAL-03c, MEAL-10b, PRF-04j, UI-6)
+      description: >
+        Opening a day from today on that never had entries fills it from the template of its day kind (MEAL-10b).
+      tags: [meals]
+      parameters:
+        - $ref: "#/components/parameters/MealDate"
+      responses:
+        "200":
+          description: The day.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MealDay"
+        "400":
+          $ref: "#/components/responses/InvalidInput"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/StepMissing"
+        "422":
+          $ref: "#/components/responses/MealInvalid"
+  /api/meals/days/{date}/suggestions:
+    get:
+      operationId: getMealSuggestions
+      summary: Suggestions for one meal type of a day (SUG-1 to SUG-7)
+      tags: [meals]
+      parameters:
+        - $ref: "#/components/parameters/MealDate"
+        - name: mealType
+          in: query
+          required: true
+          schema:
+            $ref: "#/components/schemas/MealType"
+      responses:
+        "200":
+          description: The suggestions.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MealSuggestions"
+        "400":
+          $ref: "#/components/responses/InvalidInput"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/StepMissing"
+        "422":
+          $ref: "#/components/responses/MealInvalid"
+  /api/meals/days/{date}/entries:
+    post:
+      operationId: addFoodEntry
+      summary: Adds a recipe, my meal or food to a day, planned or eaten (MEAL-02b, MEAL-03b, DAY-1 to DAY-5)
+      tags: [meals]
+      parameters:
+        - $ref: "#/components/parameters/MealDate"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EntryRequest"
+      responses:
+        "201":
+          description: Added. allergenWarning is true when the item has one of the user's allergens (DAY-5).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FoodEntry"
+        "400":
+          $ref: "#/components/responses/InvalidInput"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/StepMissing"
+        "422":
+          $ref: "#/components/responses/MealInvalid"
+  /api/meals/entries/{entryId}:
+    parameters:
+      - name: entryId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      operationId: changeFoodEntry
+      summary: Changes an entry's meal type, amount or eaten mark (MEAL-02c, MEAL-03a). Values scale with the amount (DAY-4).
+      tags: [meals]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EntryChange"
+      responses:
+        "200":
+          description: Changed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FoodEntry"
+        "400":
+          $ref: "#/components/responses/InvalidInput"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/MealInvalid"
+    delete:
+      operationId: deleteFoodEntry
+      summary: Removes an entry (MEAL-02c)
+      tags: [meals]
+      responses:
+        "204":
+          description: Removed.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/MealInvalid"
+  /api/my-meals:
+    get:
+      operationId: listMyMeals
+      summary: The user's own meals, in the order they were made (MEAL-9)
+      tags: [meals]
+      responses:
+        "200":
+          description: The meals.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MyMeal"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      operationId: addMyMeal
+      summary: Makes an own meal from catalogue foods (MEAL-09a)
+      tags: [meals]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MyMealRequest"
+      responses:
+        "201":
+          description: Made.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyMeal"
+        "400":
+          description: >
+            A field is missing or not valid. code INVALID_INPUT with field name (blank or over 60 letters), mealTypes
+            (none), or ingredients (none, over 20, an unknown food or grams outside 1 to 2000).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/my-meals/{mealId}:
+    parameters:
+      - name: mealId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: changeMyMeal
+      summary: Replaces an own meal. Entries already logged keep their values (DAY-4).
+      tags: [meals]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MyMealRequest"
+      responses:
+        "200":
+          description: Changed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyMeal"
+        "400":
+          $ref: "#/components/responses/InvalidInput"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      operationId: deleteMyMeal
+      summary: Deletes an own meal. Entries already logged stay (DAY-4).
+      tags: [meals]
+      responses:
+        "204":
+          description: Deleted.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/meal-templates:
+    get:
+      operationId: listMealTemplates
+      summary: The training-day and rest-day templates that are saved (MEAL-10a)
+      tags: [meals]
+      responses:
+        "200":
+          description: The saved templates, training day first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MealTemplate"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/meal-templates/{dayKind}:
+    parameters:
+      - name: dayKind
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/DayKind"
+    put:
+      operationId: saveMealTemplate
+      summary: Saves the entries of a day as the template of this day kind, replacing the old one (MEAL-10a)
+      tags: [meals]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TemplateRequest"
+      responses:
+        "200":
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MealTemplate"
+        "400":
+          description: fromDate is missing or the day has no entries. code INVALID_INPUT, field fromDate.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/StepMissing"
+    delete:
+      operationId: deleteMealTemplate
+      summary: Deletes the template of this day kind (MEAL-10c). Days it filled keep their entries.
+      tags: [meals]
+      responses:
+        "204":
+          description: Deleted, or there was none.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
 components:
   securitySchemes:
     bearerAuth:
@@ -793,6 +1114,14 @@ components:
       description: Refresh token (AUT-2). HttpOnly, Secure, SameSite=Strict, Path=/api/auth.
       schema:
         type: string
+    MealDate:
+      name: date
+      in: path
+      required: true
+      description: A day in Europe/Belgrade from 7 days before today to 7 days after (DAY-3).
+      schema:
+        type: string
+        format: date
   headers:
     RefreshCookie:
       description: "pft_refresh=<token>; HttpOnly; Secure; SameSite=Strict; Path=/api/auth; Max-Age=2592000"
@@ -855,6 +1184,14 @@ components:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/Problem"
+    MealInvalid:
+      description: >
+        The entry breaks a rule. code MEAL_INVALID. Each error has the rule and field: DATE_OUT_OF_RANGE (date, DAY-3),
+        DATE_IN_FUTURE (eaten, DAY-3), PORTION_OUT_OF_RANGE (amount, DAY-2) or UNKNOWN_ITEM (refId).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
   schemas:
     Problem:
       type: object
@@ -870,7 +1207,7 @@ components:
           type: string
         code:
           type: string
-          enum: [INVALID_INPUT, EMAIL_TAKEN, BAD_CREDENTIALS, TOO_MANY_ATTEMPTS, SESSION_EXPIRED, UNAUTHORIZED, CONFIRMATION_MISMATCH, STEP_MISSING, RULE_VIOLATION, SCHEDULE_CONFLICT, WORKOUT_INVALID, WORKOUT_LOCKED, NOT_FOUND, LOG_INVALID, SUGGESTION_CLOSED]
+          enum: [INVALID_INPUT, EMAIL_TAKEN, BAD_CREDENTIALS, TOO_MANY_ATTEMPTS, SESSION_EXPIRED, UNAUTHORIZED, CONFIRMATION_MISMATCH, STEP_MISSING, RULE_VIOLATION, SCHEDULE_CONFLICT, WORKOUT_INVALID, WORKOUT_LOCKED, NOT_FOUND, LOG_INVALID, SUGGESTION_CLOSED, MEAL_INVALID]
         errors:
           type: array
           items:
@@ -1042,6 +1379,20 @@ components:
         carbStyle:
           type: string
           enum: [BALANCED, LOW_CARB]
+        dislikedFoods:
+          type: array
+          uniqueItems: true
+          description: Catalogue food ids the user dislikes (PRF-04e). Left out means none.
+          items:
+            type: string
+        exceptions:
+          type: array
+          uniqueItems: true
+          description: >
+            Catalogue food ids still eaten although their group is disliked, such as canned tuna with fish disliked
+            (PRF-04f). Each must belong to a disliked group. Left out means none.
+          items:
+            type: string
     HealthChoice:
       type: object
       required: [conditions, acceptedDisclaimerVersion]
@@ -1584,6 +1935,426 @@ components:
           type: number
         waistChangeCm:
           type: number
+        foodLoggedDays:
+          type: integer
+          description: Days with eaten food of at least half the day's target (DAY-7).
         daysWithinTarget:
           type: integer
-          description: PROG-03e. Missing until food logging (milestone 6).
+          description: >
+            PROG-03e. Days whose eaten kcal were within 10% of that day's target, either way. Missing when no day of
+            the week was food logged.
+    MealType:
+      type: string
+      enum: [BREAKFAST, LUNCH, DINNER, SNACK]
+    DayKind:
+      type: string
+      enum: [TRAINING, REST]
+    EntryKind:
+      type: string
+      description: RECIPE and MY_MEAL amounts are servings; FOOD amounts are grams (DAY-1).
+      enum: [RECIPE, MY_MEAL, FOOD]
+    Allergen:
+      type: string
+      enum: [LACTOSE, GLUTEN, EGGS, NUTS, FISH, SHELLFISH, SOY, SESAME]
+    Nutrients:
+      type: object
+      description: Rounded to 0.1.
+      required: [kcal, proteinG, fatG, carbsG, fiberG]
+      properties:
+        kcal:
+          type: number
+        proteinG:
+          type: number
+        fatG:
+          type: number
+        carbsG:
+          type: number
+          description: Without fiber (FOOD-2).
+        fiberG:
+          type: number
+    Macros:
+      type: object
+      description: Whole numbers, rounded half away from zero (MEAL-03c).
+      required: [kcal, proteinG, fatG, carbsG]
+      properties:
+        kcal:
+          type: integer
+        proteinG:
+          type: integer
+        fatG:
+          type: integer
+        carbsG:
+          type: integer
+    FoodName:
+      type: object
+      required: [id, nameSr, nameEn]
+      properties:
+        id:
+          type: string
+        nameSr:
+          type: string
+        nameEn:
+          type: string
+    Food:
+      allOf:
+        - $ref: "#/components/schemas/FoodName"
+        - type: object
+          required: [category, per100g, allergens, source]
+          properties:
+            category:
+              type: string
+              enum: [FISH, SEAFOOD, RED_MEAT, PORK, POULTRY, OFFAL, MUSHROOMS, DAIRY, EGGS, LEGUMES, GRAINS, VEGETABLES, FRUIT, NUTS_SEEDS, FATS_OILS, SWEETS_SAUCES, OTHER]
+            per100g:
+              $ref: "#/components/schemas/Nutrients"
+            allergens:
+              type: array
+              items:
+                $ref: "#/components/schemas/Allergen"
+            unit:
+              type: object
+              description: A household unit such as 1 egg or 1 slice (FOOD-6). Missing when the food has none.
+              required: [nameSr, nameEn, grams]
+              properties:
+                nameSr:
+                  type: string
+                nameEn:
+                  type: string
+                grams:
+                  type: number
+            source:
+              type: string
+              description: usda:<id> or label:<brand or typical> (FOOD-3).
+    IngredientAmount:
+      allOf:
+        - $ref: "#/components/schemas/FoodName"
+        - type: object
+          required: [grams]
+          properties:
+            grams:
+              type: number
+              description: Grams in one serving, rounded to whole grams.
+    Recipe:
+      type: object
+      required: [id, nameSr, nameEn, mealTypes, servings, prepMinutes, ingredients, stepsSr, stepsEn, perServing, allergens]
+      properties:
+        id:
+          type: string
+        nameSr:
+          type: string
+        nameEn:
+          type: string
+        mealTypes:
+          type: array
+          items:
+            $ref: "#/components/schemas/MealType"
+        servings:
+          type: integer
+        prepMinutes:
+          type: integer
+        ingredients:
+          type: array
+          items:
+            $ref: "#/components/schemas/IngredientAmount"
+        stepsSr:
+          type: array
+          items:
+            type: string
+        stepsEn:
+          type: array
+          items:
+            type: string
+        perServing:
+          $ref: "#/components/schemas/Nutrients"
+        allergens:
+          type: array
+          items:
+            $ref: "#/components/schemas/Allergen"
+    DayTarget:
+      type: object
+      required: [kcal, proteinG, fatG, carbsG, floorKcal, lowCarb]
+      properties:
+        kcal:
+          type: integer
+        proteinG:
+          type: integer
+        fatG:
+          type: integer
+        carbsG:
+          type: integer
+        floorKcal:
+          type: integer
+        lowCarb:
+          type: boolean
+    DayIntake:
+      allOf:
+        - $ref: "#/components/schemas/Macros"
+        - type: object
+          description: Everything in the day, planned and eaten (MEAL-6).
+          required: [kcalLeft, kcalOver]
+          properties:
+            status:
+              type: string
+              description: Missing while the day is empty (MEAL-7).
+              enum: [IN_WINDOW, ROOM_LEFT, OVER_TARGET, UNDER_FLOOR]
+            kcalLeft:
+              type: integer
+            kcalOver:
+              type: integer
+            proteinMissingG:
+              type: integer
+              description: LOW_PROTEIN (MEAL-8). Missing when protein is at least 90% of the target.
+    FoodEntry:
+      type: object
+      required: [id, date, mealType, kind, refId, nameSr, nameEn, amount, nutrients, eaten, allergenWarning]
+      properties:
+        id:
+          type: string
+          format: uuid
+        date:
+          type: string
+          format: date
+        mealType:
+          $ref: "#/components/schemas/MealType"
+        kind:
+          $ref: "#/components/schemas/EntryKind"
+        refId:
+          type: string
+          description: The recipe, my meal or food id.
+        nameSr:
+          type: string
+        nameEn:
+          type: string
+        amount:
+          type: number
+        nutrients:
+          $ref: "#/components/schemas/Nutrients"
+        eaten:
+          type: boolean
+        allergenWarning:
+          type: boolean
+    FilterSummary:
+      type: object
+      description: What the suggestions leave out (PRF-04j).
+      required: [dietType, allergies, dislikedGroups, dislikedFoods, exceptions]
+      properties:
+        dietType:
+          type: string
+          enum: [OMNIVORE, VEGETARIAN]
+        allergies:
+          type: array
+          items:
+            $ref: "#/components/schemas/Allergen"
+        dislikedGroups:
+          type: array
+          items:
+            type: string
+            enum: [FISH, SEAFOOD, RED_MEAT, PORK, POULTRY, OFFAL, MUSHROOMS, DAIRY, EGGS, LEGUMES]
+        dislikedFoods:
+          type: array
+          items:
+            $ref: "#/components/schemas/FoodName"
+        exceptions:
+          type: array
+          items:
+            $ref: "#/components/schemas/FoodName"
+    MealDay:
+      type: object
+      required: [date, today, dayKind, target, slots, planned, eaten, entries, filledFromTemplate, hasTemplate, filters]
+      properties:
+        date:
+          type: string
+          format: date
+        today:
+          type: string
+          format: date
+          description: Today in Europe/Belgrade; days from 7 before to 7 after can be opened, eaten only up to today (DAY-3).
+        dayKind:
+          $ref: "#/components/schemas/DayKind"
+        target:
+          $ref: "#/components/schemas/DayTarget"
+        slots:
+          type: array
+          description: The meal types of the day, from meals per day (SUG-1).
+          items:
+            $ref: "#/components/schemas/MealType"
+        planned:
+          $ref: "#/components/schemas/DayIntake"
+        eaten:
+          $ref: "#/components/schemas/Macros"
+        entries:
+          type: array
+          description: In the order they were added.
+          items:
+            $ref: "#/components/schemas/FoodEntry"
+        filledFromTemplate:
+          type: boolean
+        hasTemplate:
+          type: boolean
+          description: A template is saved for this day kind.
+        filters:
+          $ref: "#/components/schemas/FilterSummary"
+    SuggestedMeal:
+      type: object
+      required: [id, origin, nameSr, nameEn, perServing, allergens, fits, kcalOver, carbsOver]
+      properties:
+        id:
+          type: string
+        origin:
+          type: string
+          enum: [RECIPE, MY_MEAL]
+        nameSr:
+          type: string
+        nameEn:
+          type: string
+        perServing:
+          $ref: "#/components/schemas/Nutrients"
+        allergens:
+          type: array
+          items:
+            $ref: "#/components/schemas/Allergen"
+        prepMinutes:
+          type: integer
+          description: Recipes only.
+        fits:
+          type: boolean
+          description: Fits in what is left of the day (SUG-4).
+        kcalOver:
+          type: integer
+        carbsOver:
+          type: integer
+          description: Grams over the carbs left, for low carb (SUG-5).
+    MealSuggestions:
+      type: object
+      required: [mealType, top, all, noMatch, closest, dislikesRemovedSome]
+      properties:
+        mealType:
+          $ref: "#/components/schemas/MealType"
+        top:
+          type: array
+          maxItems: 5
+          items:
+            $ref: "#/components/schemas/SuggestedMeal"
+        all:
+          type: array
+          description: Show all (SUG-4).
+          items:
+            $ref: "#/components/schemas/SuggestedMeal"
+        noMatch:
+          type: boolean
+          description: NO_MATCH (SUG-6). top is then empty and closest has up to 3 meals.
+        closest:
+          type: array
+          maxItems: 3
+          items:
+            $ref: "#/components/schemas/SuggestedMeal"
+        dislikesRemovedSome:
+          type: boolean
+          description: Dislikes left out meals for this meal type (SUG-6 hint).
+    EntryRequest:
+      type: object
+      required: [mealType, kind, refId, amount]
+      properties:
+        mealType:
+          $ref: "#/components/schemas/MealType"
+        kind:
+          $ref: "#/components/schemas/EntryKind"
+        refId:
+          type: string
+        amount:
+          type: number
+          description: Servings from 0.5 to 2 in steps of 0.25, or grams from 1 to 2000 for FOOD (DAY-2).
+        eaten:
+          type: boolean
+          default: false
+    EntryChange:
+      type: object
+      required: [mealType, amount, eaten]
+      properties:
+        mealType:
+          $ref: "#/components/schemas/MealType"
+        amount:
+          type: number
+        eaten:
+          type: boolean
+    IngredientRequest:
+      type: object
+      required: [foodId, grams]
+      properties:
+        foodId:
+          type: string
+        grams:
+          type: number
+    MyMealRequest:
+      type: object
+      required: [name, mealTypes, ingredients]
+      properties:
+        name:
+          type: string
+        mealTypes:
+          type: array
+          uniqueItems: true
+          items:
+            $ref: "#/components/schemas/MealType"
+        ingredients:
+          type: array
+          description: Grams for one serving.
+          items:
+            $ref: "#/components/schemas/IngredientRequest"
+    MyMeal:
+      type: object
+      required: [id, name, mealTypes, ingredients, perServing, allergens]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        mealTypes:
+          type: array
+          items:
+            $ref: "#/components/schemas/MealType"
+        ingredients:
+          type: array
+          items:
+            $ref: "#/components/schemas/IngredientAmount"
+        perServing:
+          $ref: "#/components/schemas/Nutrients"
+        allergens:
+          type: array
+          items:
+            $ref: "#/components/schemas/Allergen"
+    TemplateEntry:
+      type: object
+      required: [mealType, kind, refId, nameSr, nameEn, amount, nutrients]
+      properties:
+        mealType:
+          $ref: "#/components/schemas/MealType"
+        kind:
+          $ref: "#/components/schemas/EntryKind"
+        refId:
+          type: string
+        nameSr:
+          type: string
+        nameEn:
+          type: string
+        amount:
+          type: number
+        nutrients:
+          $ref: "#/components/schemas/Nutrients"
+    MealTemplate:
+      type: object
+      required: [dayKind, entries]
+      properties:
+        dayKind:
+          $ref: "#/components/schemas/DayKind"
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/TemplateEntry"
+    TemplateRequest:
+      type: object
+      required: [fromDate]
+      properties:
+        fromDate:
+          type: string
+          format: date
+          description: The day whose entries become the template.

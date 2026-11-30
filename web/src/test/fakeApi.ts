@@ -1,5 +1,6 @@
 import type { PftApi } from '../api/apiClient';
 import type { Account, BodyData, ProfileAnswers, Targets } from '../api/types';
+import { entry, food, mealDay, myMeal, recipe, suggestions } from '../meals/mealsFixtures';
 import { progress, weekSummary } from '../progress/progressFixtures';
 import { today, weekPlan } from '../workout/gymFixtures';
 
@@ -69,6 +70,21 @@ export function fakeApi(overrides: Partial<PftApi> = {}): PftApi & Record<keyof 
     answerCheckIn: vi.fn(async () => {
       throw new Error('not in this test');
     }),
+    searchFoods: vi.fn(async () => [food()]),
+    getFoods: vi.fn(async () => [food()]),
+    getRecipe: vi.fn(async () => recipe()),
+    getMealDay: vi.fn(async (date: string) => mealDay({ date })),
+    getMealSuggestions: vi.fn(async (_date: string, mealType) => suggestions({ mealType })),
+    addFoodEntry: vi.fn(async (date, request) => entry({ ...request, date, eaten: request.eaten ?? false })),
+    changeFoodEntry: vi.fn(async (id, change) => entry({ id, ...change })),
+    deleteFoodEntry: vi.fn(async () => undefined),
+    listMyMeals: vi.fn(async () => []),
+    addMyMeal: vi.fn(async (meal) => myMeal({ name: meal.name, mealTypes: meal.mealTypes })),
+    changeMyMeal: vi.fn(async (id, meal) => myMeal({ id, name: meal.name, mealTypes: meal.mealTypes })),
+    deleteMyMeal: vi.fn(async () => undefined),
+    listMealTemplates: vi.fn(async () => []),
+    saveMealTemplate: vi.fn(async (dayKind) => ({ dayKind, entries: [] })),
+    deleteMealTemplate: vi.fn(async () => undefined),
     ...overrides,
   };
   return api as PftApi & Record<keyof PftApi, ReturnType<typeof vi.fn>>;

@@ -107,4 +107,17 @@ class JdbcAnswersStoreTest {
 
         assertThat(store.load(user)).isEqualTo(answers);
     }
+
+    @Test
+    @DisplayName("PRF-04e, PRF-04f, DAT-9: disliked foods and exceptions survive a save and a load")
+    void dislikedFoods() {
+        Answers answers = Answers.empty()
+                .withBody(new BodyData(Sex.MALE, LocalDate.of(1991, 6, 15), 180, 95, ActivityLevel.MODERATE))
+                .withFood(new FoodChoice(DietType.OMNIVORE, Set.of(), Set.of(FoodGroup.FISH), 4, CarbStyle.LOW_CARB,
+                        Set.of("chicken-liver", "beetroot"), Set.of("tuna-water")));
+
+        store.save(user, answers);
+
+        assertThat(store.load(user)).isEqualTo(answers);
+    }
 }

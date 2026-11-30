@@ -85,6 +85,8 @@ public class JdbcAnswersStore implements AnswersStore {
         columns.put("disliked_groups", food.map(value -> EnumSets.toColumn(value.dislikedGroups())).orElse(null));
         columns.put("meals_per_day", food.map(FoodChoice::mealsPerDay).orElse(null));
         columns.put("carb_style", food.map(value -> value.carbStyle().name()).orElse(null));
+        columns.put("disliked_foods", food.map(value -> IdSets.toColumn(value.dislikedFoods())).orElse(null));
+        columns.put("food_exceptions", food.map(value -> IdSets.toColumn(value.exceptions())).orElse(null));
 
         Optional<HealthChoice> health = answers.health();
         columns.put("health_conditions", health.map(value -> EnumSets.toColumn(value.conditions())).orElse(null));
@@ -144,7 +146,9 @@ public class JdbcAnswersStore implements AnswersStore {
                 EnumSets.fromColumn(rs.getString("allergies"), Allergen.class),
                 EnumSets.fromColumn(rs.getString("disliked_groups"), FoodGroup.class),
                 rs.getInt("meals_per_day"),
-                CarbStyle.valueOf(rs.getString("carb_style"))));
+                CarbStyle.valueOf(rs.getString("carb_style")),
+                IdSets.fromColumn(rs.getString("disliked_foods")),
+                IdSets.fromColumn(rs.getString("food_exceptions"))));
     }
 
     private static Optional<HealthChoice> health(ResultSet rs) throws SQLException {

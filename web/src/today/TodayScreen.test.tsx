@@ -1,5 +1,6 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { mealDay } from '../meals/mealsFixtures';
 import { progress, checkIn } from '../progress/progressFixtures';
 import { CAL_A_TARGETS, fakeApi } from '../test/fakeApi';
 import { renderWithI18n } from '../test/renderWithI18n';
@@ -19,6 +20,8 @@ function setUp(overrides: Partial<Parameters<typeof TodayScreen>[0]> = {}) {
     onContinue: vi.fn(),
     onDiscard: vi.fn(),
     progressApi: fakeApi(),
+    loadMealDay: vi.fn(async (date: string) => mealDay({ date, eaten: { kcal: 640, proteinG: 52, fatG: 20, carbsG: 30 } })),
+    onOpenMeals: vi.fn(),
     ...overrides,
   };
   renderWithI18n(<TodayScreen {...props} />);
@@ -26,6 +29,17 @@ function setUp(overrides: Partial<Parameters<typeof TodayScreen>[0]> = {}) {
 }
 
 describe('TodayScreen', () => {
+  it('UI-9: shows the meals card with eaten kcal and protein, and Open meals opens the Meals tab', async () => {
+    const { onOpenMeals } = setUp();
+
+    const card = await screen.findByRole('region', { name: 'Meals today' });
+    expect(await within(card).findByText('640 of 2,210 kcal')).toBeInTheDocument();
+    expect(within(card).getByText('52 of 162 g')).toBeInTheDocument();
+    await userEvent.click(within(card).getByRole('button', { name: 'Open meals' }));
+
+    expect(onOpenMeals).toHaveBeenCalled();
+  });
+
   it('UI-1, GYM-02f: shows the workout card above the daily targets', async () => {
     setUp();
 
