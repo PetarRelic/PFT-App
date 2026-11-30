@@ -12,8 +12,8 @@ export function formatNumber(value: number, language: string, maximumFractionDig
 }
 
 /** Text for an input field: the language's decimal mark, no thousands grouping. */
-export function toInputText(value: number | undefined, language: string): string {
-  return value === undefined ? '' : new Intl.NumberFormat(language, { useGrouping: false, maximumFractionDigits: 1 }).format(value);
+export function toInputText(value: number | undefined, language: string, maximumFractionDigits = 1): string {
+  return value === undefined ? '' : new Intl.NumberFormat(language, { useGrouping: false, maximumFractionDigits }).format(value);
 }
 
 export function formatDate(isoDate: string, language: string): string {

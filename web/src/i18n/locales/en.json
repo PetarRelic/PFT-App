@@ -204,12 +204,13 @@
   },
   "nav": {
     "today": "Today",
+    "plan": "Plan",
     "profile": "Profile"
   },
   "today": {
     "eyebrow": "Today",
     "title": "Your daily targets",
-    "comingSoon": "Your gym plan and meal suggestions arrive here in the next milestones."
+    "comingSoon": "Meal suggestions arrive here in a later milestone."
   },
   "profile": {
     "title": "Profile",
@@ -228,5 +229,156 @@
     "deleteConfirm": "Type your email to confirm",
     "delete": "Delete my account",
     "deleted": "Your account and data were deleted."
+  },
+  "gym": {
+    "session": {
+      "FULL_BODY_A": "Full body A",
+      "FULL_BODY_B": "Full body B",
+      "FULL_BODY_C": "Full body C",
+      "UPPER": "Upper body",
+      "LOWER": "Lower body",
+      "PUSH": "Push",
+      "PULL": "Pull",
+      "LEGS": "Legs",
+      "CARDIO": "Cardio"
+    },
+    "muscle": {
+      "CHEST": "chest",
+      "BACK": "back",
+      "SHOULDERS": "shoulders",
+      "BICEPS": "biceps",
+      "TRICEPS": "triceps",
+      "QUADS": "quads",
+      "HAMSTRINGS_GLUTES": "hamstrings and glutes",
+      "CALVES": "calves",
+      "CORE": "core"
+    },
+    "status": {
+      "REST": "Rest",
+      "CARDIO": "Cardio",
+      "PLANNED": "Planned",
+      "DONE": "Done",
+      "MISSED": "Missed"
+    },
+    "ownWorkout": "Own workout",
+    "logOwn": "Log my own workout",
+    "exerciseCount": "Exercises: {{count}}",
+    "setsReps": "{{sets}} × {{reps}}",
+    "setsRepsKg": "{{sets}} × {{reps}} · {{kg}} kg",
+    "edit": "Edit",
+    "today": {
+      "trainingDay": "Training day",
+      "restDay": "Rest day",
+      "next": "Next: {{day}}, {{session}}",
+      "cardio": "Cardio: 30 min easy pace",
+      "steps": "Step target: {{steps}} steps",
+      "doneToday": "Done today",
+      "ownTitle": "Your own training",
+      "nothingYet": "Nothing logged today yet.",
+      "deload": "Deload week: fewer sets, lighter weights and more reps in reserve.",
+      "start": "Start",
+      "continue": "Continue"
+    },
+    "plan": {
+      "title": "Plan",
+      "week": "Week {{number}}",
+      "previous": "Previous week",
+      "next": "Next week",
+      "volume": "This week some muscle groups get fewer or more sets than recommended ({{groups}}). More training days or longer sessions would help.",
+      "moveDays": "Move days",
+      "moveHint": "Pick {{count}} days. The sessions keep their order.",
+      "moved": "Training days moved.",
+      "conflict": {
+        "TOO_MANY_DAYS_IN_A_ROW": "Beginners lift at most 2 days in a row, and {{days}} are in a row.",
+        "SAME_MUSCLES_IN_A_ROW": "{{days}} would train the same muscles two days in a row."
+      },
+      "logLate": "Log it"
+    },
+    "follow": {
+      "label": "Follow the app's gym plan",
+      "hint": "Switch it off to only log your own workouts, without a plan."
+    },
+    "workout": {
+      "back": "Back",
+      "exerciseOf": "Exercise {{number}} of {{count}}",
+      "prescription": "{{sets}} sets · {{min}} to {{max}} reps · rest {{rest}} · RIR {{rirMin}} to {{rirMax}}",
+      "set": "Set",
+      "kg": "kg",
+      "reps": "Reps",
+      "done": "Done",
+      "setWeight": "Set {{number}} weight in kg",
+      "setReps": "Set {{number}} reps",
+      "markDone": "Mark set {{number}} done",
+      "undoDone": "Set {{number}} done, tap to undo",
+      "rir": "Reps left in the tank on the last set (optional)",
+      "swap": "Swap",
+      "swapTitle": "Instead of {{name}}",
+      "skip": "Skip",
+      "skipped": "Skipped. It does not count for progression.",
+      "undoSkip": "Undo skip",
+      "next": "Next exercise",
+      "previous": "Previous exercise",
+      "finish": "Finish",
+      "lastTime": "Last time: {{sets}}",
+      "firstTime": "Choose a weight you can lift for {{reps}} reps with {{min}} to {{max}} reps left.",
+      "addSet": "Add set",
+      "removeSet": "Remove set {{number}}",
+      "addExercise": "Add exercise",
+      "copy": "Copy an earlier workout",
+      "copyEmpty": "No earlier workouts yet.",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "remove": "Remove exercise",
+      "search": "Search exercises",
+      "addOwn": "Add \"{{name}}\" as my own exercise",
+      "ownBodyweight": "Body weight exercise (no kg)",
+      "ownTag": "Own",
+      "empty": "Add your first exercise, or copy an earlier workout.",
+      "allExercises": "All exercises",
+      "finishedTitle": "Workout finished",
+      "close": "Back to Today",
+      "fix": "Fix it",
+      "discard": "Discard",
+      "reason": {
+        "ADD_WEIGHT": "Up to {{kg}} kg: you hit the top of the range on every set.",
+        "HOLD_LOW_RIR": "Same weight: last time was close to failure.",
+        "ADD_REPS": "Same weight, aim for 1 more rep.",
+        "REDUCE_LOAD": "Down to {{kg}} kg: below the range twice in a row.",
+        "TRY_HARDER_EXERCISE": "Top of the range on every set: try a harder exercise with Swap.",
+        "DELOAD": "Deload week: fewer sets and lighter weights."
+      },
+      "date": "Date"
+    },
+    "problem": {
+      "LOAD_MISSING": "Enter the weight.",
+      "LOAD_OUT_OF_RANGE": "Weight is 0 to 500 kg, in steps of 0.25 kg.",
+      "LOAD_NOT_ALLOWED": "A body weight exercise has no kg.",
+      "REPS_OUT_OF_RANGE": "Reps are whole numbers from 0 to 100.",
+      "RIR_OUT_OF_RANGE": "Reps in reserve are 0 to 5.",
+      "NO_EXERCISES": "Add at least one exercise.",
+      "NO_SETS": "Add at least one set.",
+      "TOO_MANY_EXERCISES": "A workout has at most 20 exercises.",
+      "TOO_MANY_SETS": "An exercise has at most 10 sets.",
+      "UNKNOWN_EXERCISE": "One of the exercises is not known any more.",
+      "DATE_IN_FUTURE": "The workout's date is in the future.",
+      "DATE_TOO_OLD": "A workout can only be logged for today and the 7 days before.",
+      "FINISHED_IN_FUTURE": "The finish time is in the future. Check the phone's clock.",
+      "FINISHED_BEFORE_DATE": "The finish time is before the workout's date.",
+      "WORKOUT_LOCKED": "This workout can no longer be changed: workouts can be corrected for 7 days.",
+      "NOT_FOUND": "This workout belongs to another account.",
+      "other": "The server did not take this workout."
+    },
+    "sync": {
+      "open": "Kept on this phone",
+      "pending": "Saved on this phone, will sync",
+      "saved": "Saved",
+      "refused": "Not saved"
+    },
+    "local": {
+      "title": "On this phone",
+      "open": "Not finished yet",
+      "continue": "Continue",
+      "discard": "Discard"
+    }
   }
 }

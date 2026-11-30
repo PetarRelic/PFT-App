@@ -4,33 +4,34 @@ import { ApiError } from '../api/ApiError';
 import type { ApiStatus } from '../api/health';
 import { account, answers, fakeApi } from '../test/fakeApi';
 import { renderWithI18n } from '../test/renderWithI18n';
+import { memoryStore } from '../workout/localWorkouts';
 import { App } from './App';
 
 const up = () => Promise.resolve<ApiStatus>('UP');
 
 describe('App', () => {
   it('ACC-02a, AUT-4: without a working refresh cookie it shows sign-up and the server status', async () => {
-    await renderWithI18n(<App api={fakeApi()} loadApiStatus={up} />);
+    await renderWithI18n(<App workoutStore={memoryStore()} api={fakeApi()} loadApiStatus={up} />);
 
     expect(await screen.findByRole('heading', { name: 'Lose fat, keep your strength' })).toBeInTheDocument();
     expect(await screen.findByText('Server is reachable')).toBeInTheDocument();
   });
 
   it('SKL-10: says the server is not reachable when the API is DOWN', async () => {
-    await renderWithI18n(<App api={fakeApi()} loadApiStatus={() => Promise.resolve<ApiStatus>('DOWN')} />);
+    await renderWithI18n(<App workoutStore={memoryStore()} api={fakeApi()} loadApiStatus={() => Promise.resolve<ApiStatus>('DOWN')} />);
 
     expect(await screen.findByText('Server is not reachable')).toBeInTheDocument();
   });
 
   it('SKL-10: says it is checking while the health call is pending', async () => {
-    await renderWithI18n(<App api={fakeApi()} loadApiStatus={() => new Promise(() => {})} />);
+    await renderWithI18n(<App workoutStore={memoryStore()} api={fakeApi()} loadApiStatus={() => new Promise(() => {})} />);
 
     expect(await screen.findByText('Checking the server')).toBeInTheDocument();
   });
 
   it('ACC-01a, PRF-00a: after sign-up the questionnaire starts at step 1', async () => {
     const api = fakeApi();
-    await renderWithI18n(<App api={api} loadApiStatus={up} />);
+    await renderWithI18n(<App workoutStore={memoryStore()} api={api} loadApiStatus={up} />);
 
     await userEvent.type(await screen.findByLabelText('Email'), 'petar@mail.com');
     await userEvent.type(screen.getByLabelText('Password'), 'squat-every-day');
@@ -47,14 +48,14 @@ describe('App', () => {
       getAccount: vi.fn(async () => account({ onboarding: { nextStep: 'SUMMARY', complete: true } })),
     });
 
-    await renderWithI18n(<App api={api} loadApiStatus={up} />);
+    await renderWithI18n(<App workoutStore={memoryStore()} api={api} loadApiStatus={up} />);
 
     expect(await screen.findByRole('heading', { name: 'Your daily targets' })).toBeInTheDocument();
   });
 
   it('ACC-02a: a completed account lands on Today after login', async () => {
     const api = fakeApi({ getAccount: vi.fn(async () => account({ onboarding: { nextStep: 'SUMMARY', complete: true } })) });
-    await renderWithI18n(<App api={api} loadApiStatus={up} />);
+    await renderWithI18n(<App workoutStore={memoryStore()} api={api} loadApiStatus={up} />);
 
     await userEvent.click(await screen.findByRole('tab', { name: 'Log in' }));
     await userEvent.type(screen.getByLabelText('Email'), 'petar@mail.com');
@@ -72,7 +73,7 @@ describe('App', () => {
       getProfile: vi.fn(async () => answers({ onboarding: { nextStep: 'HEALTH', complete: true } })),
     });
 
-    await renderWithI18n(<App api={api} loadApiStatus={up} />);
+    await renderWithI18n(<App workoutStore={memoryStore()} api={api} loadApiStatus={up} />);
 
     expect(await screen.findByRole('heading', { name: 'Before you start' })).toBeInTheDocument();
   });
@@ -82,7 +83,7 @@ describe('App', () => {
       restoreSession: vi.fn(async () => true),
       getAccount: vi.fn(async () => account({ onboarding: { nextStep: 'SUMMARY', complete: true } })),
     });
-    await renderWithI18n(<App api={api} loadApiStatus={up} />);
+    await renderWithI18n(<App workoutStore={memoryStore()} api={api} loadApiStatus={up} />);
 
     await userEvent.click(await screen.findByRole('button', { name: 'Profile' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Log out' }));
@@ -96,7 +97,7 @@ describe('App', () => {
       restoreSession: vi.fn(async () => true),
       getAccount: vi.fn(async () => account({ onboarding: { nextStep: 'SUMMARY', complete: true } })),
     });
-    await renderWithI18n(<App api={api} loadApiStatus={up} />);
+    await renderWithI18n(<App workoutStore={memoryStore()} api={api} loadApiStatus={up} />);
 
     await userEvent.click(await screen.findByRole('button', { name: 'Profile' }));
     await userEvent.type(await screen.findByLabelText('Type your email to confirm'), 'Petar@mail.com');
@@ -114,7 +115,7 @@ describe('App', () => {
       }),
     });
 
-    await renderWithI18n(<App api={api} loadApiStatus={up} />);
+    await renderWithI18n(<App workoutStore={memoryStore()} api={api} loadApiStatus={up} />);
 
     expect(await screen.findByRole('heading', { name: 'Lose fat, keep your strength' })).toBeInTheDocument();
   });

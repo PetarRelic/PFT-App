@@ -4,12 +4,20 @@ import com.pftapp.application.account.DeleteAccount;
 import com.pftapp.application.account.GetAccount;
 import com.pftapp.application.account.LogIn;
 import com.pftapp.application.account.SignUp;
+import com.pftapp.application.gym.FollowPlan;
+import com.pftapp.application.gym.GetWorkouts;
+import com.pftapp.application.gym.GymData;
+import com.pftapp.application.gym.LogWorkout;
+import com.pftapp.application.gym.MoveTrainingDays;
+import com.pftapp.application.gym.OwnExercises;
+import com.pftapp.application.gym.ShowPlan;
 import com.pftapp.application.onboarding.CompleteOnboarding;
 import com.pftapp.application.onboarding.SaveAnswers;
 import com.pftapp.application.onboarding.ShowTargets;
 import com.pftapp.application.session.LogOut;
 import com.pftapp.application.session.RefreshSession;
 import com.pftapp.application.session.SessionIssuer;
+import com.pftapp.domain.gym.ExerciseCatalogue;
 
 import java.time.Instant;
 
@@ -36,4 +44,16 @@ public class TestApplication {
     public final SaveAnswers saveAnswers = new SaveAnswers(accounts, answers, clock);
     public final ShowTargets showTargets = new ShowTargets(accounts, answers, clock);
     public final CompleteOnboarding completeOnboarding = new CompleteOnboarding(accounts, answers, clock);
+
+    public final InMemoryTrainingSchedules schedules = new InMemoryTrainingSchedules();
+    public final InMemoryWorkouts workouts = new InMemoryWorkouts();
+    public final InMemoryOwnExercises ownExercises = new InMemoryOwnExercises();
+    public final GymData gymData = new GymData(accounts, answers, schedules, workouts, ownExercises,
+            ExerciseCatalogue.standard(), clock);
+    public final ShowPlan showPlan = new ShowPlan(gymData);
+    public final MoveTrainingDays moveTrainingDays = new MoveTrainingDays(gymData, schedules);
+    public final FollowPlan followPlan = new FollowPlan(gymData, schedules);
+    public final LogWorkout logWorkout = new LogWorkout(gymData, workouts);
+    public final GetWorkouts getWorkouts = new GetWorkouts(gymData, workouts);
+    public final OwnExercises exercises = new OwnExercises(gymData, ownExercises, workouts);
 }

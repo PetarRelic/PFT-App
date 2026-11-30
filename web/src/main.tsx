@@ -8,6 +8,7 @@ import { createI18n } from './i18n/i18n';
 import { isLanguage } from './i18n/language';
 import { preferences } from './preferences/preferences';
 import { AppShell } from './shell/AppShell';
+import { indexedDbStore } from './workout/localWorkouts';
 import './styles/theme.css';
 
 function startingLanguage() {
@@ -18,6 +19,7 @@ function startingLanguage() {
 /** AUT-6: the API is called on the web app's own address; Render forwards /api to the API service. */
 const api = createApiClient();
 const loadApiStatus = () => fetchApiStatus('');
+const workoutStore = indexedDbStore();
 
 const i18n = await createI18n(startingLanguage());
 const systemPrefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -25,7 +27,7 @@ const systemPrefersDark = window.matchMedia('(prefers-color-scheme: dark)').matc
 createRoot(document.getElementById('root') as HTMLElement).render(
   <StrictMode>
     <AppShell i18n={i18n} systemPrefersDark={systemPrefersDark}>
-      <App api={api} loadApiStatus={loadApiStatus} />
+      <App api={api} loadApiStatus={loadApiStatus} workoutStore={workoutStore} />
     </AppShell>
   </StrictMode>,
 );

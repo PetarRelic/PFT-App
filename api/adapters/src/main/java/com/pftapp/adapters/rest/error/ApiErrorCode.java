@@ -12,7 +12,11 @@ public enum ApiErrorCode {
     UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "Log in first"),
     CONFIRMATION_MISMATCH(HttpStatus.BAD_REQUEST, "The email does not match your account"),
     STEP_MISSING(HttpStatus.CONFLICT, "An earlier step is not answered yet"),
-    RULE_VIOLATION(HttpStatus.UNPROCESSABLE_CONTENT, "Some answers are not allowed");
+    RULE_VIOLATION(HttpStatus.UNPROCESSABLE_CONTENT, "Some answers are not allowed"),
+    SCHEDULE_CONFLICT(HttpStatus.UNPROCESSABLE_CONTENT, "These days are too close together"),
+    WORKOUT_INVALID(HttpStatus.UNPROCESSABLE_CONTENT, "The workout has values that are not allowed"),
+    WORKOUT_LOCKED(HttpStatus.CONFLICT, "The workout can no longer be changed"),
+    NOT_FOUND(HttpStatus.NOT_FOUND, "Not found");
 
     private final HttpStatus status;
     private final String title;

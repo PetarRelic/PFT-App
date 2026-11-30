@@ -1,0 +1,87 @@
+import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { renderWithI18n } from '../test/renderWithI18n';
+import { PULL_UP, plannedExercise, today, workout } from '../workout/gymFixtures';
+import { WorkoutCard } from './WorkoutCard';
+
+function renderCard(overrides: Parameters<typeof today>[0] = {}, language: 'en' | 'sr-Latn' = 'en') {
+  const handlers = { onStart: vi.fn(), onLogOwn: vi.fn(), onEdit: vi.fn() };
+  const view = renderWithI18n(<WorkoutCard today={today(overrides)} {...handlers} />, language);
+  return { ...handlers, view };
+}
+
+describe('WorkoutCard', () => {
+  it('GYM-02a: shows the session, its exercises with sets, target reps and weight, and Start', async () => {
+    const { onStart } = renderCard();
+    await screen.findByText('Upper body');
+
+    expect(screen.getByText('Training day')).toBeInTheDocument();
+    expect(screen.getByText('Bench press')).toBeInTheDocument();
+    expect(screen.getByText('3 × 6 · 82.5 kg')).toBeInTheDocument();
+    expect(screen.getByText('Pull-up')).toBeInTheDocument();
+    expect(screen.getByText('3 × 10')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Start' }));
+    expect(onStart).toHaveBeenCalledWith(today().day);
+  });
+
+  it('SKL-06: shows the session in Serbian', async () => {
+    renderCard({}, 'sr-Latn');
+
+    expect(await screen.findByText('Gornji deo tela')).toBeInTheDocument();
+    expect(screen.getByText('Bench pres')).toBeInTheDocument();
+    expect(screen.getByText('3 × 6 · 82,5 kg')).toBeInTheDocument();
+  });
+
+  it('GYM-02b: on a rest day shows the day and name of the next session', async () => {
+    renderCard({ day: { date: '2026-12-01', status: 'REST', workouts: [] }, next: { date: '2026-12-03', type: 'FULL_BODY_B' } });
+
+    expect(await screen.findByText('Rest day')).toBeInTheDocument();
+    expect(screen.getByText('Next: Thursday, December 3, Full body B')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Start' })).not.toBeInTheDocument();
+  });
+
+  it('GYM-02c: on a cardio day shows 30 minutes easy and the step target', async () => {
+    renderCard({ day: { date: '2026-12-01', status: 'CARDIO', workouts: [] } });
+
+    expect(await screen.findByText('Cardio: 30 min easy pace')).toBeInTheDocument();
+    expect(screen.getByText('Step target: 8,000 steps')).toBeInTheDocument();
+  });
+
+  it('GYM-02d: in a deload week says so', async () => {
+    renderCard({ deload: true });
+
+    expect(await screen.findByText(/Deload week/)).toBeInTheDocument();
+  });
+
+  it('GYM-03h: once done, shows the workout with Edit', async () => {
+    const done = workout({ date: '2026-12-01' });
+    const { onEdit } = renderCard({ day: { date: '2026-12-01', status: 'DONE', session: { type: 'UPPER', exercises: [plannedExercise(), PULL_UP] }, workouts: [done] } });
+
+    expect(await screen.findByText('Done today')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Upper body' }));
+    expect(onEdit).toHaveBeenCalledWith(done, expect.objectContaining({ status: 'DONE' }));
+  });
+
+  it('GYM-07a: offers Log my own workout on any day', async () => {
+    const { onLogOwn } = renderCard({ day: { date: '2026-12-01', status: 'REST', workouts: [] } });
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Log my own workout' }));
+    expect(onLogOwn).toHaveBeenCalled();
+  });
+
+  it('GYM-07g: without the plan shows only own workouts and Log my own workout', async () => {
+    renderCard({ followPlan: false, day: { date: '2026-12-01', status: 'REST', workouts: [workout({ date: '2026-12-01', sessionType: undefined })] } });
+
+    expect(await screen.findByText('Your own training')).toBeInTheDocument();
+    expect(screen.queryByText('Rest day')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit Own workout' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Log my own workout' })).toBeInTheDocument();
+  });
+
+  it('GYM-07g: without the plan and nothing logged says so', async () => {
+    renderCard({ followPlan: false, day: { date: '2026-12-01', status: 'REST', workouts: [] } });
+
+    expect(await screen.findByText('Nothing logged today yet.')).toBeInTheDocument();
+  });
+});

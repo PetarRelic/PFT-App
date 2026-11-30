@@ -33,6 +33,10 @@ abstract class ApiTest {
 
     protected ApiClient api;
 
+    protected int port() {
+        return port;
+    }
+
     @DynamicPropertySource
     static void database(DynamicPropertyRegistry registry) {
         TestPostgres.register(registry);

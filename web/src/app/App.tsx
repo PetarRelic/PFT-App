@@ -6,26 +6,25 @@ import type { Account } from '../api/types';
 import { useApiStatus } from '../api/useApiStatus';
 import { AuthScreen } from '../auth/AuthScreen';
 import { Questionnaire } from '../onboarding/Questionnaire';
-import { ProfileScreen } from '../profile/ProfileScreen';
 import { ApiStatusBadge } from '../shell/ApiStatusBadge';
-import { TodayScreen } from '../today/TodayScreen';
+import type { LocalWorkoutStore } from '../workout/localWorkouts';
+import { Home } from './Home';
 
 type View = { kind: 'starting' } | { kind: 'signedOut'; notice?: string } | { kind: 'signedIn'; account: Account };
-type Tab = 'today' | 'profile';
-
 interface AppProps {
   api: PftApi;
   loadApiStatus: () => Promise<ApiStatus>;
+  /** Where workouts are kept on the phone (WRK-2). */
+  workoutStore: LocalWorkoutStore;
 }
 
 /**
  * Chooses the screen from the session: sign-up or login when signed out (ACC-01, ACC-02), the questionnaire
- * until it is complete and valid (PRF-00a, PRF-06d), then Today and Profile.
+ * until it is complete and valid (PRF-00a, PRF-06d), then Today, Plan and Profile.
  */
-export function App({ api, loadApiStatus }: AppProps) {
+export function App({ api, loadApiStatus, workoutStore }: AppProps) {
   const { t } = useTranslation();
   const [view, setView] = useState<View>({ kind: 'starting' });
-  const [tab, setTab] = useState<Tab>('today');
 
   const loadAccount = useCallback(async () => {
     try {
@@ -41,7 +40,6 @@ export function App({ api, loadApiStatus }: AppProps) {
 
   const logOut = useCallback(async () => {
     await api.logOut().catch(() => undefined);
-    setTab('today');
     setView({ kind: 'signedOut' });
   }, [api]);
 
@@ -84,35 +82,14 @@ export function App({ api, loadApiStatus }: AppProps) {
   }
 
   return (
-    <>
-      <nav aria-label={t('app.name')} className="grid grid-cols-2 gap-1 rounded-pill bg-surface-2 p-1">
-        {(['today', 'profile'] as const).map((item) => (
-          <button
-            key={item}
-            type="button"
-            aria-current={tab === item ? 'page' : undefined}
-            onClick={() => setTab(item)}
-            className="min-h-11 rounded-pill text-sm font-semibold aria-[current=page]:bg-surface aria-[current=page]:shadow-sm"
-          >
-            {t(`nav.${item}`)}
-          </button>
-        ))}
-      </nav>
-      {tab === 'today' ? (
-        <TodayScreen loadTargets={api.getTargets} />
-      ) : (
-        <ProfileScreen
-          api={api}
-          email={account.email}
-          disclaimerVersion={account.currentDisclaimerVersion}
-          onLogOut={() => void logOut()}
-          onDeleted={() => {
-            setTab('today');
-            setView({ kind: 'signedOut', notice: t('profile.deleted') });
-          }}
-        />
-      )}
-    </>
+    <Home
+      api={api}
+      email={account.email}
+      disclaimerVersion={account.currentDisclaimerVersion}
+      workoutStore={workoutStore}
+      onLogOut={() => void logOut()}
+      onDeleted={() => setView({ kind: 'signedOut', notice: t('profile.deleted') })}
+    />
   );
 }
 

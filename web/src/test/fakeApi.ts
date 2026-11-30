@@ -1,5 +1,6 @@
 import type { PftApi } from '../api/apiClient';
 import type { Account, BodyData, ProfileAnswers, Targets } from '../api/types';
+import { today, weekPlan } from '../workout/gymFixtures';
 
 export const CAL_A_BODY: BodyData = { sex: 'MALE', birthDate: '1991-06-15', heightCm: 180, weightKg: 95, activityLevel: 'MODERATE' };
 
@@ -47,6 +48,19 @@ export function fakeApi(overrides: Partial<PftApi> = {}): PftApi & Record<keyof 
     previewTargets: vi.fn(async () => CAL_A_TARGETS),
     getTargets: vi.fn(async () => CAL_A_TARGETS),
     completeOnboarding: vi.fn(async () => CAL_A_TARGETS),
+    getWeekPlan: vi.fn(async () => weekPlan()),
+    getToday: vi.fn(async () => today()),
+    moveTrainingDays: vi.fn(async () => weekPlan()),
+    setFollowPlan: vi.fn(async (followPlan: boolean) => weekPlan({ followPlan })),
+    getSwapOptions: vi.fn(async () => []),
+    listExercises: vi.fn(async () => []),
+    createOwnExercise: vi.fn(async ({ name, bodyweight }) => ({ id: 'own:1', nameEn: name, nameSr: name, bodyweight, own: true })),
+    getLastResult: vi.fn(async () => undefined),
+    listWorkouts: vi.fn(async () => []),
+    getWorkout: vi.fn(async () => {
+      throw new Error('not in this test');
+    }),
+    saveWorkout: vi.fn(async (id, request) => ({ ...request, id, late: false, deload: false })),
     ...overrides,
   };
   return api as PftApi & Record<keyof PftApi, ReturnType<typeof vi.fn>>;

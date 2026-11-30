@@ -1,5 +1,15 @@
 import { ApiError, apiErrorFrom } from './ApiError';
 import type {
+  ExerciseItem,
+  ExerciseResult,
+  OwnExerciseRequest,
+  PlannedExercise,
+  Today,
+  WeekPlan,
+  Workout,
+  WorkoutRequest,
+} from './gymTypes';
+import type {
   Account,
   BodyData,
   FoodChoice,
@@ -9,6 +19,7 @@ import type {
   Session,
   Targets,
   TrainingChoice,
+  Weekday,
 } from './types';
 
 type Method = 'GET' | 'POST' | 'PUT';
@@ -30,6 +41,25 @@ export interface PftApi {
   previewTargets(goal: GoalChoice): Promise<Targets>;
   getTargets(): Promise<Targets>;
   completeOnboarding(): Promise<Targets>;
+  getWeekPlan(date?: string): Promise<WeekPlan>;
+  getToday(): Promise<Today>;
+  moveTrainingDays(trainingDays: Weekday[]): Promise<WeekPlan>;
+  setFollowPlan(followPlan: boolean): Promise<WeekPlan>;
+  getSwapOptions(date: string, position: number): Promise<PlannedExercise[]>;
+  listExercises(): Promise<ExerciseItem[]>;
+  createOwnExercise(exercise: OwnExerciseRequest): Promise<ExerciseItem>;
+  getLastResult(exerciseId: string): Promise<ExerciseResult | undefined>;
+  listWorkouts(range: WorkoutRange): Promise<Workout[]>;
+  getWorkout(id: string): Promise<Workout>;
+  saveWorkout(id: string, workout: WorkoutRequest): Promise<Workout>;
+}
+
+/** Workouts between two days (oldest first), or the latest ones (newest first). */
+export type WorkoutRange = { from: string; to: string } | { latest: number };
+
+function withQuery(path: string, query: Record<string, string | number | undefined>): string {
+  const entries = Object.entries(query).filter((entry): entry is [string, string | number] => entry[1] !== undefined);
+  return entries.length === 0 ? path : `${path}?${new URLSearchParams(entries.map(([key, value]) => [key, String(value)]))}`;
 }
 
 /**
@@ -110,5 +140,18 @@ export function createApiClient(fetcher: typeof fetch = fetch.bind(globalThis)):
     previewTargets: (goal) => send('POST', '/api/targets/preview', goal),
     getTargets: () => send('GET', '/api/targets'),
     completeOnboarding: () => send('POST', '/api/onboarding/completion'),
+    getWeekPlan: (date) => send('GET', withQuery('/api/plan/week', { date })),
+    getToday: () => send('GET', '/api/plan/today'),
+    moveTrainingDays: (trainingDays) => send('PUT', '/api/plan/schedule', { trainingDays }),
+    setFollowPlan: (followPlan) => send('PUT', '/api/plan/follow', { followPlan }),
+    getSwapOptions: (date, position) => send('GET', `/api/plan/sessions/${date}/exercises/${position}/alternatives`),
+    listExercises: () => send('GET', '/api/exercises'),
+    createOwnExercise: (exercise) => send('POST', '/api/exercises', exercise),
+    getLastResult: async (exerciseId) =>
+      (await send<{ lastResult?: ExerciseResult }>('GET', `/api/exercises/${encodeURIComponent(exerciseId)}/last-result`)).lastResult ??
+      undefined,
+    listWorkouts: (range) => send('GET', withQuery('/api/workouts', range)),
+    getWorkout: (id) => send('GET', `/api/workouts/${id}`),
+    saveWorkout: (id, workout) => send('PUT', `/api/workouts/${id}`, workout),
   };
 }

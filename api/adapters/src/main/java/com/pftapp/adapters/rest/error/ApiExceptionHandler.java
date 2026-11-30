@@ -7,9 +7,14 @@ import com.pftapp.application.account.EmailTakenException;
 import com.pftapp.application.account.InputProblem;
 import com.pftapp.application.account.InvalidInputException;
 import com.pftapp.application.account.TooManyAttemptsException;
+import com.pftapp.application.gym.ScheduleConflictException;
+import com.pftapp.application.gym.WorkoutInvalidException;
+import com.pftapp.application.gym.WorkoutLockedException;
+import com.pftapp.application.gym.WorkoutNotFoundException;
 import com.pftapp.application.onboarding.RuleViolationException;
 import com.pftapp.application.onboarding.StepMissingException;
 import com.pftapp.application.session.SessionExpiredException;
+import com.pftapp.domain.gym.WorkoutProblem;
 import com.pftapp.domain.profile.FieldRange;
 import com.pftapp.domain.profile.ProfileField;
 import com.pftapp.domain.profile.ValidationError;
@@ -20,6 +25,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.util.List;
 import java.util.Optional;
@@ -36,6 +42,11 @@ public class ApiExceptionHandler {
     @ExceptionHandler(HttpMessageNotReadableException.class)
     ResponseEntity<ProblemResponse> unreadable() {
         return problem(ApiErrorCode.INVALID_INPUT, List.of());
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    ResponseEntity<ProblemResponse> badParameter(MethodArgumentTypeMismatchException e) {
+        return problem(ApiErrorCode.INVALID_INPUT, List.of(new FieldErrorResponse("FORMAT", e.getName(), null, null)));
     }
 
     @ExceptionHandler(EmailTakenException.class)
@@ -83,6 +94,28 @@ public class ApiExceptionHandler {
         return problem(ApiErrorCode.RULE_VIOLATION, errors);
     }
 
+    @ExceptionHandler(ScheduleConflictException.class)
+    ResponseEntity<ProblemResponse> scheduleConflict(ScheduleConflictException e) {
+        return problem(ApiErrorCode.SCHEDULE_CONFLICT, e.conflicts().stream()
+                .map(conflict -> FieldErrorResponse.withDays(conflict.reason().name(), "trainingDays", conflict.days()))
+                .toList());
+    }
+
+    @ExceptionHandler(WorkoutInvalidException.class)
+    ResponseEntity<ProblemResponse> workoutInvalid(WorkoutInvalidException e) {
+        return problem(ApiErrorCode.WORKOUT_INVALID, e.problems().stream().map(ApiExceptionHandler::fieldError).toList());
+    }
+
+    @ExceptionHandler(WorkoutLockedException.class)
+    ResponseEntity<ProblemResponse> workoutLocked() {
+        return problem(ApiErrorCode.WORKOUT_LOCKED, List.of());
+    }
+
+    @ExceptionHandler(WorkoutNotFoundException.class)
+    ResponseEntity<ProblemResponse> workoutNotFound() {
+        return problem(ApiErrorCode.NOT_FOUND, List.of());
+    }
+
     private static ResponseEntity<ProblemResponse> problem(ApiErrorCode code, List<FieldErrorResponse> errors) {
         return ResponseEntity.status(code.status())
                 .contentType(MediaType.APPLICATION_PROBLEM_JSON)
@@ -93,6 +126,11 @@ public class ApiExceptionHandler {
         return new FieldErrorResponse(problem.kind().name(), problem.field(),
                 problem.min().isPresent() ? (double) problem.min().getAsInt() : null,
                 problem.max().isPresent() ? (double) problem.max().getAsInt() : null);
+    }
+
+    private static FieldErrorResponse fieldError(WorkoutProblem problem) {
+        String field = problem.exerciseIndex().isPresent() ? "exercises[" + problem.exerciseIndex().getAsInt() + "]" : null;
+        return new FieldErrorResponse(problem.code().name(), field, null, null);
     }
 
     private static FieldErrorResponse fieldError(ValidationError error, RuleViolationException violation) {

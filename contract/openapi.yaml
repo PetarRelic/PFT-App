@@ -1,11 +1,11 @@
 openapi: 3.1.0
 info:
   title: PFT App API
-  version: 0.2.0
+  version: 0.3.0
   description: >
     API of the PFT App. This file is written before the controllers (contract first).
     Specs: docs/specs/skeleton.md (SKL), docs/specs/accounts-onboarding.md (ACC, AUT, PRF, ONB)
-    and docs/specs/product-spec.md. Errors use RFC 9457 problem details with a `code`.
+    docs/specs/gym.md (GYM, CAT, WRK) and docs/specs/product-spec.md. Errors use RFC 9457 problem details with a `code`.
     Every endpoint except health and /api/auth/* needs a bearer access token (AUT-5).
 servers:
   - url: http://localhost:8080
@@ -351,6 +351,300 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "409":
           $ref: "#/components/responses/StepMissing"
+  /api/plan/week:
+    get:
+      operationId: getWeekPlan
+      summary: The plan of one week, Monday to Sunday, with suggestions and logged workouts (GYM-01, GYM-04, GYM-07g)
+      tags: [gym]
+      parameters:
+        - name: date
+          in: query
+          required: false
+          description: Any day of the week to show. Default today (Europe/Belgrade).
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: The week.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WeekPlan"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/StepMissing"
+  /api/plan/today:
+    get:
+      operationId: getToday
+      summary: Today's workout, rest or cardio day, the next session and the step target (GYM-02)
+      tags: [gym]
+      responses:
+        "200":
+          description: Today.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Today"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/StepMissing"
+  /api/plan/schedule:
+    put:
+      operationId: moveTrainingDays
+      summary: Moves the training days to other weekdays (GYM-06, SPL-3)
+      tags: [gym]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScheduleRequest"
+      responses:
+        "200":
+          description: Saved. Returns this week's plan.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WeekPlan"
+        "400":
+          $ref: "#/components/responses/InvalidInput"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/StepMissing"
+        "422":
+          description: >
+            The days break SPL-3. code SCHEDULE_CONFLICT; each error has rule SAME_MUSCLES_IN_A_ROW or
+            TOO_MANY_DAYS_IN_A_ROW and the clashing days. Nothing is saved.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                title: These days are too close together
+                status: 422
+                code: SCHEDULE_CONFLICT
+                errors:
+                  - rule: TOO_MANY_DAYS_IN_A_ROW
+                    field: trainingDays
+                    days: [MONDAY, TUESDAY, WEDNESDAY, THURSDAY]
+  /api/plan/follow:
+    put:
+      operationId: setFollowPlan
+      summary: Switches the app's gym plan off or on (GYM-07g)
+      tags: [gym]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FollowPlanRequest"
+      responses:
+        "200":
+          description: Saved. Returns this week's plan.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WeekPlan"
+        "400":
+          $ref: "#/components/responses/InvalidInput"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/StepMissing"
+  /api/plan/sessions/{date}/exercises/{position}/alternatives:
+    get:
+      operationId: getSwapOptions
+      summary: Other exercises for the same slot with the user's equipment (GYM-05)
+      tags: [gym]
+      parameters:
+        - name: date
+          in: path
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: position
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: The options in catalogue order, each with the planned prescription and its own suggestion.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PlannedExercise"
+        "400":
+          $ref: "#/components/responses/InvalidInput"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/StepMissing"
+  /api/exercises:
+    get:
+      operationId: listExercises
+      summary: The catalogue, then the user's own exercises (GYM-07b, GYM-07c)
+      tags: [gym]
+      responses:
+        "200":
+          description: All exercises to pick from.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ExerciseItem"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      operationId: createOwnExercise
+      summary: Adds an own exercise; an existing name (ignoring case) returns that one (GYM-07c)
+      tags: [gym]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OwnExerciseRequest"
+      responses:
+        "200":
+          description: The own exercise.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExerciseItem"
+        "400":
+          $ref: "#/components/responses/InvalidInput"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/exercises/{exerciseId}/last-result:
+    get:
+      operationId: getLastResult
+      summary: The latest logged sets of an exercise (GYM-03e, GYM-07e)
+      tags: [gym]
+      parameters:
+        - name: exerciseId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The last result, or null when the exercise was never logged.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LastResultResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/workouts:
+    get:
+      operationId: listWorkouts
+      summary: Workouts between two days, oldest first, or the latest ones newest first (GYM-07d)
+      tags: [gym]
+      parameters:
+        - name: from
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: latest
+          in: query
+          required: false
+          description: Used when from and to are not given. Default 10.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+      responses:
+        "200":
+          description: The workouts.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Workout"
+        "400":
+          $ref: "#/components/responses/InvalidInput"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/workouts/{workoutId}:
+    parameters:
+      - name: workoutId
+        in: path
+        required: true
+        description: Made by the browser when the workout starts (WRK-1).
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getWorkout
+      summary: One of the caller's workouts (WRK-6)
+      tags: [gym]
+      responses:
+        "200":
+          description: The workout.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Workout"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      operationId: saveWorkout
+      summary: Creates or replaces a workout by its id (GYM-03, GYM-07e, WRK-1 to WRK-5)
+      tags: [gym]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkoutRequest"
+      responses:
+        "200":
+          description: Saved, with the late and deload marks set by the server (GYM-03g, GYM-04g).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Workout"
+        "400":
+          $ref: "#/components/responses/InvalidInput"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: The workout was saved before and more than 7 days have passed since its date (GYM-03h). code WORKOUT_LOCKED.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: >
+            The workout breaks a rule (WRK-5). code WORKOUT_INVALID; each error has the rule (for example
+            LOAD_OUT_OF_RANGE) and field "exercises[i]" when it is about one exercise.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
 components:
   securitySchemes:
     bearerAuth:
@@ -414,6 +708,12 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/ProfileAnswers"
+    NotFound:
+      description: Nothing with this id belongs to the caller (WRK-6). code NOT_FOUND.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
   schemas:
     Problem:
       type: object
@@ -429,7 +729,7 @@ components:
           type: string
         code:
           type: string
-          enum: [INVALID_INPUT, EMAIL_TAKEN, BAD_CREDENTIALS, TOO_MANY_ATTEMPTS, SESSION_EXPIRED, UNAUTHORIZED, CONFIRMATION_MISMATCH, STEP_MISSING, RULE_VIOLATION]
+          enum: [INVALID_INPUT, EMAIL_TAKEN, BAD_CREDENTIALS, TOO_MANY_ATTEMPTS, SESSION_EXPIRED, UNAUTHORIZED, CONFIRMATION_MISMATCH, STEP_MISSING, RULE_VIOLATION, SCHEDULE_CONFLICT, WORKOUT_INVALID, WORKOUT_LOCKED, NOT_FOUND]
         errors:
           type: array
           items:
@@ -443,14 +743,22 @@ components:
           description: >
             A VAL error code, or LENGTH / FORMAT / REQUIRED for INVALID_INPUT. For OUT_OF_RANGE, min and max are
             the allowed range; for GOAL_TOO_LOW, min is the lowest goal allowed (PRF-02b).
-          enum: [UNDERAGE, OUT_OF_RANGE, UNDERWEIGHT, NEEDS_PROFESSIONAL, GOAL_TOO_LOW, DISCLAIMER_NOT_ACCEPTED, LENGTH, FORMAT, REQUIRED]
+          enum: [UNDERAGE, OUT_OF_RANGE, UNDERWEIGHT, NEEDS_PROFESSIONAL, GOAL_TOO_LOW, DISCLAIMER_NOT_ACCEPTED, LENGTH, FORMAT, REQUIRED,
+                 SAME_MUSCLES_IN_A_ROW, TOO_MANY_DAYS_IN_A_ROW,
+                 DATE_IN_FUTURE, DATE_TOO_OLD, FINISHED_IN_FUTURE, FINISHED_BEFORE_DATE, NO_EXERCISES, TOO_MANY_EXERCISES, UNKNOWN_EXERCISE,
+                 NO_SETS, TOO_MANY_SETS, LOAD_MISSING, LOAD_NOT_ALLOWED, LOAD_OUT_OF_RANGE, REPS_OUT_OF_RANGE, RIR_OUT_OF_RANGE]
         field:
           type: string
-          description: Request field the error belongs to, for example heightCm or birthDate.
+          description: Request field the error belongs to, for example heightCm, birthDate or exercises[2].
         min:
           type: number
         max:
           type: number
+        days:
+          type: array
+          description: For SCHEDULE_CONFLICT, the clashing days in the order they follow each other (GYM-06b).
+          items:
+            $ref: "#/components/schemas/Weekday"
     Credentials:
       type: object
       required: [email, password]
@@ -664,3 +972,267 @@ components:
           $ref: "#/components/schemas/HealthStatus"
         database:
           $ref: "#/components/schemas/HealthStatus"
+    Weekday:
+      type: string
+      enum: [MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY, SATURDAY, SUNDAY]
+    SessionType:
+      type: string
+      enum: [FULL_BODY_A, FULL_BODY_B, FULL_BODY_C, UPPER, LOWER, PUSH, PULL, LEGS, CARDIO]
+    MuscleGroup:
+      type: string
+      enum: [CHEST, BACK, SHOULDERS, BICEPS, TRICEPS, QUADS, HAMSTRINGS_GLUTES, CALVES, CORE]
+    SuggestionReason:
+      type: string
+      enum: [FIRST_TIME, ADD_WEIGHT, HOLD_LOW_RIR, ADD_REPS, REDUCE_LOAD, TRY_HARDER_EXERCISE, DELOAD]
+    DayStatus:
+      type: string
+      enum: [REST, CARDIO, PLANNED, DONE, MISSED]
+    WeekPlan:
+      type: object
+      required: [weekStart, weekNumber, deload, followPlan, trainingDays, volumeFlags, days]
+      properties:
+        weekStart:
+          type: string
+          format: date
+        weekNumber:
+          type: integer
+          description: Week 1 holds the plan date (GYM-01g).
+        deload:
+          type: boolean
+        followPlan:
+          type: boolean
+        trainingDays:
+          type: array
+          items:
+            $ref: "#/components/schemas/Weekday"
+        volumeFlags:
+          type: array
+          description: Major groups whose weekly sets stay out of range, VOLUME_OUT_OF_RANGE (GYM-01h).
+          items:
+            $ref: "#/components/schemas/MuscleGroup"
+        days:
+          type: array
+          minItems: 7
+          maxItems: 7
+          items:
+            $ref: "#/components/schemas/PlanDay"
+    PlanDay:
+      type: object
+      required: [date, status, workouts]
+      properties:
+        date:
+          type: string
+          format: date
+        status:
+          $ref: "#/components/schemas/DayStatus"
+        session:
+          $ref: "#/components/schemas/PlannedSession"
+        workouts:
+          type: array
+          items:
+            $ref: "#/components/schemas/Workout"
+    PlannedSession:
+      type: object
+      required: [type, exercises]
+      properties:
+        type:
+          $ref: "#/components/schemas/SessionType"
+        exercises:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlannedExercise"
+    PlannedExercise:
+      type: object
+      required: [position, exerciseId, nameEn, nameSr, bodyweight, sets, repsMin, repsMax, rirMin, rirMax,
+                 restMinSeconds, restMaxSeconds, suggestion]
+      properties:
+        position:
+          type: integer
+          minimum: 1
+        exerciseId:
+          type: string
+        nameEn:
+          type: string
+        nameSr:
+          type: string
+        bodyweight:
+          type: boolean
+        sets:
+          type: integer
+        repsMin:
+          type: integer
+        repsMax:
+          type: integer
+        rirMin:
+          type: integer
+        rirMax:
+          type: integer
+        restMinSeconds:
+          type: integer
+        restMaxSeconds:
+          type: integer
+        suggestion:
+          $ref: "#/components/schemas/Suggestion"
+        lastResult:
+          $ref: "#/components/schemas/ExerciseResult"
+    Suggestion:
+      type: object
+      required: [targetReps, reason]
+      properties:
+        loadKg:
+          type: number
+          description: Missing the first time (GYM-03d) and for body-weight exercises.
+        targetReps:
+          type: array
+          items:
+            type: integer
+        reason:
+          $ref: "#/components/schemas/SuggestionReason"
+    ExerciseResult:
+      type: object
+      required: [date, sets]
+      properties:
+        date:
+          type: string
+          format: date
+        sets:
+          type: array
+          items:
+            $ref: "#/components/schemas/WorkoutSet"
+        lastSetRir:
+          type: integer
+    LastResultResponse:
+      type: object
+      properties:
+        lastResult:
+          $ref: "#/components/schemas/ExerciseResult"
+    Today:
+      type: object
+      required: [date, day, deload, followPlan, stepTarget]
+      properties:
+        date:
+          type: string
+          format: date
+        day:
+          $ref: "#/components/schemas/PlanDay"
+        next:
+          type: object
+          required: [date, type]
+          properties:
+            date:
+              type: string
+              format: date
+            type:
+              $ref: "#/components/schemas/SessionType"
+        deload:
+          type: boolean
+        followPlan:
+          type: boolean
+        stepTarget:
+          type: integer
+          example: 8000
+    ScheduleRequest:
+      type: object
+      required: [trainingDays]
+      properties:
+        trainingDays:
+          type: array
+          items:
+            $ref: "#/components/schemas/Weekday"
+    FollowPlanRequest:
+      type: object
+      required: [followPlan]
+      properties:
+        followPlan:
+          type: boolean
+    ExerciseItem:
+      type: object
+      required: [id, nameEn, nameSr, bodyweight, own]
+      properties:
+        id:
+          type: string
+          description: A catalogue id such as barbell-back-squat, or own:<uuid>.
+        nameEn:
+          type: string
+        nameSr:
+          type: string
+        bodyweight:
+          type: boolean
+        own:
+          type: boolean
+    OwnExerciseRequest:
+      type: object
+      required: [name, bodyweight]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        bodyweight:
+          type: boolean
+    WorkoutSet:
+      type: object
+      required: [reps]
+      properties:
+        loadKg:
+          type: number
+          minimum: 0
+          maximum: 500
+          multipleOf: 0.25
+          description: Missing for body-weight exercises (GYM-03f).
+        reps:
+          type: integer
+          minimum: 0
+          maximum: 100
+    LoggedExercise:
+      type: object
+      required: [exerciseId, skipped, sets]
+      properties:
+        exerciseId:
+          type: string
+        plannedExerciseId:
+          type: string
+          description: The planned exercise this one was swapped in for (GYM-05b).
+        skipped:
+          type: boolean
+        lastSetRir:
+          type: integer
+          minimum: 0
+          maximum: 5
+        sets:
+          type: array
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/WorkoutSet"
+    WorkoutRequest:
+      type: object
+      required: [date, finishedAt, exercises]
+      properties:
+        date:
+          type: string
+          format: date
+        sessionType:
+          $ref: "#/components/schemas/SessionType"
+        finishedAt:
+          type: string
+          format: date-time
+        exercises:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/LoggedExercise"
+    Workout:
+      allOf:
+        - $ref: "#/components/schemas/WorkoutRequest"
+        - type: object
+          required: [id, late, deload]
+          properties:
+            id:
+              type: string
+              format: uuid
+            late:
+              type: boolean
+              description: LATE_LOG (GYM-03g).
+            deload:
+              type: boolean

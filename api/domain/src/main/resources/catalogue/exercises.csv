@@ -1,0 +1,59 @@
+# CAT-1: exercise catalogue. One row per exercise; rows within a slot are in order of preference (CAT-4).
+# Lists inside a column are separated by |. An empty equipment column means no equipment.
+id;slot;name_en;name_sr;primary;secondary;kind;load;equipment
+barbell-back-squat;SQUAT;Barbell back squat;Čučanj sa šipkom;QUADS;HAMSTRINGS_GLUTES|CORE;COMPOUND;BARBELL;BARBELL
+leg-press;SQUAT;Leg press;Potisak nogama na mašini;QUADS;HAMSTRINGS_GLUTES;COMPOUND;MACHINE;WEIGHT_MACHINES
+goblet-squat;SQUAT;Goblet squat;Goblet čučanj sa bučicom;QUADS;HAMSTRINGS_GLUTES|CORE;COMPOUND;DUMBBELL;DUMBBELLS
+bodyweight-squat;SQUAT;Bodyweight squat;Čučanj bez tega;QUADS;HAMSTRINGS_GLUTES;COMPOUND;BODYWEIGHT;
+romanian-deadlift;HINGE;Romanian deadlift;Rumunsko mrtvo dizanje;HAMSTRINGS_GLUTES;BACK;COMPOUND;BARBELL;BARBELL
+dumbbell-romanian-deadlift;HINGE;Dumbbell Romanian deadlift;Rumunsko mrtvo dizanje sa bučicama;HAMSTRINGS_GLUTES;BACK;COMPOUND;DUMBBELL;DUMBBELLS
+barbell-hip-thrust;HINGE;Barbell hip thrust;Potisak kukovima sa šipkom;HAMSTRINGS_GLUTES;;COMPOUND;BARBELL;BARBELL|BENCH
+glute-bridge;HINGE;Glute bridge;Glute most;HAMSTRINGS_GLUTES;;COMPOUND;BODYWEIGHT;
+barbell-bench-press;HORIZONTAL_PUSH;Barbell bench press;Potisak sa ravne klupe;CHEST;SHOULDERS|TRICEPS;COMPOUND;BARBELL;BARBELL|BENCH
+dumbbell-bench-press;HORIZONTAL_PUSH;Dumbbell bench press;Potisak bučicama sa ravne klupe;CHEST;SHOULDERS|TRICEPS;COMPOUND;DUMBBELL;DUMBBELLS|BENCH
+machine-chest-press;HORIZONTAL_PUSH;Machine chest press;Potisak za grudi na mašini;CHEST;SHOULDERS|TRICEPS;COMPOUND;MACHINE;WEIGHT_MACHINES
+push-up;HORIZONTAL_PUSH;Push-up;Sklekovi;CHEST;SHOULDERS|TRICEPS;COMPOUND;BODYWEIGHT;
+barbell-row;HORIZONTAL_PULL;Barbell row;Veslanje sa šipkom;BACK;BICEPS;COMPOUND;BARBELL;BARBELL
+one-arm-dumbbell-row;HORIZONTAL_PULL;One-arm dumbbell row;Veslanje jednom rukom sa bučicom;BACK;BICEPS;COMPOUND;DUMBBELL;DUMBBELLS|BENCH
+seated-cable-row;HORIZONTAL_PULL;Seated cable row;Veslanje na sajli sedeći;BACK;BICEPS;COMPOUND;CABLE;CABLE_MACHINE
+inverted-row;HORIZONTAL_PULL;Inverted row;Obrnuto veslanje;BACK;BICEPS;COMPOUND;BODYWEIGHT;PULL_UP_BAR
+overhead-press;VERTICAL_PUSH;Overhead press;Vojnički potisak;SHOULDERS;TRICEPS;COMPOUND;BARBELL;BARBELL
+dumbbell-shoulder-press;VERTICAL_PUSH;Dumbbell shoulder press;Potisak bučicama iznad glave;SHOULDERS;TRICEPS;COMPOUND;DUMBBELL;DUMBBELLS
+machine-shoulder-press;VERTICAL_PUSH;Machine shoulder press;Potisak za ramena na mašini;SHOULDERS;TRICEPS;COMPOUND;MACHINE;WEIGHT_MACHINES
+pike-push-up;VERTICAL_PUSH;Pike push-up;Pike sklekovi;SHOULDERS;TRICEPS;COMPOUND;BODYWEIGHT;
+lat-pulldown;VERTICAL_PULL;Lat pulldown;Lat mašina;BACK;BICEPS;COMPOUND;CABLE;CABLE_MACHINE
+pull-up;VERTICAL_PULL;Pull-up;Zgibovi;BACK;BICEPS;COMPOUND;BODYWEIGHT;PULL_UP_BAR
+dumbbell-pullover;VERTICAL_PULL;Dumbbell pullover;Pulover sa bučicom;BACK;CHEST;COMPOUND;DUMBBELL;DUMBBELLS|BENCH
+incline-dumbbell-press;INCLINE_PUSH;Incline dumbbell press;Kosi potisak bučicama;CHEST;SHOULDERS|TRICEPS;COMPOUND;DUMBBELL;DUMBBELLS|BENCH
+incline-barbell-press;INCLINE_PUSH;Incline barbell press;Kosi potisak sa šipkom;CHEST;SHOULDERS|TRICEPS;COMPOUND;BARBELL;BARBELL|BENCH
+decline-push-up;INCLINE_PUSH;Feet-elevated push-up;Sklekovi sa podignutim nogama;CHEST;SHOULDERS|TRICEPS;COMPOUND;BODYWEIGHT;
+dumbbell-lateral-raise;LATERAL_RAISE;Dumbbell lateral raise;Odručenje bučicama;SHOULDERS;;ISOLATION;DUMBBELL;DUMBBELLS
+cable-lateral-raise;LATERAL_RAISE;Cable lateral raise;Odručenje na sajli;SHOULDERS;;ISOLATION;CABLE;CABLE_MACHINE
+reverse-dumbbell-fly;REAR_DELT;Reverse dumbbell fly;Razvlačenje bučicama u pretklonu;SHOULDERS;BACK;ISOLATION;DUMBBELL;DUMBBELLS
+face-pull;REAR_DELT;Face pull;Privlačenje sajle ka licu;SHOULDERS;BACK;ISOLATION;CABLE;CABLE_MACHINE
+dumbbell-curl;BICEPS;Dumbbell curl;Biceps pregib sa bučicama;BICEPS;;ISOLATION;DUMBBELL;DUMBBELLS
+barbell-curl;BICEPS;Barbell curl;Biceps pregib sa šipkom;BICEPS;;ISOLATION;BARBELL;BARBELL
+cable-curl;BICEPS;Cable curl;Biceps pregib na sajli;BICEPS;;ISOLATION;CABLE;CABLE_MACHINE
+hammer-curl;BICEPS;Hammer curl;Čekić pregib;BICEPS;;ISOLATION;DUMBBELL;DUMBBELLS
+cable-triceps-pushdown;TRICEPS;Cable triceps pushdown;Triceps ekstenzija na sajli;TRICEPS;;ISOLATION;CABLE;CABLE_MACHINE
+overhead-dumbbell-triceps-extension;TRICEPS;Overhead dumbbell triceps extension;Triceps ekstenzija bučicom iznad glave;TRICEPS;;ISOLATION;DUMBBELL;DUMBBELLS
+skull-crusher;TRICEPS;Skull crusher;Francuski potisak;TRICEPS;;ISOLATION;BARBELL;BARBELL|BENCH
+bench-dip;TRICEPS;Bench dip;Propadanja sa klupe;TRICEPS;;ISOLATION;BODYWEIGHT;BENCH
+bulgarian-split-squat;SINGLE_LEG;Bulgarian split squat;Bugarski čučanj;QUADS;HAMSTRINGS_GLUTES;COMPOUND;DUMBBELL;DUMBBELLS|BENCH
+dumbbell-lunge;SINGLE_LEG;Dumbbell lunge;Iskoraci sa bučicama;QUADS;HAMSTRINGS_GLUTES;COMPOUND;DUMBBELL;DUMBBELLS
+dumbbell-step-up;SINGLE_LEG;Dumbbell step-up;Penjanje na klupu sa bučicama;QUADS;HAMSTRINGS_GLUTES;COMPOUND;DUMBBELL;DUMBBELLS|BENCH
+bodyweight-lunge;SINGLE_LEG;Bodyweight lunge;Iskoraci bez tega;QUADS;HAMSTRINGS_GLUTES;COMPOUND;BODYWEIGHT;
+lying-leg-curl;HAMSTRING_CURL;Lying leg curl;Pregib nogu ležeći;HAMSTRINGS_GLUTES;;ISOLATION;MACHINE;WEIGHT_MACHINES
+seated-leg-curl;HAMSTRING_CURL;Seated leg curl;Pregib nogu sedeći;HAMSTRINGS_GLUTES;;ISOLATION;MACHINE;WEIGHT_MACHINES
+dumbbell-leg-curl;HAMSTRING_CURL;Dumbbell leg curl;Pregib nogu sa bučicom;HAMSTRINGS_GLUTES;;ISOLATION;DUMBBELL;DUMBBELLS|BENCH
+standing-calf-raise;CALVES;Standing calf raise machine;Podizanje na prste na mašini;CALVES;;ISOLATION;MACHINE;WEIGHT_MACHINES
+dumbbell-calf-raise;CALVES;Dumbbell calf raise;Podizanje na prste sa bučicama;CALVES;;ISOLATION;DUMBBELL;DUMBBELLS
+bodyweight-calf-raise;CALVES;Bodyweight calf raise;Podizanje na prste bez tega;CALVES;;ISOLATION;BODYWEIGHT;
+leg-extension;QUAD_ISOLATION;Leg extension;Opružanje nogu na mašini;QUADS;;ISOLATION;MACHINE;WEIGHT_MACHINES
+sissy-squat;QUAD_ISOLATION;Sissy squat;Sisi čučanj;QUADS;;ISOLATION;BODYWEIGHT;
+back-extension;BACK_EXTENSION;Back extension;Hiperekstenzija;BACK;HAMSTRINGS_GLUTES;ISOLATION;BODYWEIGHT;WEIGHT_MACHINES
+dumbbell-good-morning;BACK_EXTENSION;Dumbbell good morning;Gud morning sa bučicom;BACK;HAMSTRINGS_GLUTES;ISOLATION;DUMBBELL;DUMBBELLS
+superman;BACK_EXTENSION;Superman;Supermen;BACK;HAMSTRINGS_GLUTES;ISOLATION;BODYWEIGHT;
+hanging-knee-raise;CORE;Hanging knee raise;Podizanje kolena u visu;CORE;;ISOLATION;BODYWEIGHT;PULL_UP_BAR
+cable-crunch;CORE;Cable crunch;Trbušnjaci na sajli;CORE;;ISOLATION;CABLE;CABLE_MACHINE
+dead-bug;CORE;Dead bug;Mrtva buba;CORE;;ISOLATION;BODYWEIGHT;

@@ -204,12 +204,13 @@
   },
   "nav": {
     "today": "Danas",
+    "plan": "Plan",
     "profile": "Profil"
   },
   "today": {
     "eyebrow": "Danas",
     "title": "Tvoji dnevni ciljevi",
-    "comingSoon": "Plan treninga i predlozi obroka stižu ovde u sledećim fazama."
+    "comingSoon": "Predlozi obroka stižu ovde u jednoj od sledećih faza."
   },
   "profile": {
     "title": "Profil",
@@ -228,5 +229,156 @@
     "deleteConfirm": "Upiši svoj imejl da potvrdiš",
     "delete": "Obriši moj nalog",
     "deleted": "Tvoj nalog i podaci su obrisani."
+  },
+  "gym": {
+    "session": {
+      "FULL_BODY_A": "Celo telo A",
+      "FULL_BODY_B": "Celo telo B",
+      "FULL_BODY_C": "Celo telo C",
+      "UPPER": "Gornji deo tela",
+      "LOWER": "Donji deo tela",
+      "PUSH": "Guranje",
+      "PULL": "Vučenje",
+      "LEGS": "Noge",
+      "CARDIO": "Kardio"
+    },
+    "muscle": {
+      "CHEST": "grudi",
+      "BACK": "leđa",
+      "SHOULDERS": "ramena",
+      "BICEPS": "biceps",
+      "TRICEPS": "triceps",
+      "QUADS": "prednja loža",
+      "HAMSTRINGS_GLUTES": "zadnja loža i gluteusi",
+      "CALVES": "listovi",
+      "CORE": "trup"
+    },
+    "status": {
+      "REST": "Odmor",
+      "CARDIO": "Kardio",
+      "PLANNED": "Planirano",
+      "DONE": "Urađeno",
+      "MISSED": "Propušteno"
+    },
+    "ownWorkout": "Sopstveni trening",
+    "logOwn": "Upiši svoj trening",
+    "exerciseCount": "Vežbi: {{count}}",
+    "setsReps": "{{sets}} × {{reps}}",
+    "setsRepsKg": "{{sets}} × {{reps}} · {{kg}} kg",
+    "edit": "Izmeni",
+    "today": {
+      "trainingDay": "Dan treninga",
+      "restDay": "Dan odmora",
+      "next": "Sledeći: {{day}}, {{session}}",
+      "cardio": "Kardio: 30 min laganim tempom",
+      "steps": "Cilj: {{steps}} koraka",
+      "doneToday": "Urađeno danas",
+      "ownTitle": "Tvoj sopstveni trening",
+      "nothingYet": "Danas još ništa nije upisano.",
+      "deload": "Nedelja rasterećenja: manje serija, manje kilograma i više ponavljanja u rezervi.",
+      "start": "Počni",
+      "continue": "Nastavi"
+    },
+    "plan": {
+      "title": "Plan",
+      "week": "Nedelja {{number}}",
+      "previous": "Prethodna nedelja",
+      "next": "Sledeća nedelja",
+      "volume": "Ove nedelje neke grupe mišića dobijaju manje ili više serija od preporučenog ({{groups}}). Pomoglo bi više dana treninga ili duži treninzi.",
+      "moveDays": "Pomeri dane",
+      "moveHint": "Izaberi {{count}} dana. Treninzi zadržavaju redosled.",
+      "moved": "Dani treninga su pomereni.",
+      "conflict": {
+        "TOO_MANY_DAYS_IN_A_ROW": "Početnici dižu najviše 2 dana zaredom, a {{days}} su zaredom.",
+        "SAME_MUSCLES_IN_A_ROW": "{{days}} bi trenirali iste mišiće dva dana zaredom."
+      },
+      "logLate": "Upiši"
+    },
+    "follow": {
+      "label": "Prati plan treninga iz aplikacije",
+      "hint": "Isključi ako želiš samo da upisuješ svoje treninge, bez plana."
+    },
+    "workout": {
+      "back": "Nazad",
+      "exerciseOf": "Vežba {{number}} od {{count}}",
+      "prescription": "{{sets}} serije · {{min}} do {{max}} ponavljanja · odmor {{rest}} · RIR {{rirMin}} do {{rirMax}}",
+      "set": "Serija",
+      "kg": "kg",
+      "reps": "Ponav.",
+      "done": "Gotovo",
+      "setWeight": "Serija {{number}}, težina u kg",
+      "setReps": "Serija {{number}}, ponavljanja",
+      "markDone": "Označi seriju {{number}} kao urađenu",
+      "undoDone": "Serija {{number}} je urađena, dodirni da poništiš",
+      "rir": "Ponavljanja u rezervi u poslednjoj seriji (nije obavezno)",
+      "swap": "Zameni",
+      "swapTitle": "Umesto: {{name}}",
+      "skip": "Preskoči",
+      "skipped": "Preskočeno. Ne računa se za napredak.",
+      "undoSkip": "Poništi preskakanje",
+      "next": "Sledeća vežba",
+      "previous": "Prethodna vežba",
+      "finish": "Završi",
+      "lastTime": "Prošli put: {{sets}}",
+      "firstTime": "Izaberi težinu koju možeš da podigneš {{reps}} puta, sa {{min}} do {{max}} ponavljanja u rezervi.",
+      "addSet": "Dodaj seriju",
+      "removeSet": "Ukloni seriju {{number}}",
+      "addExercise": "Dodaj vežbu",
+      "copy": "Kopiraj raniji trening",
+      "copyEmpty": "Još nema ranijih treninga.",
+      "moveUp": "Pomeri gore",
+      "moveDown": "Pomeri dole",
+      "remove": "Ukloni vežbu",
+      "search": "Pretraži vežbe",
+      "addOwn": "Dodaj „{{name}}“ kao svoju vežbu",
+      "ownBodyweight": "Vežba sa sopstvenom težinom (bez kg)",
+      "ownTag": "Moja",
+      "empty": "Dodaj prvu vežbu ili kopiraj raniji trening.",
+      "allExercises": "Sve vežbe",
+      "finishedTitle": "Trening je završen",
+      "close": "Nazad na Danas",
+      "fix": "Ispravi",
+      "discard": "Odbaci",
+      "reason": {
+        "ADD_WEIGHT": "Do {{kg}} kg: u svakoj seriji si stigao do vrha raspona.",
+        "HOLD_LOW_RIR": "Ista težina: prošli put si bio blizu otkaza.",
+        "ADD_REPS": "Ista težina, probaj jedno ponavljanje više.",
+        "REDUCE_LOAD": "Na {{kg}} kg: dva puta zaredom ispod raspona.",
+        "TRY_HARDER_EXERCISE": "Vrh raspona u svakoj seriji: probaj težu vežbu preko dugmeta Zameni.",
+        "DELOAD": "Nedelja rasterećenja: manje serija i manje kilograma."
+      },
+      "date": "Datum"
+    },
+    "problem": {
+      "LOAD_MISSING": "Upiši težinu.",
+      "LOAD_OUT_OF_RANGE": "Težina je od 0 do 500 kg, u koracima od 0,25 kg.",
+      "LOAD_NOT_ALLOWED": "Vežba sa sopstvenom težinom nema kilograme.",
+      "REPS_OUT_OF_RANGE": "Ponavljanja su celi brojevi od 0 do 100.",
+      "RIR_OUT_OF_RANGE": "Ponavljanja u rezervi su od 0 do 5.",
+      "NO_EXERCISES": "Dodaj bar jednu vežbu.",
+      "NO_SETS": "Dodaj bar jednu seriju.",
+      "TOO_MANY_EXERCISES": "Trening ima najviše 20 vežbi.",
+      "TOO_MANY_SETS": "Vežba ima najviše 10 serija.",
+      "UNKNOWN_EXERCISE": "Jedna od vežbi više nije poznata.",
+      "DATE_IN_FUTURE": "Datum treninga je u budućnosti.",
+      "DATE_TOO_OLD": "Trening se može upisati samo za danas i 7 dana unazad.",
+      "FINISHED_IN_FUTURE": "Vreme završetka je u budućnosti. Proveri sat na telefonu.",
+      "FINISHED_BEFORE_DATE": "Vreme završetka je pre datuma treninga.",
+      "WORKOUT_LOCKED": "Ovaj trening se više ne može menjati: treninzi se mogu ispraviti 7 dana.",
+      "NOT_FOUND": "Ovaj trening pripada drugom nalogu.",
+      "other": "Server nije primio ovaj trening."
+    },
+    "sync": {
+      "open": "Sačuvano na telefonu",
+      "pending": "Sačuvano na telefonu, biće poslato",
+      "saved": "Sačuvano",
+      "refused": "Nije sačuvano"
+    },
+    "local": {
+      "title": "Na ovom telefonu",
+      "open": "Još nije završen",
+      "continue": "Nastavi",
+      "discard": "Odbaci"
+    }
   }
 }

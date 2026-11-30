@@ -1,4 +1,4 @@
-/** Request and response shapes of contract/openapi.yaml (milestone 3). Keep in step with the contract. */
+/** Request and response shapes of contract/openapi.yaml (milestones 3 and 4). Keep in step with the contract. */
 
 export type OnboardingStep = 'BODY' | 'GOAL' | 'TRAINING' | 'FOOD' | 'HEALTH' | 'SUMMARY';
 export const QUESTIONNAIRE_STEPS: readonly OnboardingStep[] = ['BODY', 'GOAL', 'TRAINING', 'FOOD', 'HEALTH', 'SUMMARY'];
@@ -112,7 +112,11 @@ export type ProblemCode =
   | 'UNAUTHORIZED'
   | 'CONFIRMATION_MISMATCH'
   | 'STEP_MISSING'
-  | 'RULE_VIOLATION';
+  | 'RULE_VIOLATION'
+  | 'SCHEDULE_CONFLICT'
+  | 'WORKOUT_INVALID'
+  | 'WORKOUT_LOCKED'
+  | 'NOT_FOUND';
 
 export type FieldRule =
   | 'UNDERAGE'
@@ -123,11 +127,32 @@ export type FieldRule =
   | 'DISCLAIMER_NOT_ACCEPTED'
   | 'LENGTH'
   | 'FORMAT'
-  | 'REQUIRED';
+  | 'REQUIRED'
+  | 'SAME_MUSCLES_IN_A_ROW'
+  | 'TOO_MANY_DAYS_IN_A_ROW'
+  | 'DATE_IN_FUTURE'
+  | 'DATE_TOO_OLD'
+  | 'FINISHED_IN_FUTURE'
+  | 'FINISHED_BEFORE_DATE'
+  | 'NO_EXERCISES'
+  | 'TOO_MANY_EXERCISES'
+  | 'UNKNOWN_EXERCISE'
+  | 'NO_SETS'
+  | 'TOO_MANY_SETS'
+  | 'LOAD_MISSING'
+  | 'LOAD_NOT_ALLOWED'
+  | 'LOAD_OUT_OF_RANGE'
+  | 'REPS_OUT_OF_RANGE'
+  | 'RIR_OUT_OF_RANGE';
+
+export const WEEKDAYS = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'] as const;
+export type Weekday = (typeof WEEKDAYS)[number];
 
 export interface FieldError {
   rule: FieldRule;
   field?: string;
   min?: number;
   max?: number;
+  /** SCHEDULE_CONFLICT: the clashing days in the order they follow each other (GYM-06b). */
+  days?: Weekday[];
 }

@@ -11,6 +11,7 @@ import { TrainingStep } from '../onboarding/steps/TrainingStep';
 import { Button } from '../ui/Button';
 import { formatNumber } from '../ui/numbers';
 import { DeleteAccount } from './DeleteAccount';
+import { FollowPlanSwitch } from './FollowPlanSwitch';
 
 type EditableStep = Exclude<OnboardingStep, 'SUMMARY'>;
 const SECTIONS: EditableStep[] = ['BODY', 'GOAL', 'TRAINING', 'FOOD', 'HEALTH'];
@@ -40,6 +41,7 @@ export function ProfileScreen({ api, email, disclaimerVersion, onLogOut, onDelet
   }, [api]);
 
   const preview = useCallback((goal: GoalChoice) => api.previewTargets(goal), [api]);
+  const loadWeek = useCallback(() => api.getWeekPlan(), [api]);
 
   async function saved(save: Promise<ProfileAnswers>) {
     setAnswers(await save);
@@ -88,6 +90,7 @@ export function ProfileScreen({ api, email, disclaimerVersion, onLogOut, onDelet
               onSave={(value) => saved(api.saveGoal(value))}
             />
           )}
+          {section === 'TRAINING' && <FollowPlanSwitch loadWeek={loadWeek} setFollowPlan={api.setFollowPlan} />}
           {editing === section && section === 'TRAINING' && (
             <TrainingStep initial={answers.training} submitLabel={save} onSave={(value) => saved(api.saveTraining(value))} />
           )}

@@ -8,6 +8,7 @@ Personal fitness trainer web app for weight loss: gym plans, meal suggestions an
 - [Rules spec](docs/specs/rules/README.md): calorie, macro, meal, gym and adjustment rules, one file per group
 - [Walking skeleton spec (SKL)](docs/specs/skeleton.md): milestone 1 acceptance criteria
 - [Accounts and onboarding spec (ACC, PRF, AUT, ONB)](docs/specs/accounts-onboarding.md): milestone 3 acceptance criteria, approved 29 Nov 2026
+- [Gym plan and workout logging spec (CAT, GYM, WRK)](docs/specs/gym.md): milestone 4 acceptance criteria, approved 30 Nov 2026
 - [Implementation plan](docs/plans/implementation-plan.md): phases, Gate 0, testing and deployment
 - [API contract](contract/openapi.yaml) and [design tokens](design/tokens.json)
 
@@ -57,7 +58,7 @@ npm install
 npm run dev                          # app on http://localhost:5173, /api is proxied to the API
 npm test                             # Vitest; also: npm run lint, npm run typecheck, npm run build
 npx playwright install chromium      # once
-npm run e2e                          # E2E-1 and E2E-2 at 390 and 1280 px; needs the database and the built API jar
+npm run e2e                          # E2E-1 to E2E-5 at 390 and 1280 px; needs the database and the built API jar
 ```
 
 The API tests use Testcontainers when Docker runs. Without Docker, point them at any PostgreSQL with
