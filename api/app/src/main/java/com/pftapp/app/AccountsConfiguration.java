@@ -19,9 +19,11 @@ import com.pftapp.application.account.PasswordHasher;
 import com.pftapp.application.account.SignUp;
 import com.pftapp.application.account.UserAccounts;
 import com.pftapp.application.onboarding.AnswersStore;
+import com.pftapp.application.onboarding.CalorieAdjustments;
 import com.pftapp.application.onboarding.CompleteOnboarding;
 import com.pftapp.application.onboarding.SaveAnswers;
 import com.pftapp.application.onboarding.ShowTargets;
+import com.pftapp.application.onboarding.WeightListener;
 import com.pftapp.application.session.LogOut;
 import com.pftapp.application.session.RefreshSession;
 import com.pftapp.application.session.RefreshTokens;
@@ -98,18 +100,19 @@ class AccountsConfiguration {
     }
 
     @Bean
-    SaveAnswers saveAnswers(UserAccounts accounts, AnswersStore answers, Clock clock) {
-        return new SaveAnswers(accounts, answers, clock);
+    SaveAnswers saveAnswers(UserAccounts accounts, AnswersStore answers, WeightListener weightListener, Clock clock) {
+        return new SaveAnswers(accounts, answers, weightListener, clock);
     }
 
     @Bean
-    ShowTargets showTargets(UserAccounts accounts, AnswersStore answers, Clock clock) {
-        return new ShowTargets(accounts, answers, clock);
+    ShowTargets showTargets(UserAccounts accounts, AnswersStore answers, CalorieAdjustments adjustments, Clock clock) {
+        return new ShowTargets(accounts, answers, adjustments, clock);
     }
 
     @Bean
-    CompleteOnboarding completeOnboarding(UserAccounts accounts, AnswersStore answers, Clock clock) {
-        return new CompleteOnboarding(accounts, answers, clock);
+    CompleteOnboarding completeOnboarding(UserAccounts accounts, AnswersStore answers, WeightListener weightListener,
+                                          Clock clock) {
+        return new CompleteOnboarding(accounts, answers, weightListener, clock);
     }
 
     @Bean

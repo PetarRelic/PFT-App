@@ -1,5 +1,6 @@
 import type { PftApi } from '../api/apiClient';
 import type { Account, BodyData, ProfileAnswers, Targets } from '../api/types';
+import { progress, weekSummary } from '../progress/progressFixtures';
 import { today, weekPlan } from '../workout/gymFixtures';
 
 export const CAL_A_BODY: BodyData = { sex: 'MALE', birthDate: '1991-06-15', heightCm: 180, weightKg: 95, activityLevel: 'MODERATE' };
@@ -61,6 +62,13 @@ export function fakeApi(overrides: Partial<PftApi> = {}): PftApi & Record<keyof 
       throw new Error('not in this test');
     }),
     saveWorkout: vi.fn(async (id, request) => ({ ...request, id, late: false, deload: false })),
+    getProgress: vi.fn(async () => progress()),
+    saveDayLog: vi.fn(async (date, log) => ({ date, ...log })),
+    deleteDayLog: vi.fn(async () => undefined),
+    getWeekSummary: vi.fn(async (weekStart) => weekSummary({ weekStart })),
+    answerCheckIn: vi.fn(async () => {
+      throw new Error('not in this test');
+    }),
     ...overrides,
   };
   return api as PftApi & Record<keyof PftApi, ReturnType<typeof vi.fn>>;

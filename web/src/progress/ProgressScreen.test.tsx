@@ -1,0 +1,107 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { fakeApi } from '../test/fakeApi';
+import { renderWithI18n } from '../test/renderWithI18n';
+import { ProgressScreen } from './ProgressScreen';
+import { checkIn, progress } from './progressFixtures';
+
+describe('ProgressScreen', () => {
+  it('UI-1, PROG-02: shows the 7-day average, the chart and the tiles', async () => {
+    const api = fakeApi();
+    renderWithI18n(<ProgressScreen api={api} />);
+
+    expect(await screen.findByText('95.2')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /Weight trend/ })).toBeInTheDocument();
+    expect(screen.getByText('−1.8 kg')).toBeInTheDocument();
+    expect(screen.getByText('−0.5 kg/wk')).toBeInTheDocument();
+    expect(screen.getByText('−1.5 cm')).toBeInTheDocument();
+    expect(screen.getByText(/Goal 85 kg/)).toBeInTheDocument();
+    expect(api.getProgress).toHaveBeenCalledWith('FOUR_WEEKS');
+  });
+
+  it('PROG-02c: switches the range', async () => {
+    const api = fakeApi();
+    renderWithI18n(<ProgressScreen api={api} />);
+
+    await userEvent.click(await screen.findByRole('button', { name: '3M' }));
+
+    expect(api.getProgress).toHaveBeenLastCalledWith('THREE_MONTHS');
+    expect(screen.getByRole('button', { name: '3M' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('PROG-02h: with fewer than 2 weights it asks for a few weigh-ins', async () => {
+    const api = fakeApi({ getProgress: vi.fn(async () => progress({ days: [{ date: '2026-12-01', weightKg: 95, averageKg: 95 }] })) });
+    renderWithI18n(<ProgressScreen api={api} />);
+
+    expect(await screen.findByText('Log your weight on a few mornings to see your trend.')).toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: /Weight trend/ })).not.toBeInTheDocument();
+  });
+
+  it('PROG-02f: says when the rate needs more weigh-ins', async () => {
+    const api = fakeApi({ getProgress: vi.fn(async () => progress({ rateKgPerWeek: undefined, waistChangeCm: undefined })) });
+    renderWithI18n(<ProgressScreen api={api} />);
+
+    expect(await screen.findByText('Need more weigh-ins')).toBeInTheDocument();
+    expect(screen.getByText('Not logged yet')).toBeInTheDocument();
+  });
+
+  it('UI-2: Log opens the form, and saving reloads the progress', async () => {
+    const api = fakeApi();
+    renderWithI18n(<ProgressScreen api={api} />);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Log' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(api.saveDayLog).toHaveBeenCalledWith('2026-12-01', { weightKg: 95, steps: 6500 });
+    expect(api.getProgress).toHaveBeenCalledTimes(2);
+  });
+
+  it('PROG-05b: shows the waist reminder when due, and it opens the form', async () => {
+    const api = fakeApi({ getProgress: vi.fn(async () => progress({ waistDue: true })) });
+    renderWithI18n(<ProgressScreen api={api} />);
+
+    const card = await screen.findByRole('region', { name: 'Measure your waist this week' });
+    await userEvent.click(within(card).getByRole('button', { name: 'Log waist' }));
+
+    expect(screen.getByLabelText('Waist')).toBeInTheDocument();
+  });
+
+  it('PROG-04b: answering the check-in reloads the progress', async () => {
+    const suggestion = { kcalChange: -100, stepChange: 0, targetKcal: 2110, stepTarget: 8000 };
+    const api = fakeApi({
+      getProgress: vi.fn(async () => progress({ checkIn: checkIn({ result: 'TOO_SLOW', suggestion }) })),
+      answerCheckIn: vi.fn(async () => checkIn({ result: 'TOO_SLOW', suggestion, answer: 'ACCEPTED' })),
+    });
+    renderWithI18n(<ProgressScreen api={api} />);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Accept' }));
+
+    expect(api.answerCheckIn).toHaveBeenCalledWith('2026-11-23', true);
+    expect(api.getProgress).toHaveBeenCalledTimes(2);
+  });
+
+  it('PROG-03: shows the last finished week and goes back a week', async () => {
+    const api = fakeApi();
+    renderWithI18n(<ProgressScreen api={api} />);
+
+    const week = await screen.findByRole('region', { name: /Week of/ });
+    expect(await within(week).findByText('3 of 4')).toBeInTheDocument();
+    expect(within(week).getByText('−0.4 kg')).toBeInTheDocument();
+    expect(within(week).getByText('Barbell bench press')).toBeInTheDocument();
+    expect(within(week).getByText('Comes with meal logging')).toBeInTheDocument();
+    expect(within(week).getByRole('button', { name: 'Next week' })).toBeDisabled();
+
+    await userEvent.click(within(week).getByRole('button', { name: 'Previous week' }));
+
+    expect(api.getWeekSummary).toHaveBeenLastCalledWith('2026-11-16');
+  });
+
+  it('PROG-03a: with no finished week there is no summary', async () => {
+    const api = fakeApi({ getProgress: vi.fn(async () => progress({ lastFinishedWeek: undefined })) });
+    renderWithI18n(<ProgressScreen api={api} />);
+
+    await screen.findByText('95.2');
+    expect(screen.queryByRole('region', { name: /Week of/ })).not.toBeInTheDocument();
+    expect(api.getWeekSummary).not.toHaveBeenCalled();
+  });
+});

@@ -64,4 +64,25 @@ class TargetsCalculatorTest {
 
         assertThat(targets.goalDate()).contains(LocalDate.of(2027, 3, 26));
     }
+
+    @Test
+    @DisplayName("PROG-04b: accepted changes are added to the CAL target, and macros and goal date follow the new target")
+    void acceptedChangesOnTop() {
+        PlanTargets targets = calculator.calculate(allStepsAnswered(), PLAN_DATE, -100);
+
+        assertThat(targets.targetKcal()).isEqualTo(2110);
+        assertThat(targets.macros().trainingDay().kcal()).isEqualTo(2110);
+        assertThat(targets.expectedWeeklyLossKg()).isEqualTo(0.76);
+        assertThat(targets.goalDate().orElseThrow()).isBefore(LocalDate.of(2027, 3, 16));
+        assertThat(targets.calorieFlags()).containsExactly(CalorieFlag.PACE_CAPPED);
+    }
+
+    @Test
+    @DisplayName("PROG-04b: accepted changes never take the target below the CAL-4 floor")
+    void neverBelowTheFloor() {
+        PlanTargets targets = calculator.calculate(allStepsAnswered(), PLAN_DATE, -800);
+
+        assertThat(targets.targetKcal()).isEqualTo(1500);
+        assertThat(targets.calorieFlags()).contains(CalorieFlag.FLOOR_APPLIED);
+    }
 }

@@ -14,6 +14,13 @@ import com.pftapp.application.gym.ShowPlan;
 import com.pftapp.application.onboarding.CompleteOnboarding;
 import com.pftapp.application.onboarding.SaveAnswers;
 import com.pftapp.application.onboarding.ShowTargets;
+import com.pftapp.application.progress.AcceptedChanges;
+import com.pftapp.application.progress.AnswerCheckIn;
+import com.pftapp.application.progress.LogDay;
+import com.pftapp.application.progress.ProgressData;
+import com.pftapp.application.progress.RecordWeight;
+import com.pftapp.application.progress.ShowProgress;
+import com.pftapp.application.progress.ShowWeek;
 import com.pftapp.application.session.LogOut;
 import com.pftapp.application.session.RefreshSession;
 import com.pftapp.application.session.SessionIssuer;
@@ -41,9 +48,14 @@ public class TestApplication {
     public final LogOut logOut = new LogOut(refreshTokens);
     public final DeleteAccount deleteAccount = new DeleteAccount(accounts, refreshTokens);
     public final GetAccount getAccount = new GetAccount(accounts, answers, clock);
-    public final SaveAnswers saveAnswers = new SaveAnswers(accounts, answers, clock);
-    public final ShowTargets showTargets = new ShowTargets(accounts, answers, clock);
-    public final CompleteOnboarding completeOnboarding = new CompleteOnboarding(accounts, answers, clock);
+    public final InMemoryDailyLogs dailyLogs = new InMemoryDailyLogs();
+    public final InMemoryPlanChanges planChanges = new InMemoryPlanChanges();
+    public final FakeFoodLog foodLog = new FakeFoodLog();
+    public final RecordWeight recordWeight = new RecordWeight(dailyLogs);
+
+    public final SaveAnswers saveAnswers = new SaveAnswers(accounts, answers, recordWeight, clock);
+    public final ShowTargets showTargets = new ShowTargets(accounts, answers, new AcceptedChanges(planChanges), clock);
+    public final CompleteOnboarding completeOnboarding = new CompleteOnboarding(accounts, answers, recordWeight, clock);
 
     public final InMemoryTrainingSchedules schedules = new InMemoryTrainingSchedules();
     public final InMemoryWorkouts workouts = new InMemoryWorkouts();
@@ -56,4 +68,10 @@ public class TestApplication {
     public final LogWorkout logWorkout = new LogWorkout(gymData, workouts);
     public final GetWorkouts getWorkouts = new GetWorkouts(gymData, workouts);
     public final OwnExercises exercises = new OwnExercises(gymData, ownExercises, workouts);
+
+    public final ProgressData progressData = new ProgressData(accounts, answers, dailyLogs, planChanges, foodLog, clock);
+    public final LogDay logDay = new LogDay(progressData, dailyLogs, answers, planChanges);
+    public final ShowProgress showProgress = new ShowProgress(progressData);
+    public final AnswerCheckIn answerCheckIn = new AnswerCheckIn(progressData, planChanges);
+    public final ShowWeek showWeek = new ShowWeek(progressData, showPlan, getWorkouts, exercises);
 }

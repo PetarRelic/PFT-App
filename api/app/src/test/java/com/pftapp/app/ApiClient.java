@@ -38,6 +38,10 @@ final class ApiClient {
         return send(request(path).PUT(HttpRequest.BodyPublishers.ofString(json)));
     }
 
+    HttpResponse<String> delete(String path) {
+        return send(request(path).DELETE());
+    }
+
     HttpResponse<String> signUp(String email, String password) {
         return post("/api/auth/sign-up", credentials(email, password));
     }

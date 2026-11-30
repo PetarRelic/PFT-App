@@ -24,6 +24,16 @@ describe('Home', () => {
     expect(await screen.findByRole('heading', { name: 'Plan' })).toBeInTheDocument();
   });
 
+  it('UI-1: has a Progress tab between Plan and Profile', async () => {
+    setUp();
+
+    const tabs = await screen.findAllByRole('button', { name: /^(Today|Plan|Progress|Profile)$/ });
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['Today', 'Plan', 'Progress', 'Profile']);
+    await userEvent.click(screen.getByRole('button', { name: 'Progress' }));
+
+    expect(await screen.findByRole('heading', { name: 'Progress' })).toBeInTheDocument();
+  });
+
   it('GYM-02a, WRK-1: Start opens the session with a new id, and Finish saves it', async () => {
     const { api } = setUp();
 

@@ -1,6 +1,7 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { CAL_A_TARGETS } from '../test/fakeApi';
+import { progress, checkIn } from '../progress/progressFixtures';
+import { CAL_A_TARGETS, fakeApi } from '../test/fakeApi';
 import { renderWithI18n } from '../test/renderWithI18n';
 import { startOwn } from '../workout/draft';
 import { today } from '../workout/gymFixtures';
@@ -17,6 +18,7 @@ function setUp(overrides: Partial<Parameters<typeof TodayScreen>[0]> = {}) {
     onEdit: vi.fn(),
     onContinue: vi.fn(),
     onDiscard: vi.fn(),
+    progressApi: fakeApi(),
     ...overrides,
   };
   renderWithI18n(<TodayScreen {...props} />);
@@ -44,5 +46,36 @@ describe('TodayScreen', () => {
     setUp({ localWorkouts: [{ owner: 'petar@mail.com', state: 'open', draft: startOwn('w-1', '2026-12-01') }] });
 
     expect(await screen.findByText('Not finished yet')).toBeInTheDocument();
+  });
+
+  it("UI-3: shows today's weight and steps against the step target", async () => {
+    setUp();
+
+    expect(await screen.findByText('95 kg')).toBeInTheDocument();
+    expect(screen.getByText('6,500 of 8,000 steps')).toBeInTheDocument();
+  });
+
+  it('UI-3: without a weight today it offers to log one', async () => {
+    const progressApi = fakeApi({ getProgress: vi.fn(async () => progress({ days: [] })) });
+    setUp({ progressApi });
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Log weight' }));
+
+    expect(screen.getByLabelText('Weight')).toBeInTheDocument();
+  });
+
+  it('PROG-04a: shows the check-in suggestion on Today', async () => {
+    const suggestion = { kcalChange: 100, stepChange: 0, targetKcal: 2310, stepTarget: 8000 };
+    const progressApi = fakeApi({ getProgress: vi.fn(async () => progress({ checkIn: checkIn({ result: 'TOO_FAST', suggestion }) })) });
+    setUp({ progressApi });
+
+    expect(await screen.findByText('Eat 100 kcal more: 2,310 kcal a day.')).toBeInTheDocument();
+  });
+
+  it('UI-3: a check-in with nothing to change stays on Progress only', async () => {
+    setUp({ progressApi: fakeApi({ getProgress: vi.fn(async () => progress({ checkIn: checkIn() })) }) });
+
+    await screen.findByText('95 kg');
+    expect(screen.queryByText(/On track/)).not.toBeInTheDocument();
   });
 });

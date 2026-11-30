@@ -23,9 +23,14 @@ public class TargetsCalculator {
     private final MacroCalculator macros = new MacroCalculator();
 
     public PlanTargets calculate(Answers answers, LocalDate planDate) {
+        return calculate(answers, planDate, 0);
+    }
+
+    /** PROG-04b: the CAL target plus the accepted check-in changes, never below the CAL-4 floor. */
+    public PlanTargets calculate(Answers answers, LocalDate planDate, int acceptedKcalChange) {
         GoalChoice goal = answers.goal().orElseThrow(() -> new IllegalStateException("Goal is not answered"));
         Profile profile = ProfileAssembler.assemble(answers, planDate);
-        CalorieTarget target = calories.calculate(profile, goal.pace());
+        CalorieTarget target = calories.calculate(profile, goal.pace()).adjustedBy(acceptedKcalChange, profile.sex().calorieFloorKcal());
         return new PlanTargets(
                 target.targetKcal(),
                 target.expectedWeeklyLossKg(),

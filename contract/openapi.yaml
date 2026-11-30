@@ -1,11 +1,11 @@
 openapi: 3.1.0
 info:
   title: PFT App API
-  version: 0.3.0
+  version: 0.4.0
   description: >
     API of the PFT App. This file is written before the controllers (contract first).
     Specs: docs/specs/skeleton.md (SKL), docs/specs/accounts-onboarding.md (ACC, AUT, PRF, ONB)
-    docs/specs/gym.md (GYM, CAT, WRK) and docs/specs/product-spec.md. Errors use RFC 9457 problem details with a `code`.
+    docs/specs/gym.md (GYM, CAT, WRK), docs/specs/progress.md (PROG, LOG, CHK) and docs/specs/product-spec.md. Errors use RFC 9457 problem details with a `code`.
     Every endpoint except health and /api/auth/* needs a bearer access token (AUT-5).
 servers:
   - url: http://localhost:8080
@@ -645,6 +645,139 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+  /api/progress:
+    get:
+      operationId: getProgress
+      summary: The Progress tab and the Today cards (PROG-02, PROG-04, PROG-05b, CHK, UI-1, UI-3)
+      tags: [progress]
+      parameters:
+        - name: range
+          in: query
+          required: false
+          description: Which entries to return for the chart (PROG-02c). Default FOUR_WEEKS.
+          schema:
+            $ref: "#/components/schemas/ChartRange"
+      responses:
+        "200":
+          description: Entries for the range, the tiles, the waist reminder and the check-in of the last finished week.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Progress"
+        "400":
+          $ref: "#/components/responses/InvalidInput"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/StepMissing"
+  /api/progress/days/{date}:
+    parameters:
+      - name: date
+        in: path
+        required: true
+        description: The day in Europe/Belgrade (PROG-01e), from today back to 30 days before today (PROG-01b).
+        schema:
+          type: string
+          format: date
+    put:
+      operationId: saveDayLog
+      summary: Creates or replaces one day's weight, waist and steps (PROG-01, PROG-05a, LOG-1, LOG-2)
+      description: >
+        Values left out are removed from the day (LOG-1). Weight and waist are rounded to 0.1. A saved weight may move
+        the profile weight and targets (CHK-7).
+      tags: [progress]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DayLogRequest"
+      responses:
+        "200":
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DayLog"
+        "400":
+          $ref: "#/components/responses/InvalidInput"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/StepMissing"
+        "422":
+          $ref: "#/components/responses/LogInvalid"
+    delete:
+      operationId: deleteDayLog
+      summary: Removes one day's entry (PROG-01c). Removing a day with no entry is not an error.
+      tags: [progress]
+      responses:
+        "204":
+          description: Removed.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/LogInvalid"
+  /api/progress/weeks/{weekStart}:
+    get:
+      operationId: getWeekSummary
+      summary: The summary of one finished week, Monday to Sunday (PROG-03)
+      tags: [progress]
+      parameters:
+        - name: weekStart
+          in: path
+          required: true
+          description: A Monday from the first week with an entry up to the last finished week.
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: The summary.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WeekSummary"
+        "400":
+          description: weekStart is not a Monday, or the week is not finished. code INVALID_INPUT, rule FORMAT, field weekStart.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/StepMissing"
+  /api/progress/check-in:
+    put:
+      operationId: answerCheckIn
+      summary: Accepts or dismisses the suggestion of the current check-in (PROG-04b to PROG-04d)
+      tags: [progress]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CheckInAnswerRequest"
+      responses:
+        "200":
+          description: Saved. Returns the check-in with its answer; GET /api/targets shows the new target after an accept.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckIn"
+        "400":
+          $ref: "#/components/responses/InvalidInput"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: >
+            The week has no open suggestion: it was answered before, it is not the current check-in, or it suggests nothing
+            (PROG-04d). code SUGGESTION_CLOSED.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
 components:
   securitySchemes:
     bearerAuth:
@@ -708,6 +841,14 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/ProfileAnswers"
+    LogInvalid:
+      description: >
+        The day's values break a rule. code LOG_INVALID. Each error has the rule: OUT_OF_RANGE with field weightKg,
+        waistCm or steps and min and max (PROG-01d), DATE_OUT_OF_RANGE with field date (PROG-01b), or NOTHING_TO_SAVE (LOG-1).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
     NotFound:
       description: Nothing with this id belongs to the caller (WRK-6). code NOT_FOUND.
       content:
@@ -729,7 +870,7 @@ components:
           type: string
         code:
           type: string
-          enum: [INVALID_INPUT, EMAIL_TAKEN, BAD_CREDENTIALS, TOO_MANY_ATTEMPTS, SESSION_EXPIRED, UNAUTHORIZED, CONFIRMATION_MISMATCH, STEP_MISSING, RULE_VIOLATION, SCHEDULE_CONFLICT, WORKOUT_INVALID, WORKOUT_LOCKED, NOT_FOUND]
+          enum: [INVALID_INPUT, EMAIL_TAKEN, BAD_CREDENTIALS, TOO_MANY_ATTEMPTS, SESSION_EXPIRED, UNAUTHORIZED, CONFIRMATION_MISMATCH, STEP_MISSING, RULE_VIOLATION, SCHEDULE_CONFLICT, WORKOUT_INVALID, WORKOUT_LOCKED, NOT_FOUND, LOG_INVALID, SUGGESTION_CLOSED]
         errors:
           type: array
           items:
@@ -746,7 +887,8 @@ components:
           enum: [UNDERAGE, OUT_OF_RANGE, UNDERWEIGHT, NEEDS_PROFESSIONAL, GOAL_TOO_LOW, DISCLAIMER_NOT_ACCEPTED, LENGTH, FORMAT, REQUIRED,
                  SAME_MUSCLES_IN_A_ROW, TOO_MANY_DAYS_IN_A_ROW,
                  DATE_IN_FUTURE, DATE_TOO_OLD, FINISHED_IN_FUTURE, FINISHED_BEFORE_DATE, NO_EXERCISES, TOO_MANY_EXERCISES, UNKNOWN_EXERCISE,
-                 NO_SETS, TOO_MANY_SETS, LOAD_MISSING, LOAD_NOT_ALLOWED, LOAD_OUT_OF_RANGE, REPS_OUT_OF_RANGE, RIR_OUT_OF_RANGE]
+                 NO_SETS, TOO_MANY_SETS, LOAD_MISSING, LOAD_NOT_ALLOWED, LOAD_OUT_OF_RANGE, REPS_OUT_OF_RANGE, RIR_OUT_OF_RANGE,
+                 DATE_OUT_OF_RANGE, NOTHING_TO_SAVE]
         field:
           type: string
           description: Request field the error belongs to, for example heightCm, birthDate or exercises[2].
@@ -1236,3 +1378,212 @@ components:
               description: LATE_LOG (GYM-03g).
             deload:
               type: boolean
+    ChartRange:
+      type: string
+      enum: [FOUR_WEEKS, THREE_MONTHS, ALL]
+    DayLogRequest:
+      type: object
+      description: At least one value (LOG-1).
+      properties:
+        weightKg:
+          type: number
+          minimum: 35
+          maximum: 300
+        waistCm:
+          type: number
+          minimum: 40
+          maximum: 200
+        steps:
+          type: integer
+          minimum: 0
+          maximum: 100000
+    DayLog:
+      allOf:
+        - $ref: "#/components/schemas/DayLogRequest"
+        - type: object
+          required: [date]
+          properties:
+            date:
+              type: string
+              format: date
+    ChartDay:
+      allOf:
+        - $ref: "#/components/schemas/DayLog"
+        - type: object
+          properties:
+            averageKg:
+              type: number
+              description: The 7-day moving average on this day, to 0.1 kg; only on days with a weight (PROG-02b).
+    Progress:
+      type: object
+      required: [today, range, goalWeightKg, days, waistDue, stepTarget, targetKcal]
+      properties:
+        today:
+          type: string
+          format: date
+        range:
+          $ref: "#/components/schemas/ChartRange"
+        goalWeightKg:
+          type: number
+        days:
+          type: array
+          description: Logged days in the range, oldest first.
+          items:
+            $ref: "#/components/schemas/ChartDay"
+        latestWeightKg:
+          type: number
+          description: The latest weight ever logged, to fill the log form (UI-2).
+        currentAverageKg:
+          type: number
+          description: PROG-02d. Missing with no weight in the data.
+        sinceStartKg:
+          type: number
+          description: PROG-02e, negative when lost.
+        rateKgPerWeek:
+          type: number
+          description: PROG-02f, negative when losing. Missing when a window has fewer than 2 weigh-ins.
+        waistChangeCm:
+          type: number
+          description: PROG-02g. Missing with fewer than 2 waist entries.
+        waistDue:
+          type: boolean
+          description: No waist entry in the last 7 days (PROG-05b).
+        stepTarget:
+          type: integer
+          description: 8,000 plus 1,500 for each accepted FLOOR_REACHED (LOG-2, ADJ-4).
+        targetKcal:
+          type: integer
+          description: Today's calorie target with accepted changes (PROG-04b).
+        firstWeek:
+          type: string
+          format: date
+          description: Monday of the first week with an entry. Missing with no entries.
+        lastFinishedWeek:
+          type: string
+          format: date
+          description: Monday of the last finished week, when it is not before firstWeek (PROG-03a).
+        checkIn:
+          $ref: "#/components/schemas/CheckIn"
+    CheckInResult:
+      type: string
+      enum: [INSUFFICIENT_DATA, GOAL_REACHED, TOO_FAST, RECOMPOSITION, LOG_FOOD_FIRST, TOO_SLOW, FLOOR_REACHED, SLOW_BUT_OK, ON_TRACK]
+    CheckIn:
+      type: object
+      required: [weekStart, result, waiting]
+      description: The check-in of the last finished week (CHK-1 to CHK-8). Missing before the first finished week.
+      properties:
+        weekStart:
+          type: string
+          format: date
+        result:
+          $ref: "#/components/schemas/CheckInResult"
+        ratesPercent:
+          type: array
+          description: The rates from week W-2 to W-1 and from W-1 to W, in % of body weight to 2 decimals, positive when losing (CHK-1).
+          minItems: 2
+          maxItems: 2
+          items:
+            type: number
+        weighInsNeeded:
+          type: integer
+          description: For INSUFFICIENT_DATA, the most weigh-ins missing in one of the 3 weeks (CHK-2).
+        suggestion:
+          $ref: "#/components/schemas/PlanChange"
+        answer:
+          type: string
+          enum: [ACCEPTED, DISMISSED]
+        waiting:
+          type: boolean
+          description: A change was accepted less than 2 full weeks ago, so nothing is suggested (CHK-5).
+        newWeight:
+          type: object
+          description: CHK-7 moved the profile weight in this week.
+          required: [weightKg, targetKcal]
+          properties:
+            weightKg:
+              type: number
+            targetKcal:
+              type: integer
+    PlanChange:
+      type: object
+      required: [kcalChange, stepChange, targetKcal, stepTarget]
+      properties:
+        kcalChange:
+          type: integer
+          description: +100 or -100, or 0 for FLOOR_REACHED.
+        stepChange:
+          type: integer
+          description: 1500 for FLOOR_REACHED, else 0.
+        targetKcal:
+          type: integer
+          description: The calorie target after the change.
+        stepTarget:
+          type: integer
+          description: The step target after the change.
+    CheckInAnswerRequest:
+      type: object
+      required: [weekStart, accept]
+      properties:
+        weekStart:
+          type: string
+          format: date
+        accept:
+          type: boolean
+    TopSet:
+      type: object
+      required: [exerciseId, nameEn, nameSr, bodyweight, reps, trend]
+      properties:
+        exerciseId:
+          type: string
+        nameEn:
+          type: string
+        nameSr:
+          type: string
+        bodyweight:
+          type: boolean
+        loadKg:
+          type: number
+        reps:
+          type: integer
+        trend:
+          type: string
+          enum: [UP, SAME, DOWN, NEW]
+    WeekSummary:
+      type: object
+      required: [weekStart, weighIns, followPlan, sessionsDone, sessionsPlanned, ownWorkouts, topSets, stepDays]
+      properties:
+        weekStart:
+          type: string
+          format: date
+        averageKg:
+          type: number
+        weighIns:
+          type: integer
+        weightChangeKg:
+          type: number
+          description: PROG-03b. Missing when this week or the week before has no weigh-in.
+        followPlan:
+          type: boolean
+        sessionsDone:
+          type: integer
+          description: Planned lifting sessions with a logged workout (PROG-03c).
+        sessionsPlanned:
+          type: integer
+        ownWorkouts:
+          type: integer
+        topSets:
+          type: array
+          maxItems: 3
+          items:
+            $ref: "#/components/schemas/TopSet"
+        stepsAverage:
+          type: integer
+        stepDays:
+          type: integer
+        waistCm:
+          type: number
+        waistChangeCm:
+          type: number
+        daysWithinTarget:
+          type: integer
+          description: PROG-03e. Missing until food logging (milestone 6).

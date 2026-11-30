@@ -16,7 +16,9 @@ public enum ApiErrorCode {
     SCHEDULE_CONFLICT(HttpStatus.UNPROCESSABLE_CONTENT, "These days are too close together"),
     WORKOUT_INVALID(HttpStatus.UNPROCESSABLE_CONTENT, "The workout has values that are not allowed"),
     WORKOUT_LOCKED(HttpStatus.CONFLICT, "The workout can no longer be changed"),
-    NOT_FOUND(HttpStatus.NOT_FOUND, "Not found");
+    NOT_FOUND(HttpStatus.NOT_FOUND, "Not found"),
+    LOG_INVALID(HttpStatus.UNPROCESSABLE_CONTENT, "The day's values are not allowed"),
+    SUGGESTION_CLOSED(HttpStatus.CONFLICT, "This suggestion can no longer be answered");
 
     private final HttpStatus status;
     private final String title;

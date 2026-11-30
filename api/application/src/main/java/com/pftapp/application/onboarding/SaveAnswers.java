@@ -24,10 +24,12 @@ import java.util.function.UnaryOperator;
 public class SaveAnswers {
 
     private final UserAnswers userAnswers;
+    private final WeightListener weightListener;
     private final Clock clock;
 
-    public SaveAnswers(UserAccounts accounts, AnswersStore store, Clock clock) {
+    public SaveAnswers(UserAccounts accounts, AnswersStore store, WeightListener weightListener, Clock clock) {
         this.userAnswers = new UserAnswers(accounts, store);
+        this.weightListener = weightListener;
         this.clock = clock;
     }
 
@@ -35,8 +37,15 @@ public class SaveAnswers {
         return userAnswers.load(userId);
     }
 
+    /** LOG-4: after the questionnaire, a changed weight is also today's weight entry. */
     public Answers saveBody(UserId userId, BodyData body) {
-        return save(userId, OnboardingStep.BODY, answers -> answers.withBody(body));
+        Answers before = userAnswers.load(userId);
+        Answers saved = save(userId, OnboardingStep.BODY, answers -> answers.withBody(body));
+        boolean weightChanged = before.body().map(old -> old.weightKg() != body.weightKg()).orElse(true);
+        if (before.isComplete() && weightChanged) {
+            weightListener.weightSaved(userId, LocalDate.now(clock), body.weightKg());
+        }
+        return saved;
     }
 
     public Answers saveGoal(UserId userId, GoalChoice goal) {

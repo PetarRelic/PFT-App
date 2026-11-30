@@ -205,6 +205,7 @@
   "nav": {
     "today": "Today",
     "plan": "Plan",
+    "progress": "Progress",
     "profile": "Profile"
   },
   "today": {
@@ -379,6 +380,125 @@
       "open": "Not finished yet",
       "continue": "Continue",
       "discard": "Discard"
+    }
+  },
+  "progress": {
+    "average": "7-day average",
+    "log": "Log",
+    "range": {
+      "label": "Chart range",
+      "FOUR_WEEKS": "4W",
+      "THREE_MONTHS": "3M",
+      "ALL": "All"
+    },
+    "chart": {
+      "label": "Weight trend from {{from}} to {{to}}: 7-day average {{first}} kg to {{last}} kg, goal {{goal}} kg",
+      "goalBelow": "Goal {{goal}} kg, below this view",
+      "goal": "Goal {{goal}} kg"
+    },
+    "empty": "Log your weight on a few mornings to see your trend.",
+    "tiles": {
+      "sinceStart": "Since start",
+      "rate": "Rate",
+      "waist": "Waist",
+      "perWeek": "{{value}} kg/wk",
+      "needWeighIns": "Need more weigh-ins",
+      "notLogged": "Not logged yet"
+    },
+    "waistCard": {
+      "title": "Measure your waist this week",
+      "howTo": "In the morning before eating, measure around your belly at the navel, relaxed, tape level.",
+      "action": "Log waist"
+    },
+    "form": {
+      "title": "Log a day",
+      "date": "Date",
+      "weight": "Weight",
+      "waist": "Waist",
+      "waistHint": "Morning, before eating, at the navel",
+      "steps": "Steps",
+      "delete": "Delete this day",
+      "range": "Enter {{min}} to {{max}}.",
+      "nothing": "Enter at least one value.",
+      "tooOld": "You can log today and the 30 days before."
+    },
+    "checkIn": {
+      "eyebrow": "Weekly check-in, {{from}} to {{to}}",
+      "accept": "Accept",
+      "notNow": "Not now",
+      "accepted": "New target saved: {{kcal}} kcal a day.",
+      "acceptedSteps": "New step target saved: {{steps}} steps a day.",
+      "dismissed": "Not now. If it still applies, you will see it again next week.",
+      "waiting": "Give the new target two weeks before the next change.",
+      "noChange": "No change to your {{kcal}} kcal target.",
+      "newWeight": "Targets updated for your new weight of {{kg}} kg: {{kcal}} kcal a day.",
+      "INSUFFICIENT_DATA": {
+        "title": "The check-in needs more weigh-ins",
+        "body": "Weigh yourself on at least 4 mornings every week. One of the last 3 weeks needs {{count}} more weigh-ins."
+      },
+      "GOAL_REACHED": {
+        "title": "You reached your goal",
+        "body": "Set a new goal in Profile to keep going."
+      },
+      "TOO_FAST": {
+        "title": "Losing faster than 1% a week",
+        "body": "Eat 100 kcal more: {{kcal}} kcal a day."
+      },
+      "RECOMPOSITION": {
+        "title": "You are likely losing fat and gaining muscle",
+        "body": "Your waist went down while the scale stayed flat, so calories stay the same."
+      },
+      "LOG_FOOD_FIRST": {
+        "title": "Log your food for a week first",
+        "body": "The scale has been flat for 2 weeks. Before calories change, the app needs to know what you really eat. Food logging comes with meals."
+      },
+      "TOO_SLOW": {
+        "title": "The scale has been flat for 2 weeks",
+        "body": "Eat 100 kcal less: {{kcal}} kcal a day."
+      },
+      "FLOOR_REACHED": {
+        "title": "The scale has been flat for 2 weeks",
+        "body": "Calories are at the safe minimum, so walk more instead: {{steps}} steps a day."
+      },
+      "SLOW_BUT_OK": {
+        "title": "Slow but on track",
+        "body": "Losing {{rate}}% a week."
+      },
+      "ON_TRACK": {
+        "title": "On track at {{rate}}% a week",
+        "titleNoRate": "No change this week"
+      }
+    },
+    "week": {
+      "title": "Week of {{from}} to {{to}}",
+      "previous": "Previous week",
+      "next": "Next week",
+      "weight": "Weight change",
+      "notEnough": "Not enough weigh-ins",
+      "sessions": "Sessions done",
+      "sessionsValue": "{{done}} of {{planned}}",
+      "ownWorkouts": "Own workouts",
+      "withinTarget": "Days within 10% of target",
+      "comingWithMeals": "Comes with meal logging",
+      "steps": "Steps",
+      "stepsValue": "{{steps}} a day ({{days}} days)",
+      "noSteps": "Not logged",
+      "waist": "Waist",
+      "topSets": "Top sets",
+      "trend": {
+        "UP": "up",
+        "SAME": "same",
+        "DOWN": "down",
+        "NEW": "first time"
+      }
+    },
+    "today": {
+      "title": "Weight and steps",
+      "weight": "Weight today",
+      "logWeight": "Log weight",
+      "steps": "{{steps}} of {{target}} steps",
+      "noSteps": "Steps: {{target}} a day",
+      "edit": "Edit today"
     }
   }
 }

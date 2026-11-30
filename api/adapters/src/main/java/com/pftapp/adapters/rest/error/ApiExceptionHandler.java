@@ -13,12 +13,16 @@ import com.pftapp.application.gym.WorkoutLockedException;
 import com.pftapp.application.gym.WorkoutNotFoundException;
 import com.pftapp.application.onboarding.RuleViolationException;
 import com.pftapp.application.onboarding.StepMissingException;
+import com.pftapp.application.progress.LogInvalidException;
+import com.pftapp.application.progress.SuggestionClosedException;
 import com.pftapp.application.session.SessionExpiredException;
 import com.pftapp.domain.gym.WorkoutProblem;
 import com.pftapp.domain.profile.FieldRange;
 import com.pftapp.domain.profile.ProfileField;
 import com.pftapp.domain.profile.ValidationError;
 import com.pftapp.domain.profile.ValidationErrorCode;
+import com.pftapp.domain.progress.LogField;
+import com.pftapp.domain.progress.LogProblem;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -116,6 +120,16 @@ public class ApiExceptionHandler {
         return problem(ApiErrorCode.NOT_FOUND, List.of());
     }
 
+    @ExceptionHandler(LogInvalidException.class)
+    ResponseEntity<ProblemResponse> logInvalid(LogInvalidException e) {
+        return problem(ApiErrorCode.LOG_INVALID, e.problems().stream().map(ApiExceptionHandler::fieldError).toList());
+    }
+
+    @ExceptionHandler(SuggestionClosedException.class)
+    ResponseEntity<ProblemResponse> suggestionClosed() {
+        return problem(ApiErrorCode.SUGGESTION_CLOSED, List.of());
+    }
+
     private static ResponseEntity<ProblemResponse> problem(ApiErrorCode code, List<FieldErrorResponse> errors) {
         return ResponseEntity.status(code.status())
                 .contentType(MediaType.APPLICATION_PROBLEM_JSON)
@@ -144,5 +158,16 @@ public class ApiExceptionHandler {
                 error.field().map(RequestFieldNames::of).orElse(null),
                 range.map(FieldRange::min).orElse(null),
                 range.map(FieldRange::max).orElse(null));
+    }
+
+    private static FieldErrorResponse fieldError(LogProblem problem) {
+        return switch (problem.rule()) {
+            case OUT_OF_RANGE -> {
+                LogField field = problem.field().orElseThrow();
+                yield new FieldErrorResponse(problem.rule().name(), RequestFieldNames.of(field), field.min(), field.max());
+            }
+            case DATE_OUT_OF_RANGE -> new FieldErrorResponse(problem.rule().name(), "date", null, null);
+            case NOTHING_TO_SAVE -> new FieldErrorResponse(problem.rule().name(), null, null, null);
+        };
     }
 }

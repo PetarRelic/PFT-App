@@ -116,7 +116,9 @@ export type ProblemCode =
   | 'SCHEDULE_CONFLICT'
   | 'WORKOUT_INVALID'
   | 'WORKOUT_LOCKED'
-  | 'NOT_FOUND';
+  | 'NOT_FOUND'
+  | 'LOG_INVALID'
+  | 'SUGGESTION_CLOSED';
 
 export type FieldRule =
   | 'UNDERAGE'
@@ -143,7 +145,9 @@ export type FieldRule =
   | 'LOAD_NOT_ALLOWED'
   | 'LOAD_OUT_OF_RANGE'
   | 'REPS_OUT_OF_RANGE'
-  | 'RIR_OUT_OF_RANGE';
+  | 'RIR_OUT_OF_RANGE'
+  | 'DATE_OUT_OF_RANGE'
+  | 'NOTHING_TO_SAVE';
 
 export const WEEKDAYS = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'] as const;
 export type Weekday = (typeof WEEKDAYS)[number];

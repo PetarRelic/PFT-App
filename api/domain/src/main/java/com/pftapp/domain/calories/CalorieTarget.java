@@ -28,4 +28,18 @@ public record CalorieTarget(double bmr, double tdee, double deficit, double unro
     public double expectedWeeklyLossKg() {
         return Rounding.toHundredths(exactWeeklyLossKg());
     }
+
+    /** PROG-04b: the target moved by accepted check-in changes, raised to the floor when it would go below it. */
+    public CalorieTarget adjustedBy(int kcalChange, int floorKcal) {
+        if (kcalChange == 0) {
+            return this;
+        }
+        double adjusted = unroundedTargetKcal + kcalChange;
+        if (adjusted >= floorKcal) {
+            return new CalorieTarget(bmr, tdee, deficit, adjusted, flags);
+        }
+        Set<CalorieFlag> withFloor = EnumSet.of(CalorieFlag.FLOOR_APPLIED);
+        withFloor.addAll(flags);
+        return new CalorieTarget(bmr, tdee, deficit, floorKcal, withFloor);
+    }
 }

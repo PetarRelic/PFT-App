@@ -205,6 +205,7 @@
   "nav": {
     "today": "Danas",
     "plan": "Plan",
+    "progress": "Napredak",
     "profile": "Profil"
   },
   "today": {
@@ -379,6 +380,125 @@
       "open": "Još nije završen",
       "continue": "Nastavi",
       "discard": "Odbaci"
+    }
+  },
+  "progress": {
+    "average": "Prosek 7 dana",
+    "log": "Upiši",
+    "range": {
+      "label": "Raspon grafika",
+      "FOUR_WEEKS": "4N",
+      "THREE_MONTHS": "3M",
+      "ALL": "Sve"
+    },
+    "chart": {
+      "label": "Kretanje težine od {{from}} do {{to}}: prosek 7 dana od {{first}} kg do {{last}} kg, cilj {{goal}} kg",
+      "goalBelow": "Cilj {{goal}} kg, ispod ovog prikaza",
+      "goal": "Cilj {{goal}} kg"
+    },
+    "empty": "Upiši težinu nekoliko jutara da vidiš kretanje.",
+    "tiles": {
+      "sinceStart": "Od početka",
+      "rate": "Tempo",
+      "waist": "Struk",
+      "perWeek": "{{value}} kg/ned",
+      "needWeighIns": "Potrebno više merenja",
+      "notLogged": "Još nije upisano"
+    },
+    "waistCard": {
+      "title": "Izmeri struk ove nedelje",
+      "howTo": "Ujutru pre jela izmeri obim stomaka u visini pupka, opušteno, sa trakom vodoravno.",
+      "action": "Upiši struk"
+    },
+    "form": {
+      "title": "Upiši dan",
+      "date": "Datum",
+      "weight": "Težina",
+      "waist": "Struk",
+      "waistHint": "Ujutru, pre jela, u visini pupka",
+      "steps": "Koraci",
+      "delete": "Obriši ovaj dan",
+      "range": "Unesi od {{min}} do {{max}}.",
+      "nothing": "Unesi bar jednu vrednost.",
+      "tooOld": "Možeš upisati danas i 30 dana unazad."
+    },
+    "checkIn": {
+      "eyebrow": "Nedeljna provera, {{from}} do {{to}}",
+      "accept": "Prihvati",
+      "notNow": "Ne sada",
+      "accepted": "Novi cilj sačuvan: {{kcal}} kcal dnevno.",
+      "acceptedSteps": "Novi cilj koraka sačuvan: {{steps}} koraka dnevno.",
+      "dismissed": "Ne sada. Ako i dalje važi, videćeš ga ponovo sledeće nedelje.",
+      "waiting": "Daj novom cilju dve nedelje pre sledeće promene.",
+      "noChange": "Tvoj cilj od {{kcal}} kcal ostaje isti.",
+      "newWeight": "Ciljevi su prilagođeni novoj težini od {{kg}} kg: {{kcal}} kcal dnevno.",
+      "INSUFFICIENT_DATA": {
+        "title": "Za proveru je potrebno više merenja",
+        "body": "Meri se bar 4 jutra svake nedelje. Jednoj od poslednje 3 nedelje fali još {{count}} merenja."
+      },
+      "GOAL_REACHED": {
+        "title": "Stigao si do cilja",
+        "body": "Postavi novi cilj u Profilu da nastaviš."
+      },
+      "TOO_FAST": {
+        "title": "Gubiš više od 1% nedeljno",
+        "body": "Jedi 100 kcal više: {{kcal}} kcal dnevno."
+      },
+      "RECOMPOSITION": {
+        "title": "Verovatno gubiš mast i dobijaš mišiće",
+        "body": "Struk ti se smanjio dok je vaga stajala, pa kalorije ostaju iste."
+      },
+      "LOG_FOOD_FIRST": {
+        "title": "Prvo upisuj hranu nedelju dana",
+        "body": "Vaga stoji već 2 nedelje. Pre promene kalorija aplikacija mora da zna šta stvarno jedeš. Upisivanje hrane stiže sa obrocima."
+      },
+      "TOO_SLOW": {
+        "title": "Vaga stoji već 2 nedelje",
+        "body": "Jedi 100 kcal manje: {{kcal}} kcal dnevno."
+      },
+      "FLOOR_REACHED": {
+        "title": "Vaga stoji već 2 nedelje",
+        "body": "Kalorije su na bezbednom minimumu, pa umesto toga hodaj više: {{steps}} koraka dnevno."
+      },
+      "SLOW_BUT_OK": {
+        "title": "Sporo, ali po planu",
+        "body": "Gubiš {{rate}}% nedeljno."
+      },
+      "ON_TRACK": {
+        "title": "Po planu, {{rate}}% nedeljno",
+        "titleNoRate": "Bez promene ove nedelje"
+      }
+    },
+    "week": {
+      "title": "Nedelja od {{from}} do {{to}}",
+      "previous": "Prethodna nedelja",
+      "next": "Sledeća nedelja",
+      "weight": "Promena težine",
+      "notEnough": "Nedovoljno merenja",
+      "sessions": "Odrađeni treninzi",
+      "sessionsValue": "{{done}} od {{planned}}",
+      "ownWorkouts": "Sopstveni treninzi",
+      "withinTarget": "Dani unutar 10% cilja",
+      "comingWithMeals": "Stiže sa upisivanjem obroka",
+      "steps": "Koraci",
+      "stepsValue": "{{steps}} dnevno ({{days}} dana)",
+      "noSteps": "Nije upisano",
+      "waist": "Struk",
+      "topSets": "Najbolje serije",
+      "trend": {
+        "UP": "više",
+        "SAME": "isto",
+        "DOWN": "manje",
+        "NEW": "prvi put"
+      }
+    },
+    "today": {
+      "title": "Težina i koraci",
+      "weight": "Težina danas",
+      "logWeight": "Upiši težinu",
+      "steps": "{{steps}} od {{target}} koraka",
+      "noSteps": "Koraci: {{target}} dnevno",
+      "edit": "Izmeni danas"
     }
   }
 }
