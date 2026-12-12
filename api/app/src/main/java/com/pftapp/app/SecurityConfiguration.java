@@ -4,6 +4,7 @@ import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import com.pftapp.adapters.security.JwtAccessTokenIssuer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -27,7 +28,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.util.List;
 
-/** AUT-1, AUT-5: every endpoint except health and /api/auth/* needs a valid access token. */
+/** AUT-1, AUT-5: every endpoint except health, /api/auth/* and step sync needs a valid access token. */
 @Configuration(proxyBeanMethods = false)
 class SecurityConfiguration {
 
@@ -54,7 +55,22 @@ class SecurityConfiguration {
         return decoder;
     }
 
+    /**
+     * SYNC-04a: phones send steps with a step sync key, which the controller checks. This chain has no access
+     * tokens, cookies or CORS, so the key works only here and web pages cannot call it.
+     */
     @Bean
+    @Order(1)
+    SecurityFilterChain stepSyncSecurity(HttpSecurity http) throws Exception {
+        http.securityMatcher("/api/sync/**")
+                .csrf(csrf -> csrf.disable())
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(requests -> requests.anyRequest().permitAll());
+        return http.build();
+    }
+
+    @Bean
+    @Order(2)
     SecurityFilterChain apiSecurity(HttpSecurity http) throws Exception {
         AuthenticationEntryPoint unauthorized = (request, response, exception) -> {
             response.setStatus(401);

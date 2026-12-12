@@ -18,6 +18,7 @@ import com.pftapp.application.privacy.ExportedMyMeal;
 import com.pftapp.application.privacy.UserDataExport;
 import com.pftapp.application.progress.PlanChange;
 import com.pftapp.application.progress.PlanChangeKind;
+import com.pftapp.application.stepsync.StepSyncKeyView;
 import com.pftapp.domain.food.MealType;
 import com.pftapp.domain.onboarding.Answers;
 import com.pftapp.domain.onboarding.HealthChoice;
@@ -49,7 +50,8 @@ public record ExportResponse(
         List<PlanChangeEntry> planChanges,
         List<FoodEntryResponse> foodEntries,
         List<MyMealEntry> myMeals,
-        List<MealTemplateResponse> mealTemplates) {
+        List<MealTemplateResponse> mealTemplates,
+        StepSyncKeyEntry stepSyncKey) {
 
     static final int FORMAT_VERSION = 1;
 
@@ -67,7 +69,17 @@ public record ExportResponse(
                 export.planChanges().stream().map(PlanChangeEntry::from).toList(),
                 export.foodEntries().stream().map(FoodEntryResponse::from).toList(),
                 export.myMeals().stream().map(MyMealEntry::from).toList(),
-                export.mealTemplates().stream().map(MealTemplateResponse::from).toList());
+                export.mealTemplates().stream().map(MealTemplateResponse::from).toList(),
+                export.stepSyncKey().map(StepSyncKeyEntry::from).orElse(null));
+    }
+
+    /** PRIV-01j: when my step sync key was made and last used, never the key or its hash. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record StepSyncKeyEntry(Instant createdAt, Instant lastUsedAt) {
+
+        static StepSyncKeyEntry from(StepSyncKeyView key) {
+            return new StepSyncKeyEntry(key.createdAt(), key.lastUsedAt().orElse(null));
+        }
     }
 
     /** Every onboarding answer; a step not answered yet is left out. */

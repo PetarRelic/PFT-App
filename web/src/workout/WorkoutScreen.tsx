@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PftApi } from '../api/apiClient';
 import type { ExerciseItem, Workout } from '../api/gymTypes';
+import { Sheet } from '../meals/Sheet';
 import { Button } from '../ui/Button';
 import { CopyPicker } from './CopyPicker';
 import {
@@ -50,6 +51,7 @@ export function WorkoutScreen({ initial, sync, api, onClose, now = () => new Dat
   const [panel, setPanel] = useState<Panel>('none');
   const [checked, setChecked] = useState(false);
   const [finished, setFinished] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const snapshot = useSyncSnapshot(sync);
   const status = snapshot.saved.has(draft.id) ? 'saved' : snapshot.workouts.find((workout) => workout.draft.id === draft.id)?.state;
   const own = draft.sessionType === undefined;
@@ -93,6 +95,15 @@ export function WorkoutScreen({ initial, sync, api, onClose, now = () => new Dat
   async function discard() {
     await sync.discard(draft.id);
     onClose();
+  }
+
+  /** WRK-7: nothing changed since the screen opened means nothing to decide. */
+  function back() {
+    if (draft === initial) {
+      onClose();
+    } else {
+      setLeaving(true);
+    }
   }
 
   if (finished) {
@@ -152,7 +163,7 @@ export function WorkoutScreen({ initial, sync, api, onClose, now = () => new Dat
         <button
           type="button"
           aria-label={t('gym.workout.back')}
-          onClick={onClose}
+          onClick={back}
           className="flex size-11 shrink-0 items-center justify-center rounded-pill border border-line bg-surface text-lg"
         >
           ←
@@ -241,7 +252,25 @@ export function WorkoutScreen({ initial, sync, api, onClose, now = () => new Dat
           </div>
         </>
       )}
+      {leaving && <LeaveQuestion onKeep={onClose} onDiscard={() => void discard()} onStay={() => setLeaving(false)} />}
     </section>
+  );
+}
+
+/** WRK-7: Back on a changed workout asks whether to keep it on the phone for later or discard it. */
+function LeaveQuestion({ onKeep, onDiscard, onStay }: { onKeep: () => void; onDiscard: () => void; onStay: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <Sheet title={t('gym.local.leaveTitle')} onClose={onStay}>
+      <div className="flex gap-2">
+        <Button className="flex-1" onClick={onKeep}>
+          {t('gym.local.keepForLater')}
+        </Button>
+        <Button variant="secondary" className="flex-1" onClick={onDiscard}>
+          {t('gym.local.leaveDiscard')}
+        </Button>
+      </div>
+    </Sheet>
   );
 }
 

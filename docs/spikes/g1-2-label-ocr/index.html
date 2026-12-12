@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Label reading test</title>
+<style>
+/* G1-2 spike page. Throwaway: open it in Chrome or Edge on the PC, no server needed.
+   Reads label photos with Tesseract.js (from the jsDelivr CDN, spike only; the app will serve its own copy, SCN-2)
+   and checks barcodes on Open Food Facts. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111312);--ink:light-dark(#141614,#eef0ee);--muted:light-dark(#5b625c,#a3aba4);--line:light-dark(#d9ddd9,#2e332f);--panel:light-dark(#f4f6f4,#1a1d1b);--good:light-dark(#0b7a3b,#5fd08f);--bad:light-dark(#b3261e,#ff8a80);--accent:light-dark(#0b5cd5,#7fb0ff)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:28px max(4vw,16px) 64px}
+h1{font-size:34px;line-height:1.1;margin:0 0 8px;letter-spacing:-.02em}
+h2{font-size:20px;margin:0}
+p{margin:0 0 12px;max-width:70ch}
+.muted{color:var(--muted)}
+.tally{display:grid;grid-template-columns:repeat(auto-fit,minmax(11em,1fr));gap:12px;margin:20px 0}
+.tally div{border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.tally b{display:block;font-size:30px;font-variant-numeric:tabular-nums}
+.pick{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:16px;border:2px dashed var(--line);border-radius:12px;margin-bottom:20px}
+button,.pick label{font:inherit;min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer}
+button.ghost{background:transparent;color:var(--accent)}
+button:disabled{opacity:.5;cursor:default}
+input[type=file]{display:none}
+.card{border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px;display:grid;grid-template-columns:200px minmax(0,1fr);gap:16px}
+.card img{width:100%;border-radius:8px;border:1px solid var(--line)}
+.head{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;margin-bottom:8px}
+.status{font-size:14px;color:var(--muted)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+th{font-weight:600;font-size:14px;color:var(--muted)}
+td input{font:inherit;width:7em;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+td input.changed{border-color:var(--bad)}
+.ok{color:var(--good)}.no{color:var(--bad)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.row input{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:6px;width:13em;background:var(--bg);color:var(--ink)}
+details{margin-top:10px;font-size:14px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--panel);padding:10px;border-radius:8px}
+@media(max-width:640px){.card{grid-template-columns:1fr}.card img{max-height:220px;object-fit:contain}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Label reading test</h1>
+  <p>Pick photos of nutrition tables. Each one is read on this computer; the photo is not uploaded anywhere. Fix any wrong number in the "Correct value" column, then type the product's barcode and press "Check on Open Food Facts".</p>
+  <p class="muted">Tip: crop each photo to just the table before picking it. The first read downloads the reading files (about 15 MB) and takes longer.</p>
+
+  <div class="tally" id="tally"></div>
+
+  <div class="pick">
+    <label for="photos">Pick label photos</label>
+    <input id="photos" type="file" accept="image/*" multiple>
+    <button class="ghost" id="export" type="button" disabled>Save results file</button>
+    <span class="status" id="engine">Reader not loaded yet.</span>
+  </div>
+
+  <div id="cards"></div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<script src="label-parser.js"></script>
+<script>
+{
+  const LABELS = { energyKcal: 'Energy (kcal)', fat: 'Fat (g)', saturates: '…of which saturates (g)', carbs: 'Carbohydrate (g)', sugars: '…of which sugars (g)', fibre: 'Fibre (g)', protein: 'Protein (g)', salt: 'Salt (g)' };
+  const OFF_KEYS = { energyKcal: 'energy-kcal_100g', fat: 'fat_100g', carbs: 'carbohydrates_100g', protein: 'proteins_100g' };
+  const TARGET_CORRECTIONS = 1;
+  const results = [];
+  let workerPromise = null;
+
+  const byId = (id) => document.getElementById(id);
+  const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  function reader() {
+    if (!workerPromise) {
+      byId('engine').textContent = 'Loading the reader (first time only)…';
+      workerPromise = Tesseract.createWorker(['srp_latn', 'eng']).then((worker) => {
+        byId('engine').textContent = 'Reader ready (Serbian Latin + English).';
+        return worker;
+      }).catch((error) => {
+        byId('engine').textContent = 'The reader failed to load: ' + error;
+        workerPromise = null;
+        throw error;
+      });
+    }
+    return workerPromise;
+  }
+
+  function correctionsOf(result) {
+    return LabelParser.FIELDS.filter((field) => result.corrected[field] !== result.read[field]).length;
+  }
+
+  function renderTally() {
+    const read = results.filter((r) => r.read);
+    const good = read.filter((r) => correctionsOf(r) <= TARGET_CORRECTIONS).length;
+    const checked = results.filter((r) => r.off);
+    const offFull = checked.filter((r) => r.off.full).length;
+    byId('tally').innerHTML = [
+      ['Labels read', read.length],
+      ['Needed one fix or none', read.length ? `${good} of ${read.length}` : '–'],
+      ['Barcodes found with full values', checked.length ? `${offFull} of ${checked.length}` : '–'],
+    ].map(([label, value]) => `<div>${label}<b>${value}</b></div>`).join('');
+    byId('export').disabled = read.length === 0;
+  }
+
+  function formatValue(value) {
+    return value === null ? '' : String(value).replace('.', ',');
+  }
+
+  function parseInput(text) {
+    const trimmed = text.trim();
+    return trimmed === '' ? null : Number(trimmed.replace(',', '.'));
+  }
+
+  function renderTable(result) {
+    const rows = LabelParser.FIELDS.map((field) => {
+      const found = result.read[field] !== null;
+      return `<tr><td>${LABELS[field]}</td>
+        <td class="${found ? 'ok' : 'no'}">${found ? formatValue(result.read[field]) : 'not found'}</td>
+        <td><input inputmode="decimal" data-field="${field}" value="${formatValue(result.corrected[field])}" aria-label="Correct value for ${LABELS[field]}"></td></tr>`;
+    }).join('');
+    return `<div class="scroll"><table><thead><tr><th>Per 100 g</th><th>Read</th><th>Correct value</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  }
+
+  function renderCard(result) {
+    const card = result.element;
+    const corrections = result.read ? correctionsOf(result) : 0;
+    const verdict = result.read
+      ? `<span class="${corrections <= TARGET_CORRECTIONS ? 'ok' : 'no'}">${corrections} ${corrections === 1 ? 'fix' : 'fixes'}</span>`
+      : '';
+    card.querySelector('.body').innerHTML = `
+      <div class="head"><h2>${escapeHtml(result.name)}</h2>${verdict}<span class="status">${escapeHtml(result.status)}</span></div>
+      ${result.read ? renderTable(result) : ''}
+      <div class="row">
+        <input data-barcode placeholder="Barcode, e.g. 8600…" inputmode="numeric" value="${escapeHtml(result.barcode)}" aria-label="Barcode">
+        <button type="button" data-lookup>Check on Open Food Facts</button>
+      </div>
+      <p class="status" data-offline>${escapeHtml(result.offText)}</p>
+      ${result.text ? `<details><summary>Text the reader saw</summary><pre>${escapeHtml(result.text)}</pre></details>` : ''}`;
+    card.querySelectorAll('td input').forEach((input) => input.addEventListener('change', () => {
+      result.corrected[input.dataset.field] = parseInput(input.value);
+      renderCard(result);
+      renderTally();
+    }));
+    card.querySelector('[data-barcode]').addEventListener('input', (event) => { result.barcode = event.target.value.trim(); });
+    card.querySelector('[data-lookup]').addEventListener('click', () => lookUp(result));
+  }
+
+  async function lookUp(result) {
+    if (!/^\d{8,14}$/.test(result.barcode)) {
+      result.offText = 'A barcode has 8 to 14 digits.';
+      return renderCard(result);
+    }
+    result.offText = 'Checking…';
+    renderCard(result);
+    try {
+      const url = `https://world.openfoodfacts.org/api/v2/product/${result.barcode}.json?fields=product_name,nutriments`;
+      const response = await fetch(url);
+      const data = await response.json();
+      if (data.status !== 1) {
+        result.off = { found: false, full: false };
+        result.offText = 'Not in Open Food Facts.';
+      } else {
+        const nutriments = data.product.nutriments || {};
+        const missing = Object.keys(OFF_KEYS).filter((field) => typeof nutriments[OFF_KEYS[field]] !== 'number');
+        result.off = { found: true, full: missing.length === 0, name: data.product.product_name || '', missing };
+        result.offText = `Found: ${result.off.name || 'no name'}. ` + (missing.length ? `Missing: ${missing.map((f) => LABELS[f]).join(', ')}.` : 'Has energy, fat, carbohydrate and protein.');
+      }
+    } catch (error) {
+      result.offText = 'Could not reach Open Food Facts: ' + error.message;
+    }
+    renderCard(result);
+    renderTally();
+  }
+
+  // Tesseract reads small print better when the table is large, so small photos are enlarged and greyed first.
+  const MIN_WIDTH = 2000;
+  async function prepared(file) {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.max(1, MIN_WIDTH / bitmap.width);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    const context = canvas.getContext('2d');
+    context.filter = 'grayscale(1) contrast(1.3)';
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    return canvas;
+  }
+
+  async function readPhoto(result, file) {
+    const started = performance.now();
+    try {
+      const worker = await reader();
+      result.status = 'Reading…';
+      renderCard(result);
+      const { data } = await worker.recognize(await prepared(file));
+      const parsed = LabelParser.parseLabel(data.text);
+      result.text = data.text;
+      result.read = parsed.values;
+      result.corrected = { ...parsed.values };
+      result.seconds = Math.round((performance.now() - started) / 100) / 10;
+      result.status = `Read in ${result.seconds} s, ${parsed.foundCount} of 8 values found.`;
+    } catch (error) {
+      result.status = 'Reading failed: ' + error;
+    }
+    renderCard(result);
+    renderTally();
+  }
+
+  async function addPhotos(files) {
+    for (const file of files) {
+      const element = document.createElement('section');
+      element.className = 'card';
+      element.innerHTML = `<img alt="Label photo ${escapeHtml(file.name)}" src="${URL.createObjectURL(file)}"><div class="body"></div>`;
+      byId('cards').append(element);
+      const result = { name: file.name, file, element, status: 'Waiting…', read: null, corrected: null, text: '', barcode: '', off: null, offText: '' };
+      results.push(result);
+      renderCard(result);
+    }
+    for (const result of results.filter((r) => r.status === 'Waiting…')) {
+      await readPhoto(result, result.file);
+    }
+  }
+
+  function exportResults() {
+    const rows = results.filter((r) => r.read).map((r) => ({
+      photo: r.name, seconds: r.seconds, fixes: correctionsOf(r), read: r.read, correct: r.corrected,
+      barcode: r.barcode || null, openFoodFacts: r.off, readerText: r.text,
+    }));
+    const blob = new Blob([JSON.stringify({ test: 'G1-2', savedAt: new Date().toISOString(), labels: rows }, null, 2)], { type: 'application/json' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = 'g1-2-results.json';
+    link.click();
+  }
+
+  byId('photos').addEventListener('change', (event) => { addPhotos([...event.target.files]); event.target.value = ''; });
+  byId('export').addEventListener('click', exportResults);
+  renderTally();
+}
+</script>
+</body>
+</html>

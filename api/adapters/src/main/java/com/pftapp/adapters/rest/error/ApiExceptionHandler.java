@@ -18,6 +18,10 @@ import com.pftapp.application.onboarding.StepMissingException;
 import com.pftapp.application.progress.LogInvalidException;
 import com.pftapp.application.progress.SuggestionClosedException;
 import com.pftapp.application.session.SessionExpiredException;
+import com.pftapp.application.stepsync.StepSyncKeyInvalidException;
+import com.pftapp.application.stepsync.SyncDateOutOfRangeException;
+import com.pftapp.application.stepsync.SyncRateLimitedException;
+import com.pftapp.application.stepsync.SyncStepsInvalidException;
 import com.pftapp.domain.gym.WorkoutProblem;
 import com.pftapp.domain.profile.FieldRange;
 import com.pftapp.domain.profile.ProfileField;
@@ -25,6 +29,8 @@ import com.pftapp.domain.profile.ValidationError;
 import com.pftapp.domain.profile.ValidationErrorCode;
 import com.pftapp.domain.progress.LogField;
 import com.pftapp.domain.progress.LogProblem;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -39,6 +45,8 @@ import java.util.Optional;
 /** Turns use case exceptions into the contract's problem responses. */
 @RestControllerAdvice
 public class ApiExceptionHandler {
+
+    private static final Logger LOG = LoggerFactory.getLogger(ApiExceptionHandler.class);
 
     @ExceptionHandler(InvalidInputException.class)
     ResponseEntity<ProblemResponse> invalidInput(InvalidInputException e) {
@@ -142,6 +150,37 @@ public class ApiExceptionHandler {
     @ExceptionHandler(MealItemNotFoundException.class)
     ResponseEntity<ProblemResponse> mealItemNotFound() {
         return problem(ApiErrorCode.NOT_FOUND, List.of());
+    }
+
+    /** SYNC-10, SYNC-11b: refused step syncs are logged with the reason only, never the key or the steps. */
+    @ExceptionHandler(StepSyncKeyInvalidException.class)
+    ResponseEntity<ProblemResponse> syncKeyInvalid() {
+        return refusedSync(ApiErrorCode.SYNC_KEY_INVALID);
+    }
+
+    @ExceptionHandler(SyncStepsInvalidException.class)
+    ResponseEntity<ProblemResponse> syncStepsInvalid() {
+        return refusedSync(ApiErrorCode.SYNC_STEPS_INVALID);
+    }
+
+    @ExceptionHandler(SyncDateOutOfRangeException.class)
+    ResponseEntity<ProblemResponse> syncDateOutOfRange() {
+        return refusedSync(ApiErrorCode.SYNC_DATE_OUT_OF_RANGE);
+    }
+
+    @ExceptionHandler(SyncRateLimitedException.class)
+    ResponseEntity<ProblemResponse> syncRateLimited(SyncRateLimitedException e) {
+        LOG.warn("Step sync refused: {}", ApiErrorCode.SYNC_RATE_LIMITED);
+        long seconds = Math.max(1, e.retryAfter().toSeconds());
+        return ResponseEntity.status(ApiErrorCode.SYNC_RATE_LIMITED.status())
+                .header(HttpHeaders.RETRY_AFTER, Long.toString(seconds))
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(ProblemResponse.of(ApiErrorCode.SYNC_RATE_LIMITED, List.of()));
+    }
+
+    private static ResponseEntity<ProblemResponse> refusedSync(ApiErrorCode code) {
+        LOG.warn("Step sync refused: {}", code);
+        return problem(code, List.of());
     }
 
     private static ResponseEntity<ProblemResponse> problem(ApiErrorCode code, List<FieldErrorResponse> errors) {

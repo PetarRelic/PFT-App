@@ -23,3 +23,4 @@ export function prefetchScreens() {
   Object.values(loaders).forEach((load) => void load());
 }
 export const PrivacyPage = lazy(() => import('../privacy/PrivacyPage').then((module) => ({ default: module.PrivacyPage })));
+export const StepSyncGuide = lazy(() => import('../stepsync/StepSyncGuide').then((module) => ({ default: module.StepSyncGuide })));

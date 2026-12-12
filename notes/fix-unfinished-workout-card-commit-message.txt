@@ -1,0 +1,7 @@
+Workout: ask on Back, label unsaved corrections (WRK-7, WRK-8)
+
+Back on a changed workout now asks "Keep for later" or "Discard", so an
+own workout that was never finished no longer lingers on Today without
+you choosing it. A kept correction of an already saved workout shows
+"Changes not saved" with "Continue editing" / "Discard changes" instead
+of "Not finished yet".

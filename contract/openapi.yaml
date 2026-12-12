@@ -6,7 +6,7 @@ info:
     API of the PFT App. This file is written before the controllers (contract first).
     Specs: docs/specs/skeleton.md (SKL), docs/specs/accounts-onboarding.md (ACC, AUT, PRF, ONB)
     docs/specs/gym.md (GYM, CAT, WRK), docs/specs/progress.md (PROG, LOG, CHK) and docs/specs/product-spec.md. Errors use RFC 9457 problem details with a `code`.
-    Every endpoint except health and /api/auth/* needs a bearer access token (AUT-5).
+    Every endpoint except health, /api/auth/* and /api/sync/steps (step sync key, docs/specs/step-sync.md) needs a bearer access token (AUT-5).
 servers:
   - url: http://localhost:8080
     description: Local
@@ -179,6 +179,101 @@ paths:
                 $ref: "#/components/schemas/DataExport"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /api/me/step-sync-key:
+    get:
+      operationId: getStepSyncKey
+      summary: Whether I have a step sync key, when it was made and when it last sent steps (UI-11)
+      tags: [stepSync]
+      responses:
+        "200":
+          description: The key's status. Never the key itself.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StepSyncKeyStatus"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      operationId: createStepSyncKey
+      summary: Makes a new step sync key and stops the old one (SYNC-01, SYNC-02, SYNC-03)
+      description: The key is in this answer only (Cache-Control no-store); the API keeps only its SHA-256 hash.
+      tags: [stepSync]
+      responses:
+        "201":
+          description: The new key, shown once.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [key, createdAt]
+                properties:
+                  key: { type: string, pattern: "^pft_steps_[A-Za-z0-9_-]{43}$" }
+                  createdAt: { type: string, format: date-time }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    delete:
+      operationId: revokeStepSyncKey
+      summary: Revokes my step sync key at once (SYNC-04)
+      tags: [stepSync]
+      responses:
+        "204":
+          description: Revoked, or there was no key.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/sync/steps:
+    post:
+      security:
+        - stepSyncKey: []
+      operationId: syncSteps
+      summary: A phone sends one day's steps with a step sync key (SYNC-05 to SYNC-11)
+      description: >
+        Replaces that day's steps and keeps its weight and waist (SYNC-08). Without date, the day is today in
+        Serbian time (SYNC-06). Sends no CORS headers. At most 30 requests per key per hour (SYNC-11).
+      tags: [stepSync]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [steps]
+              properties:
+                steps:
+                  description: 0 to 100,000; a decimal is rounded and a numeric text is accepted (SYNC-09).
+                  oneOf:
+                    - { type: number }
+                    - { type: string }
+                date: { type: string, format: date, description: Today or up to 30 days back (SYNC-07). }
+            example: { steps: 8123 }
+      responses:
+        "200":
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [date, steps]
+                properties:
+                  date: { type: string, format: date }
+                  steps: { type: integer }
+        "400":
+          description: SYNC_STEPS_INVALID or SYNC_DATE_OUT_OF_RANGE.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: SYNC_KEY_INVALID, for a missing, unknown, revoked or replaced key (SYNC-10).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: SYNC_RATE_LIMITED, with Retry-After in seconds.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
   /api/me/deletion:
     post:
       operationId: deleteAccount
@@ -1129,6 +1224,10 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: Access token from sign-up, login or refresh, valid for 15 minutes (AUT-1).
+    stepSyncKey:
+      type: http
+      scheme: bearer
+      description: A personal step sync key (pft_steps_...) from Profile; works only on /api/sync/steps (SYNC-04a).
   parameters:
     RefreshCookie:
       name: pft_refresh
@@ -1216,6 +1315,13 @@ components:
           schema:
             $ref: "#/components/schemas/Problem"
   schemas:
+    StepSyncKeyStatus:
+      type: object
+      required: [exists]
+      properties:
+        exists: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        lastUsedAt: { type: string, format: date-time, description: Left out until the first sync. }
     DataExport:
       type: object
       description: PRIV-01c. Keys are English in both languages; choices use the API's enum names (PRIV-01g).
@@ -1257,6 +1363,12 @@ components:
         workouts: { type: array, items: { type: object } }
         dailyLogs: { type: array, items: { type: object } }
         planChanges: { type: array, items: { type: object } }
+        stepSyncKey:
+          type: object
+          description: PRIV-01j. Left out without a key; never the key or its hash.
+          properties:
+            createdAt: { type: string, format: date-time }
+            lastUsedAt: { type: string, format: date-time }
         foodEntries: { type: array, items: { type: object } }
         myMeals:
           type: array
@@ -1290,7 +1402,7 @@ components:
           type: string
         code:
           type: string
-          enum: [INVALID_INPUT, EMAIL_TAKEN, BAD_CREDENTIALS, TOO_MANY_ATTEMPTS, SESSION_EXPIRED, UNAUTHORIZED, CONFIRMATION_MISMATCH, STEP_MISSING, RULE_VIOLATION, SCHEDULE_CONFLICT, WORKOUT_INVALID, WORKOUT_LOCKED, NOT_FOUND, LOG_INVALID, SUGGESTION_CLOSED, MEAL_INVALID]
+          enum: [INVALID_INPUT, EMAIL_TAKEN, BAD_CREDENTIALS, TOO_MANY_ATTEMPTS, SESSION_EXPIRED, UNAUTHORIZED, CONFIRMATION_MISMATCH, STEP_MISSING, RULE_VIOLATION, SCHEDULE_CONFLICT, WORKOUT_INVALID, WORKOUT_LOCKED, NOT_FOUND, LOG_INVALID, SUGGESTION_CLOSED, MEAL_INVALID, SYNC_KEY_INVALID, SYNC_STEPS_INVALID, SYNC_DATE_OUT_OF_RANGE, SYNC_RATE_LIMITED]
         errors:
           type: array
           items:

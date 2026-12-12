@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useState, type ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ApiStatus } from '../api/health';
 import type { PftApi } from '../api/apiClient';
@@ -8,9 +8,10 @@ import { AuthScreen } from '../auth/AuthScreen';
 import { offlineApi, rememberingApi } from '../offline/offlineApi';
 import { memoryTodayCache, type TodayCache, type TodaySnapshot } from '../offline/todayCache';
 import { ApiStatusBadge } from '../shell/ApiStatusBadge';
+import { GUIDE_PATH } from '../stepsync/stepSyncText';
 import type { LocalWorkoutStore } from '../workout/localWorkouts';
 import { Home } from './Home';
-import { PrivacyPage, Questionnaire } from './lazyScreens';
+import { PrivacyPage, Questionnaire, StepSyncGuide } from './lazyScreens';
 
 type View =
   | { kind: 'starting' }
@@ -25,19 +26,24 @@ interface AppProps {
   /** Where the last Today data is kept to open offline (PWA-5, PWA-6). */
   todayCache?: TodayCache;
   isOnline?: () => boolean;
-  /** The address path; /privacy opens the privacy notice without a session (PRIV-02b). */
+  /** The address path; /privacy and the step sync guide open without a session (PRIV-02b, SYNC-13). */
   path?: string;
 }
 
-const PRIVACY_PATH = '/privacy';
+/** Pages anyone can open without a session. */
+const PUBLIC_PAGES: Record<string, ComponentType> = {
+  '/privacy': PrivacyPage,
+  [GUIDE_PATH]: StepSyncGuide,
+};
 
-/** The privacy notice at /privacy (PRIV-02b), otherwise the app for the current session. */
+/** The privacy notice (PRIV-02b) and the step sync guide (SYNC-13), otherwise the app for the current session. */
 export function App({ path = window.location.pathname, ...props }: AppProps) {
   const { t } = useTranslation();
-  if (path === PRIVACY_PATH) {
+  const PublicPage = PUBLIC_PAGES[path];
+  if (PublicPage) {
     return (
       <Suspense fallback={<p className="text-muted">{t('common.loading')}</p>}>
-        <PrivacyPage />
+        <PublicPage />
       </Suspense>
     );
   }

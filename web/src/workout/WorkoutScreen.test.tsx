@@ -276,3 +276,56 @@ describe('WorkoutScreen: lists', () => {
   });
 });
 
+
+describe('WorkoutScreen: leaving with Back (WRK-7)', () => {
+  const own = startOwn('w-2', '2026-12-01');
+
+  async function changeTheDate() {
+    await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Date' }), '2026-11-29');
+  }
+
+  it('leaves without asking when nothing was changed, and keeps nothing', async () => {
+    const { store, onClose } = setUp(own);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Back' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(onClose).toHaveBeenCalled();
+    expect(await store.all(OWNER)).toEqual([]);
+  });
+
+  it('asks before leaving a changed workout, and Keep for later keeps it on the phone', async () => {
+    const { store, onClose } = setUp(own);
+    await changeTheDate();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+    const question = await screen.findByRole('dialog', { name: 'Leave this workout?' });
+    await userEvent.click(within(question).getByRole('button', { name: 'Keep for later' }));
+
+    expect(onClose).toHaveBeenCalled();
+    expect(await store.all(OWNER)).toEqual([expect.objectContaining({ state: 'open', draft: expect.objectContaining({ id: 'w-2', date: '2026-11-29' }) })]);
+  });
+
+  it('Discard removes the changed workout from the phone', async () => {
+    const { store, onClose } = setUp(own);
+    await changeTheDate();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Discard' }));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(await store.all(OWNER)).toEqual([]);
+  });
+
+  it('closing the question stays in the workout', async () => {
+    const { onClose } = setUp(own);
+    await changeTheDate();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Close' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole('heading', { name: 'Own workout' })).toBeInTheDocument();
+  });
+});

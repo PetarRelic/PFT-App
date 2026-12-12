@@ -432,7 +432,13 @@
       "title": "Na ovom telefonu",
       "open": "Još nije završen",
       "continue": "Nastavi",
-      "discard": "Odbaci"
+      "discard": "Odbaci",
+      "changesNotSaved": "Izmene nisu sačuvane",
+      "continueEditing": "Nastavi izmene",
+      "discardChanges": "Odbaci izmene",
+      "leaveTitle": "Napustiti trening?",
+      "keepForLater": "Sačuvaj za kasnije",
+      "leaveDiscard": "Odbaci"
     }
   },
   "progress": {
@@ -712,6 +718,63 @@
     "trackers": {
       "title": "Bez reklama i praćenja",
       "body": "Aplikacija nema reklame, analitiku ni alate za praćenje trećih strana. Ne učitava ništa sa drugih sajtova, a tvoj pregledač dobija uputstvo da odbije sve što to pokuša."
+    },
+    "stepSync": {
+      "title": "Sinhronizacija koraka sa iPhone-a",
+      "body": "Ako podesiš sinhronizaciju koraka, aplikacija Shortcuts na tvom iPhone-u šalje jedan broj dnevno, broj koraka, aplikaciji sa tvojim privatnim ključem. Ništa drugo iz aplikacije Zdravlje se ne čita niti šalje. Ključ možeš opozvati u Profilu kad god želiš."
+    }
+  },
+  "stepSync": {
+    "card": {
+      "title": "Sinhronizacija koraka",
+      "intro": "Upisuj korake iz iPhone aplikacije Zdravlje svake večeri, automatski.",
+      "create": "Napravi ključ za korake",
+      "lastSyncNever": "Poslednja sinhronizacija: nikad",
+      "lastSyncToday": "Poslednja sinhronizacija: danas, {{time}}",
+      "lastSyncYesterday": "Poslednja sinhronizacija: juče, {{time}}",
+      "lastSyncDate": "Poslednja sinhronizacija: {{date}}, {{time}}",
+      "guide": "Podešavanje na iPhone-u",
+      "newKey": "Napravi novi ključ",
+      "newKeyConfirm": "Stari ključ prestaje da radi. Prečici treba novi ključ.",
+      "newKeyYes": "Da, napravi novi ključ",
+      "revoke": "Opozovi",
+      "revokeConfirm": "Opozvati ključ? Prečica više neće slati korake.",
+      "revokeYes": "Da, opozovi"
+    },
+    "dialog": {
+      "title": "Tvoj ključ za korake",
+      "body": "Sačuvaj ga odmah u prečici. Radi tvoje bezbednosti ne možemo ga ponovo prikazati.",
+      "copy": "Kopiraj",
+      "copied": "Kopirano",
+      "openGuide": "Otvori uputstvo",
+      "done": "Gotovo"
+    },
+    "guide": {
+      "title": "Sinhronizacija koraka na iPhone-u",
+      "intro": "Tvoj iPhone može sam da šalje dnevne korake aplikaciji svake večeri, pomoću Apple-ove besplatne aplikacije Shortcuts (Prečice). Podešavanje traje oko 5 minuta i radi se jednom.",
+      "back": "Nazad u aplikaciju",
+      "addressLabel": "Adresa",
+      "headerLabel": "Naziv zaglavlja",
+      "copyAddress": "Kopiraj adresu",
+      "copyHeader": "Kopiraj naziv zaglavlja",
+      "stepsTitle": "Podešavanje",
+      "steps": {
+        "key": "U ovoj aplikaciji otvori Profil, Sinhronizacija koraka, dodirni \"Napravi ključ za korake\", pa \"Kopiraj\".",
+        "shortcut": "Otvori aplikaciju Shortcuts, dodirni + i nazovi novu prečicu \"PFT steps\".",
+        "find": "Dodaj akciju \"Find Health Samples\": Type Steps, Start Date is today, Group By Day, da bi zbir bio isti kao u aplikaciji Zdravlje.",
+        "sum": "Dodaj \"Calculate Statistics\": Sum od Health Samples.",
+        "send": "Dodaj \"Get Contents of URL\" sa adresom ispod. Show More: Method POST; dodaj zaglavlje (header) Authorization sa vrednošću Bearer, razmak i tvoj ključ; Request Body JSON sa poljem tipa Number po imenu steps, čija je vrednost Statistics.",
+        "test": "Dodirni ▶ da probaš i dozvoli pristup Zdravlju kad te pita. Odgovor prikazuje datum i tvoje korake; u ovoj aplikaciji ih vidiš za danas u Napredak, Upiši.",
+        "automation": "Otvori karticu Automation, dodirni +, izaberi Time of Day, podesi 23:00 i Daily, izaberi Run Immediately, isključi Notify When Run i izaberi \"PFT steps\"."
+      },
+      "backupTitle": "Opciono: jutarnja rezerva",
+      "backupBody": "Zdravlje ne može da se čita dok je iPhone zaključan, pa ponekad pokretanje u 23:00 ne uspe, a koraci posle 23:00 se ne računaju. Jutarnje pokretanje šalje konačan zbir za juče: dupliraj prečicu kao \"PFT steps yesterday\", u Find Health Samples podesi Start Date na juče, dodaj tekstualno polje date sa jučerašnjim datumom u formatu yyyy-MM-dd (Adjust Date, pa Format Date) i pokreći je automatizacijom Alarm, Is Stopped ili u 07:00.",
+      "troubleTitle": "Ako ne radi",
+      "trouble": {
+        "key": "\"This step sync key no longer works\": napravi novi ključ u Profilu i ponovo ga nalepi u zaglavlje.",
+        "slow": "Prva sinhronizacija posle mirne noći može da traje do jednog minuta dok se server budi. Ne menjaj vreme čekanja u prečici.",
+        "health": "Koraci ne stižu: proveri da Shortcuts sme da čita korake u Settings, Health, Data Access & Devices."
+      }
     }
   }
 }

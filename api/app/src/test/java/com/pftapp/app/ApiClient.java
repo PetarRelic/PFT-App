@@ -42,6 +42,20 @@ final class ApiClient {
         return send(request(path).DELETE());
     }
 
+    /** Like a phone's Shortcuts app: no session, only the given bearer value and an optional browser origin. */
+    HttpResponse<String> postFromPhone(String path, String bearer, String json, String origin) {
+        HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(json));
+        if (bearer != null) {
+            builder.header("Authorization", "Bearer " + bearer);
+        }
+        if (origin != null) {
+            builder.header("Origin", origin);
+        }
+        return send(builder);
+    }
+
     HttpResponse<String> signUp(String email, String password) {
         return post("/api/auth/sign-up", credentials(email, password));
     }

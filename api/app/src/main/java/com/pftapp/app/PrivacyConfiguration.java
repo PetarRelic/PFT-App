@@ -14,6 +14,7 @@ import com.pftapp.application.privacy.ExportUserData;
 import com.pftapp.application.privacy.UserDataSources;
 import com.pftapp.application.progress.DailyLogStore;
 import com.pftapp.application.progress.PlanChangeStore;
+import com.pftapp.application.stepsync.StepSyncKeys;
 import com.pftapp.domain.food.FoodCatalogue;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -28,9 +29,9 @@ class PrivacyConfiguration {
     UserDataSources userDataSources(UserAccounts accounts, AnswersStore answers, TrainingScheduleStore schedules,
                                     OwnExerciseStore ownExercises, WorkoutStore workouts, DailyLogStore dailyLogs,
                                     PlanChangeStore planChanges, FoodEntryStore foodEntries, MyMealStore myMeals,
-                                    MealTemplateStore mealTemplates) {
+                                    MealTemplateStore mealTemplates, StepSyncKeys stepSyncKeys) {
         return new UserDataSources(accounts, answers, schedules, ownExercises, workouts, dailyLogs, planChanges,
-                foodEntries, myMeals, mealTemplates);
+                foodEntries, myMeals, mealTemplates, stepSyncKeys);
     }
 
     @Bean

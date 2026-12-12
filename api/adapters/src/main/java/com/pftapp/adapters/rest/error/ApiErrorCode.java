@@ -19,7 +19,11 @@ public enum ApiErrorCode {
     NOT_FOUND(HttpStatus.NOT_FOUND, "Not found"),
     LOG_INVALID(HttpStatus.UNPROCESSABLE_CONTENT, "The day's values are not allowed"),
     SUGGESTION_CLOSED(HttpStatus.CONFLICT, "This suggestion can no longer be answered"),
-    MEAL_INVALID(HttpStatus.UNPROCESSABLE_CONTENT, "The entry is not allowed");
+    MEAL_INVALID(HttpStatus.UNPROCESSABLE_CONTENT, "The entry is not allowed"),
+    SYNC_KEY_INVALID(HttpStatus.UNAUTHORIZED, "This step sync key no longer works. Make a new one in Profile."),
+    SYNC_STEPS_INVALID(HttpStatus.BAD_REQUEST, "Steps must be a number from 0 to 100,000"),
+    SYNC_DATE_OUT_OF_RANGE(HttpStatus.BAD_REQUEST, "The date must be today or up to 30 days back"),
+    SYNC_RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "Too many step syncs. Try again later");
 
     private final HttpStatus status;
     private final String title;

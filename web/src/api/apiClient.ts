@@ -23,6 +23,7 @@ import type {
   MyMealRequest,
   Recipe,
 } from './mealTypes';
+import type { NewStepSyncKey, StepSyncKeyStatus } from './stepSyncTypes';
 import type { ChartRange, CheckIn, DayLog, DayLogRequest, Progress, WeekSummary } from './progressTypes';
 import type {
   Account,
@@ -47,6 +48,9 @@ export interface PftApi {
   logOut(): Promise<void>;
   deleteAccount(confirmEmail: string): Promise<void>;
   exportMyData(): Promise<ExportFile>;
+  getStepSyncKey(): Promise<StepSyncKeyStatus>;
+  createStepSyncKey(): Promise<NewStepSyncKey>;
+  revokeStepSyncKey(): Promise<void>;
   getAccount(): Promise<Account>;
   getProfile(): Promise<ProfileAnswers>;
   saveBody(body: BodyData): Promise<ProfileAnswers>;
@@ -103,6 +107,9 @@ function fileNameOf(response: Response): string {
   const disposition = response.headers.get('Content-Disposition') ?? '';
   return /filename="([^"]+)"/.exec(disposition)?.[1] ?? EXPORT_FALLBACK_NAME;
 }
+
+/** SYNC-01 to SYNC-04: my step sync key in Profile. */
+const STEP_SYNC_KEY_PATH = '/api/me/step-sync-key';
 
 /** Workouts between two days (oldest first), or the latest ones (newest first). */
 export type WorkoutRange = { from: string; to: string } | { latest: number };
@@ -192,6 +199,9 @@ export function createApiClient(fetcher: typeof fetch = fetch.bind(globalThis)):
       accessToken = null;
     },
     exportMyData: () => download('/api/me/export'),
+    getStepSyncKey: () => send('GET', STEP_SYNC_KEY_PATH),
+    createStepSyncKey: () => send('POST', STEP_SYNC_KEY_PATH),
+    revokeStepSyncKey: () => send('DELETE', STEP_SYNC_KEY_PATH),
     getAccount: () => send('GET', '/api/me'),
     getProfile: () => send('GET', '/api/profile'),
     saveBody: (body) => send('PUT', '/api/profile/body', body),

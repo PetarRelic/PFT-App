@@ -24,6 +24,8 @@ export interface WorkoutDraft {
   sessionType?: SessionType;
   deload: boolean;
   exercises: DraftExercise[];
+  /** Set when a saved workout is opened to correct it (GYM-03h), so a kept copy reads as unsaved changes (WRK-8). */
+  correction?: true;
 }
 
 export interface DraftExercise {
@@ -103,7 +105,7 @@ export function editOf(saved: Workout, planned: PlannedExercise[], catalogue: Ex
       sets: logged.skipped ? base.sets : setsFrom(logged.sets, language, true),
     };
   });
-  return { id: saved.id, date: saved.date, sessionType: saved.sessionType, deload: saved.deload, exercises };
+  return { id: saved.id, date: saved.date, sessionType: saved.sessionType, deload: saved.deload, exercises, correction: true };
 }
 
 export function addExercise(draft: WorkoutDraft, item: ExerciseItem, lastResult: ExerciseResult | undefined, language: string): WorkoutDraft {

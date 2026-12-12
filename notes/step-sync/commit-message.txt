@@ -1,0 +1,10 @@
+Step sync: log daily steps from iPhone Health via Shortcuts
+
+- Spec docs/specs/step-sync.md (SYNC-01..14, DAT-12, PRIV-01j, PRIV-02d, UI-11, UI-12, E2E-27)
+- API: per-user step sync key (SHA-256 stored, one per user, revocable),
+  POST /api/sync/steps with its own security chain (no JWT, no CORS),
+  date optional (today in Belgrade), 30 days back, rounding, 30 requests/hour,
+  Flyway V6 step_sync_key, export section stepSyncKey, contract updated
+- Web: Profile "Step sync" card, one-time key dialog, setup guide at
+  /help/step-sync (EN + SR), privacy notice paragraph
+- v1.1 plan: step sync runs first, before M9

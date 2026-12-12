@@ -81,6 +81,8 @@ The rules spec is newer and more exact, so it wins in these three places. The pr
 - **WRK-4** Given an unsent workout, when the connection comes back, or when I open the app again with a connection, then it is sent without me doing anything, and the mark changes to "Saved". Closing the tab or reloading in between loses nothing.
 - **WRK-5** Given the server refuses a workout (for example a session date in the future), then it stays on the phone with the reason shown, and I can correct or discard it.
 - **WRK-6** Workouts belong to the user who logged them; another user's id gives `404` (NFR-04).
+- **WRK-7** Given I changed something in a workout and did not tap Finish, when I tap Back, then the app asks **Keep for later** or **Discard** (closing the question stays in the workout). Keep for later leaves it on the phone and Today offers to continue or discard it; Discard removes it from the phone. When nothing was changed since the workout screen opened, Back just leaves and asks nothing. (Petar, 12 Dec 2026: an own workout he never finished stayed on Today as "Not finished yet".)
+- **WRK-8** Given I started correcting a workout that is already saved (GYM-03h) and kept it for later, then Today shows it as **Changes not saved** with **Continue editing** and **Discard changes**, never as "Not finished yet". Discarding the changes leaves the saved workout exactly as it was.
 
 ## Progression and deload (GYM-04, PRG)
 
@@ -124,7 +126,7 @@ The screens follow the approved [workout mock-up](https://claude.ai/artifact/G5M
 
 - **UI-1** Today shows the workout card (GYM-02) above the targets card.
 - **UI-2** A new **Plan** tab shows Monday to Sunday with each day's session and a Move days control (GYM-06). A day can be opened to list its exercises with sets, target reps and suggested weight (GYM-01b). Earlier and later weeks can be shown too.
-- **UI-3** The **Workout** screen shows one exercise card at a time with its sets as rows (weight, reps, done tick), Swap, Skip, the optional RIR for the last set, and Finish. The sync mark (WRK-3, WRK-4) is visible at the top. The done tick only helps me keep my place: the numbers in each row are what is saved. Leaving with Back keeps the unfinished workout on the phone, and Today offers to continue or discard it. **\[ASSUMPTION\]**
+- **UI-3** The **Workout** screen shows one exercise card at a time with its sets as rows (weight, reps, done tick), Swap, Skip, the optional RIR for the last set, and Finish. The sync mark (WRK-3, WRK-4) is visible at the top. The done tick only helps me keep my place: the numbers in each row are what is saved. Leaving with Back follows WRK-7 and WRK-8. **\[ASSUMPTION\]**
 
 ## End-to-end check
 

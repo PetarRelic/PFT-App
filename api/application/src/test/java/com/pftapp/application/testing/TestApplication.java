@@ -34,6 +34,9 @@ import com.pftapp.application.progress.ShowWeek;
 import com.pftapp.application.session.LogOut;
 import com.pftapp.application.session.RefreshSession;
 import com.pftapp.application.session.SessionIssuer;
+import com.pftapp.application.stepsync.InMemorySyncRequests;
+import com.pftapp.application.stepsync.ManageStepSyncKey;
+import com.pftapp.application.stepsync.SyncSteps;
 import com.pftapp.domain.food.FoodCatalogue;
 import com.pftapp.domain.food.RecipeBook;
 import com.pftapp.domain.gym.ExerciseCatalogue;
@@ -102,8 +105,12 @@ public class TestApplication {
     public final AnswerCheckIn answerCheckIn = new AnswerCheckIn(progressData, planChanges);
     public final ShowWeek showWeek = new ShowWeek(progressData, showPlan, getWorkouts, exercises, loggedFood);
 
+    public final InMemoryStepSyncKeys stepSyncKeys = new InMemoryStepSyncKeys();
+    public final ManageStepSyncKey manageStepSyncKey = new ManageStepSyncKey(accounts, stepSyncKeys, tokens, clock);
+    public final SyncSteps syncSteps = new SyncSteps(stepSyncKeys, new InMemorySyncRequests(), dailyLogs, clock);
+
     public final ExportUserData exportUserData = new ExportUserData(
             new UserDataSources(accounts, answers, schedules, ownExercises, workouts, dailyLogs, planChanges, foodEntries,
-                    myMealStore, mealTemplateStore),
+                    myMealStore, mealTemplateStore, stepSyncKeys),
             showTargets, foodCatalogue, clock);
 }

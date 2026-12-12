@@ -6,6 +6,7 @@ import com.pftapp.application.account.UserId;
 import com.pftapp.application.meals.MealTemplate;
 import com.pftapp.application.meals.StoredMyMeal;
 import com.pftapp.application.onboarding.ShowTargets;
+import com.pftapp.application.stepsync.StepSyncKey;
 import com.pftapp.domain.food.Food;
 import com.pftapp.domain.food.FoodCatalogue;
 import com.pftapp.domain.onboarding.Answers;
@@ -52,7 +53,8 @@ public class ExportUserData {
                 sources.foodEntries().all(userId),
                 sources.myMeals().all(userId).stream().map(this::named).toList(),
                 sources.mealTemplates().all(userId).values().stream()
-                        .sorted(Comparator.comparing(MealTemplate::kind)).toList());
+                        .sorted(Comparator.comparing(MealTemplate::kind)).toList(),
+                sources.stepSyncKeys().findFor(userId).map(StepSyncKey::view));
     }
 
     private Optional<PlanTargets> targetsFor(UserId userId, Answers answers) {

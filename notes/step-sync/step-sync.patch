@@ -1,0 +1,851 @@
+diff --git a/api/adapters/src/main/java/com/pftapp/adapters/rest/error/ApiErrorCode.java b/api/adapters/src/main/java/com/pftapp/adapters/rest/error/ApiErrorCode.java
+index 118c47c..8f688a9 100644
+--- a/api/adapters/src/main/java/com/pftapp/adapters/rest/error/ApiErrorCode.java
++++ b/api/adapters/src/main/java/com/pftapp/adapters/rest/error/ApiErrorCode.java
+@@ -19,7 +19,11 @@ public enum ApiErrorCode {
+     NOT_FOUND(HttpStatus.NOT_FOUND, "Not found"),
+     LOG_INVALID(HttpStatus.UNPROCESSABLE_CONTENT, "The day's values are not allowed"),
+     SUGGESTION_CLOSED(HttpStatus.CONFLICT, "This suggestion can no longer be answered"),
+-    MEAL_INVALID(HttpStatus.UNPROCESSABLE_CONTENT, "The entry is not allowed");
++    MEAL_INVALID(HttpStatus.UNPROCESSABLE_CONTENT, "The entry is not allowed"),
++    SYNC_KEY_INVALID(HttpStatus.UNAUTHORIZED, "This step sync key no longer works. Make a new one in Profile."),
++    SYNC_STEPS_INVALID(HttpStatus.BAD_REQUEST, "Steps must be a number from 0 to 100,000"),
++    SYNC_DATE_OUT_OF_RANGE(HttpStatus.BAD_REQUEST, "The date must be today or up to 30 days back"),
++    SYNC_RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "Too many step syncs. Try again later");
+ 
+     private final HttpStatus status;
+     private final String title;
+diff --git a/api/adapters/src/main/java/com/pftapp/adapters/rest/error/ApiExceptionHandler.java b/api/adapters/src/main/java/com/pftapp/adapters/rest/error/ApiExceptionHandler.java
+index f53a5e8..3920924 100644
+--- a/api/adapters/src/main/java/com/pftapp/adapters/rest/error/ApiExceptionHandler.java
++++ b/api/adapters/src/main/java/com/pftapp/adapters/rest/error/ApiExceptionHandler.java
+@@ -18,6 +18,10 @@ import com.pftapp.application.onboarding.StepMissingException;
+ import com.pftapp.application.progress.LogInvalidException;
+ import com.pftapp.application.progress.SuggestionClosedException;
+ import com.pftapp.application.session.SessionExpiredException;
++import com.pftapp.application.stepsync.StepSyncKeyInvalidException;
++import com.pftapp.application.stepsync.SyncDateOutOfRangeException;
++import com.pftapp.application.stepsync.SyncRateLimitedException;
++import com.pftapp.application.stepsync.SyncStepsInvalidException;
+ import com.pftapp.domain.gym.WorkoutProblem;
+ import com.pftapp.domain.profile.FieldRange;
+ import com.pftapp.domain.profile.ProfileField;
+@@ -25,6 +29,8 @@ import com.pftapp.domain.profile.ValidationError;
+ import com.pftapp.domain.profile.ValidationErrorCode;
+ import com.pftapp.domain.progress.LogField;
+ import com.pftapp.domain.progress.LogProblem;
++import org.slf4j.Logger;
++import org.slf4j.LoggerFactory;
+ import org.springframework.http.HttpHeaders;
+ import org.springframework.http.MediaType;
+ import org.springframework.http.ResponseEntity;
+@@ -40,6 +46,8 @@ import java.util.Optional;
+ @RestControllerAdvice
+ public class ApiExceptionHandler {
+ 
++    private static final Logger LOG = LoggerFactory.getLogger(ApiExceptionHandler.class);
++
+     @ExceptionHandler(InvalidInputException.class)
+     ResponseEntity<ProblemResponse> invalidInput(InvalidInputException e) {
+         return problem(ApiErrorCode.INVALID_INPUT, e.problems().stream().map(ApiExceptionHandler::fieldError).toList());
+@@ -144,6 +152,37 @@ public class ApiExceptionHandler {
+         return problem(ApiErrorCode.NOT_FOUND, List.of());
+     }
+ 
++    /** SYNC-10, SYNC-11b: refused step syncs are logged with the reason only, never the key or the steps. */
++    @ExceptionHandler(StepSyncKeyInvalidException.class)
++    ResponseEntity<ProblemResponse> syncKeyInvalid() {
++        return refusedSync(ApiErrorCode.SYNC_KEY_INVALID);
++    }
++
++    @ExceptionHandler(SyncStepsInvalidException.class)
++    ResponseEntity<ProblemResponse> syncStepsInvalid() {
++        return refusedSync(ApiErrorCode.SYNC_STEPS_INVALID);
++    }
++
++    @ExceptionHandler(SyncDateOutOfRangeException.class)
++    ResponseEntity<ProblemResponse> syncDateOutOfRange() {
++        return refusedSync(ApiErrorCode.SYNC_DATE_OUT_OF_RANGE);
++    }
++
++    @ExceptionHandler(SyncRateLimitedException.class)
++    ResponseEntity<ProblemResponse> syncRateLimited(SyncRateLimitedException e) {
++        LOG.warn("Step sync refused: {}", ApiErrorCode.SYNC_RATE_LIMITED);
++        long seconds = Math.max(1, e.retryAfter().toSeconds());
++        return ResponseEntity.status(ApiErrorCode.SYNC_RATE_LIMITED.status())
++                .header(HttpHeaders.RETRY_AFTER, Long.toString(seconds))
++                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
++                .body(ProblemResponse.of(ApiErrorCode.SYNC_RATE_LIMITED, List.of()));
++    }
++
++    private static ResponseEntity<ProblemResponse> refusedSync(ApiErrorCode code) {
++        LOG.warn("Step sync refused: {}", code);
++        return problem(code, List.of());
++    }
++
+     private static ResponseEntity<ProblemResponse> problem(ApiErrorCode code, List<FieldErrorResponse> errors) {
+         return ResponseEntity.status(code.status())
+                 .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+diff --git a/api/adapters/src/main/java/com/pftapp/adapters/rest/privacy/ExportResponse.java b/api/adapters/src/main/java/com/pftapp/adapters/rest/privacy/ExportResponse.java
+index 12e7b95..084cbe9 100644
+--- a/api/adapters/src/main/java/com/pftapp/adapters/rest/privacy/ExportResponse.java
++++ b/api/adapters/src/main/java/com/pftapp/adapters/rest/privacy/ExportResponse.java
+@@ -18,6 +18,7 @@ import com.pftapp.application.privacy.ExportedMyMeal;
+ import com.pftapp.application.privacy.UserDataExport;
+ import com.pftapp.application.progress.PlanChange;
+ import com.pftapp.application.progress.PlanChangeKind;
++import com.pftapp.application.stepsync.StepSyncKeyView;
+ import com.pftapp.domain.food.MealType;
+ import com.pftapp.domain.onboarding.Answers;
+ import com.pftapp.domain.onboarding.HealthChoice;
+@@ -49,7 +50,8 @@ public record ExportResponse(
+         List<PlanChangeEntry> planChanges,
+         List<FoodEntryResponse> foodEntries,
+         List<MyMealEntry> myMeals,
+-        List<MealTemplateResponse> mealTemplates) {
++        List<MealTemplateResponse> mealTemplates,
++        StepSyncKeyEntry stepSyncKey) {
+ 
+     static final int FORMAT_VERSION = 1;
+ 
+@@ -67,7 +69,17 @@ public record ExportResponse(
+                 export.planChanges().stream().map(PlanChangeEntry::from).toList(),
+                 export.foodEntries().stream().map(FoodEntryResponse::from).toList(),
+                 export.myMeals().stream().map(MyMealEntry::from).toList(),
+-                export.mealTemplates().stream().map(MealTemplateResponse::from).toList());
++                export.mealTemplates().stream().map(MealTemplateResponse::from).toList(),
++                export.stepSyncKey().map(StepSyncKeyEntry::from).orElse(null));
++    }
++
++    /** PRIV-01j: when my step sync key was made and last used, never the key or its hash. */
++    @JsonInclude(JsonInclude.Include.NON_NULL)
++    record StepSyncKeyEntry(Instant createdAt, Instant lastUsedAt) {
++
++        static StepSyncKeyEntry from(StepSyncKeyView key) {
++            return new StepSyncKeyEntry(key.createdAt(), key.lastUsedAt().orElse(null));
++        }
+     }
+ 
+     /** Every onboarding answer; a step not answered yet is left out. */
+diff --git a/api/adapters/src/test/java/com/pftapp/adapters/persistence/privacy/ExportCoverageTest.java b/api/adapters/src/test/java/com/pftapp/adapters/persistence/privacy/ExportCoverageTest.java
+index ffe6e1d..0f1a503 100644
+--- a/api/adapters/src/test/java/com/pftapp/adapters/persistence/privacy/ExportCoverageTest.java
++++ b/api/adapters/src/test/java/com/pftapp/adapters/persistence/privacy/ExportCoverageTest.java
+@@ -19,7 +19,7 @@ class ExportCoverageTest {
+ 
+     private static final Set<String> EXPORTED = Set.of(
+             "user_account", "profile", "training_schedule", "own_exercise", "workout", "daily_log", "plan_change",
+-            "food_entry", "my_meal", "meal_template");
++            "food_entry", "my_meal", "meal_template", "step_sync_key");
+ 
+     /** Security data and bookkeeping that is not about the user (PRIV-01d). */
+     private static final Set<String> NOT_EXPORTED = Set.of("refresh_token", "food_day");
+diff --git a/api/app/src/main/java/com/pftapp/app/PrivacyConfiguration.java b/api/app/src/main/java/com/pftapp/app/PrivacyConfiguration.java
+index 8268f9b..368b5d7 100644
+--- a/api/app/src/main/java/com/pftapp/app/PrivacyConfiguration.java
++++ b/api/app/src/main/java/com/pftapp/app/PrivacyConfiguration.java
+@@ -14,6 +14,7 @@ import com.pftapp.application.privacy.ExportUserData;
+ import com.pftapp.application.privacy.UserDataSources;
+ import com.pftapp.application.progress.DailyLogStore;
+ import com.pftapp.application.progress.PlanChangeStore;
++import com.pftapp.application.stepsync.StepSyncKeys;
+ import com.pftapp.domain.food.FoodCatalogue;
+ import org.springframework.context.annotation.Bean;
+ import org.springframework.context.annotation.Configuration;
+@@ -28,9 +29,9 @@ class PrivacyConfiguration {
+     UserDataSources userDataSources(UserAccounts accounts, AnswersStore answers, TrainingScheduleStore schedules,
+                                     OwnExerciseStore ownExercises, WorkoutStore workouts, DailyLogStore dailyLogs,
+                                     PlanChangeStore planChanges, FoodEntryStore foodEntries, MyMealStore myMeals,
+-                                    MealTemplateStore mealTemplates) {
++                                    MealTemplateStore mealTemplates, StepSyncKeys stepSyncKeys) {
+         return new UserDataSources(accounts, answers, schedules, ownExercises, workouts, dailyLogs, planChanges,
+-                foodEntries, myMeals, mealTemplates);
++                foodEntries, myMeals, mealTemplates, stepSyncKeys);
+     }
+ 
+     @Bean
+diff --git a/api/app/src/main/java/com/pftapp/app/SecurityConfiguration.java b/api/app/src/main/java/com/pftapp/app/SecurityConfiguration.java
+index de739f5..f86392e 100644
+--- a/api/app/src/main/java/com/pftapp/app/SecurityConfiguration.java
++++ b/api/app/src/main/java/com/pftapp/app/SecurityConfiguration.java
+@@ -4,6 +4,7 @@ import com.nimbusds.jose.jwk.source.ImmutableSecret;
+ import com.pftapp.adapters.security.JwtAccessTokenIssuer;
+ import org.springframework.context.annotation.Bean;
+ import org.springframework.context.annotation.Configuration;
++import org.springframework.core.annotation.Order;
+ import org.springframework.http.MediaType;
+ import org.springframework.security.config.Customizer;
+ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+@@ -27,7 +28,7 @@ import java.nio.charset.StandardCharsets;
+ import java.time.Clock;
+ import java.util.List;
+ 
+-/** AUT-1, AUT-5: every endpoint except health and /api/auth/* needs a valid access token. */
++/** AUT-1, AUT-5: every endpoint except health, /api/auth/* and step sync needs a valid access token. */
+ @Configuration(proxyBeanMethods = false)
+ class SecurityConfiguration {
+ 
+@@ -54,7 +55,22 @@ class SecurityConfiguration {
+         return decoder;
+     }
+ 
++    /**
++     * SYNC-04a: phones send steps with a step sync key, which the controller checks. This chain has no access
++     * tokens, cookies or CORS, so the key works only here and web pages cannot call it.
++     */
+     @Bean
++    @Order(1)
++    SecurityFilterChain stepSyncSecurity(HttpSecurity http) throws Exception {
++        http.securityMatcher("/api/sync/**")
++                .csrf(csrf -> csrf.disable())
++                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
++                .authorizeHttpRequests(requests -> requests.anyRequest().permitAll());
++        return http.build();
++    }
++
++    @Bean
++    @Order(2)
+     SecurityFilterChain apiSecurity(HttpSecurity http) throws Exception {
+         AuthenticationEntryPoint unauthorized = (request, response, exception) -> {
+             response.setStatus(401);
+diff --git a/api/app/src/test/java/com/pftapp/app/ApiClient.java b/api/app/src/test/java/com/pftapp/app/ApiClient.java
+index 70e7212..b746a63 100644
+--- a/api/app/src/test/java/com/pftapp/app/ApiClient.java
++++ b/api/app/src/test/java/com/pftapp/app/ApiClient.java
+@@ -42,6 +42,20 @@ final class ApiClient {
+         return send(request(path).DELETE());
+     }
+ 
++    /** Like a phone's Shortcuts app: no session, only the given bearer value and an optional browser origin. */
++    HttpResponse<String> postFromPhone(String path, String bearer, String json, String origin) {
++        HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
++                .header("Content-Type", "application/json")
++                .POST(HttpRequest.BodyPublishers.ofString(json));
++        if (bearer != null) {
++            builder.header("Authorization", "Bearer " + bearer);
++        }
++        if (origin != null) {
++            builder.header("Origin", origin);
++        }
++        return send(builder);
++    }
++
+     HttpResponse<String> signUp(String email, String password) {
+         return post("/api/auth/sign-up", credentials(email, password));
+     }
+diff --git a/api/application/src/main/java/com/pftapp/application/privacy/ExportUserData.java b/api/application/src/main/java/com/pftapp/application/privacy/ExportUserData.java
+index 5f296b0..6ca0e5d 100644
+--- a/api/application/src/main/java/com/pftapp/application/privacy/ExportUserData.java
++++ b/api/application/src/main/java/com/pftapp/application/privacy/ExportUserData.java
+@@ -6,6 +6,7 @@ import com.pftapp.application.account.UserId;
+ import com.pftapp.application.meals.MealTemplate;
+ import com.pftapp.application.meals.StoredMyMeal;
+ import com.pftapp.application.onboarding.ShowTargets;
++import com.pftapp.application.stepsync.StepSyncKey;
+ import com.pftapp.domain.food.Food;
+ import com.pftapp.domain.food.FoodCatalogue;
+ import com.pftapp.domain.onboarding.Answers;
+@@ -52,7 +53,8 @@ public class ExportUserData {
+                 sources.foodEntries().all(userId),
+                 sources.myMeals().all(userId).stream().map(this::named).toList(),
+                 sources.mealTemplates().all(userId).values().stream()
+-                        .sorted(Comparator.comparing(MealTemplate::kind)).toList());
++                        .sorted(Comparator.comparing(MealTemplate::kind)).toList(),
++                sources.stepSyncKeys().findFor(userId).map(StepSyncKey::view));
+     }
+ 
+     private Optional<PlanTargets> targetsFor(UserId userId, Answers answers) {
+diff --git a/api/application/src/main/java/com/pftapp/application/privacy/UserDataExport.java b/api/application/src/main/java/com/pftapp/application/privacy/UserDataExport.java
+index 8f30d41..59f0e09 100644
+--- a/api/application/src/main/java/com/pftapp/application/privacy/UserDataExport.java
++++ b/api/application/src/main/java/com/pftapp/application/privacy/UserDataExport.java
+@@ -5,6 +5,7 @@ import com.pftapp.application.gym.TrainingSchedule;
+ import com.pftapp.application.meals.FoodEntry;
+ import com.pftapp.application.meals.MealTemplate;
+ import com.pftapp.application.progress.PlanChange;
++import com.pftapp.application.stepsync.StepSyncKeyView;
+ import com.pftapp.domain.gym.Workout;
+ import com.pftapp.domain.onboarding.Answers;
+ import com.pftapp.domain.onboarding.PlanTargets;
+@@ -32,5 +33,6 @@ public record UserDataExport(
+         List<PlanChange> planChanges,
+         List<FoodEntry> foodEntries,
+         List<ExportedMyMeal> myMeals,
+-        List<MealTemplate> mealTemplates) {
++        List<MealTemplate> mealTemplates,
++        Optional<StepSyncKeyView> stepSyncKey) {
+ }
+diff --git a/api/application/src/main/java/com/pftapp/application/privacy/UserDataSources.java b/api/application/src/main/java/com/pftapp/application/privacy/UserDataSources.java
+index 1571b24..ace3450 100644
+--- a/api/application/src/main/java/com/pftapp/application/privacy/UserDataSources.java
++++ b/api/application/src/main/java/com/pftapp/application/privacy/UserDataSources.java
+@@ -10,6 +10,7 @@ import com.pftapp.application.meals.MyMealStore;
+ import com.pftapp.application.onboarding.AnswersStore;
+ import com.pftapp.application.progress.DailyLogStore;
+ import com.pftapp.application.progress.PlanChangeStore;
++import com.pftapp.application.stepsync.StepSyncKeys;
+ 
+ /** PRIV-01f: every store that holds a user's data. A new store must be added here to be exported. */
+ public record UserDataSources(
+@@ -22,5 +23,6 @@ public record UserDataSources(
+         PlanChangeStore planChanges,
+         FoodEntryStore foodEntries,
+         MyMealStore myMeals,
+-        MealTemplateStore mealTemplates) {
++        MealTemplateStore mealTemplates,
++        StepSyncKeys stepSyncKeys) {
+ }
+diff --git a/api/application/src/test/java/com/pftapp/application/privacy/ExportUserDataTest.java b/api/application/src/test/java/com/pftapp/application/privacy/ExportUserDataTest.java
+index 7f083e4..b69c3c7 100644
+--- a/api/application/src/test/java/com/pftapp/application/privacy/ExportUserDataTest.java
++++ b/api/application/src/test/java/com/pftapp/application/privacy/ExportUserDataTest.java
+@@ -10,6 +10,7 @@ import com.pftapp.application.meals.MyMealRequest;
+ import com.pftapp.application.onboarding.HealthAnswer;
+ import com.pftapp.application.progress.PlanChange;
+ import com.pftapp.application.progress.PlanChangeKind;
++import com.pftapp.application.stepsync.StepSyncKeyView;
+ import com.pftapp.application.testing.TestApplication;
+ import com.pftapp.domain.account.EmailAddress;
+ import com.pftapp.domain.calories.Pace;
+@@ -125,6 +126,19 @@ class ExportUserDataTest {
+         assertThat(export.trainingSchedule().followPlan()).isTrue();
+     }
+ 
++    @Test
++    @DisplayName("PRIV-01j: the step sync key's dates are in the export, never the key or its hash")
++    void exportsStepSyncKey() {
++        app.signUp.signUp(EMAIL, "squat-every-day");
++        UserId user = idOf(EMAIL);
++        assertThat(app.exportUserData.export(user).stepSyncKey()).isEmpty();
++
++        app.manageStepSyncKey.create(user);
++
++        assertThat(app.exportUserData.export(user).stepSyncKey())
++                .contains(new StepSyncKeyView(TestApplication.START, Optional.empty()));
++    }
++
+     @Test
+     @DisplayName("PRIV-01e: the export holds only the signed-in user's data")
+     void onlyMyData() {
+diff --git a/api/application/src/test/java/com/pftapp/application/testing/TestApplication.java b/api/application/src/test/java/com/pftapp/application/testing/TestApplication.java
+index 492776c..1119c28 100644
+--- a/api/application/src/test/java/com/pftapp/application/testing/TestApplication.java
++++ b/api/application/src/test/java/com/pftapp/application/testing/TestApplication.java
+@@ -34,6 +34,9 @@ import com.pftapp.application.progress.ShowWeek;
+ import com.pftapp.application.session.LogOut;
+ import com.pftapp.application.session.RefreshSession;
+ import com.pftapp.application.session.SessionIssuer;
++import com.pftapp.application.stepsync.InMemorySyncRequests;
++import com.pftapp.application.stepsync.ManageStepSyncKey;
++import com.pftapp.application.stepsync.SyncSteps;
+ import com.pftapp.domain.food.FoodCatalogue;
+ import com.pftapp.domain.food.RecipeBook;
+ import com.pftapp.domain.gym.ExerciseCatalogue;
+@@ -102,8 +105,12 @@ public class TestApplication {
+     public final AnswerCheckIn answerCheckIn = new AnswerCheckIn(progressData, planChanges);
+     public final ShowWeek showWeek = new ShowWeek(progressData, showPlan, getWorkouts, exercises, loggedFood);
+ 
++    public final InMemoryStepSyncKeys stepSyncKeys = new InMemoryStepSyncKeys();
++    public final ManageStepSyncKey manageStepSyncKey = new ManageStepSyncKey(accounts, stepSyncKeys, tokens, clock);
++    public final SyncSteps syncSteps = new SyncSteps(stepSyncKeys, new InMemorySyncRequests(), dailyLogs, clock);
++
+     public final ExportUserData exportUserData = new ExportUserData(
+             new UserDataSources(accounts, answers, schedules, ownExercises, workouts, dailyLogs, planChanges, foodEntries,
+-                    myMealStore, mealTemplateStore),
++                    myMealStore, mealTemplateStore, stepSyncKeys),
+             showTargets, foodCatalogue, clock);
+ }
+diff --git a/contract/openapi.yaml b/contract/openapi.yaml
+index b23bcef..b8e26b8 100644
+--- a/contract/openapi.yaml
++++ b/contract/openapi.yaml
+@@ -6,7 +6,7 @@ info:
+     API of the PFT App. This file is written before the controllers (contract first).
+     Specs: docs/specs/skeleton.md (SKL), docs/specs/accounts-onboarding.md (ACC, AUT, PRF, ONB)
+     docs/specs/gym.md (GYM, CAT, WRK), docs/specs/progress.md (PROG, LOG, CHK) and docs/specs/product-spec.md. Errors use RFC 9457 problem details with a `code`.
+-    Every endpoint except health and /api/auth/* needs a bearer access token (AUT-5).
++    Every endpoint except health, /api/auth/* and /api/sync/steps (step sync key, docs/specs/step-sync.md) needs a bearer access token (AUT-5).
+ servers:
+   - url: http://localhost:8080
+     description: Local
+@@ -179,6 +179,101 @@ paths:
+                 $ref: "#/components/schemas/DataExport"
+         "401":
+           $ref: "#/components/responses/Unauthorized"
++  /api/me/step-sync-key:
++    get:
++      operationId: getStepSyncKey
++      summary: Whether I have a step sync key, when it was made and when it last sent steps (UI-11)
++      tags: [stepSync]
++      responses:
++        "200":
++          description: The key's status. Never the key itself.
++          content:
++            application/json:
++              schema:
++                $ref: "#/components/schemas/StepSyncKeyStatus"
++        "401":
++          $ref: "#/components/responses/Unauthorized"
++    post:
++      operationId: createStepSyncKey
++      summary: Makes a new step sync key and stops the old one (SYNC-01, SYNC-02, SYNC-03)
++      description: The key is in this answer only (Cache-Control no-store); the API keeps only its SHA-256 hash.
++      tags: [stepSync]
++      responses:
++        "201":
++          description: The new key, shown once.
++          content:
++            application/json:
++              schema:
++                type: object
++                required: [key, createdAt]
++                properties:
++                  key: { type: string, pattern: "^pft_steps_[A-Za-z0-9_-]{43}$" }
++                  createdAt: { type: string, format: date-time }
++        "401":
++          $ref: "#/components/responses/Unauthorized"
++    delete:
++      operationId: revokeStepSyncKey
++      summary: Revokes my step sync key at once (SYNC-04)
++      tags: [stepSync]
++      responses:
++        "204":
++          description: Revoked, or there was no key.
++        "401":
++          $ref: "#/components/responses/Unauthorized"
++  /api/sync/steps:
++    post:
++      security:
++        - stepSyncKey: []
++      operationId: syncSteps
++      summary: A phone sends one day's steps with a step sync key (SYNC-05 to SYNC-11)
++      description: >
++        Replaces that day's steps and keeps its weight and waist (SYNC-08). Without date, the day is today in
++        Serbian time (SYNC-06). Sends no CORS headers. At most 30 requests per key per hour (SYNC-11).
++      tags: [stepSync]
++      requestBody:
++        required: true
++        content:
++          application/json:
++            schema:
++              type: object
++              required: [steps]
++              properties:
++                steps:
++                  description: 0 to 100,000; a decimal is rounded and a numeric text is accepted (SYNC-09).
++                  oneOf:
++                    - { type: number }
++                    - { type: string }
++                date: { type: string, format: date, description: Today or up to 30 days back (SYNC-07). }
++            example: { steps: 8123 }
++      responses:
++        "200":
++          description: Saved.
++          content:
++            application/json:
++              schema:
++                type: object
++                required: [date, steps]
++                properties:
++                  date: { type: string, format: date }
++                  steps: { type: integer }
++        "400":
++          description: SYNC_STEPS_INVALID or SYNC_DATE_OUT_OF_RANGE.
++          content:
++            application/problem+json:
++              schema:
++                $ref: "#/components/schemas/Problem"
++        "401":
++          description: SYNC_KEY_INVALID, for a missing, unknown, revoked or replaced key (SYNC-10).
++          content:
++            application/problem+json:
++              schema:
++                $ref: "#/components/schemas/Problem"
++        "429":
++          description: SYNC_RATE_LIMITED, with Retry-After in seconds.
++          content:
++            application/problem+json:
++              schema:
++                $ref: "#/components/schemas/Problem"
+   /api/me/deletion:
+     post:
+       operationId: deleteAccount
+@@ -1129,6 +1224,10 @@ components:
+       scheme: bearer
+       bearerFormat: JWT
+       description: Access token from sign-up, login or refresh, valid for 15 minutes (AUT-1).
++    stepSyncKey:
++      type: http
++      scheme: bearer
++      description: A personal step sync key (pft_steps_...) from Profile; works only on /api/sync/steps (SYNC-04a).
+   parameters:
+     RefreshCookie:
+       name: pft_refresh
+@@ -1216,6 +1315,13 @@ components:
+           schema:
+             $ref: "#/components/schemas/Problem"
+   schemas:
++    StepSyncKeyStatus:
++      type: object
++      required: [exists]
++      properties:
++        exists: { type: boolean }
++        createdAt: { type: string, format: date-time }
++        lastUsedAt: { type: string, format: date-time, description: Left out until the first sync. }
+     DataExport:
+       type: object
+       description: PRIV-01c. Keys are English in both languages; choices use the API's enum names (PRIV-01g).
+@@ -1257,6 +1363,12 @@ components:
+         workouts: { type: array, items: { type: object } }
+         dailyLogs: { type: array, items: { type: object } }
+         planChanges: { type: array, items: { type: object } }
++        stepSyncKey:
++          type: object
++          description: PRIV-01j. Left out without a key; never the key or its hash.
++          properties:
++            createdAt: { type: string, format: date-time }
++            lastUsedAt: { type: string, format: date-time }
+         foodEntries: { type: array, items: { type: object } }
+         myMeals:
+           type: array
+@@ -1290,7 +1402,7 @@ components:
+           type: string
+         code:
+           type: string
+-          enum: [INVALID_INPUT, EMAIL_TAKEN, BAD_CREDENTIALS, TOO_MANY_ATTEMPTS, SESSION_EXPIRED, UNAUTHORIZED, CONFIRMATION_MISMATCH, STEP_MISSING, RULE_VIOLATION, SCHEDULE_CONFLICT, WORKOUT_INVALID, WORKOUT_LOCKED, NOT_FOUND, LOG_INVALID, SUGGESTION_CLOSED, MEAL_INVALID]
++          enum: [INVALID_INPUT, EMAIL_TAKEN, BAD_CREDENTIALS, TOO_MANY_ATTEMPTS, SESSION_EXPIRED, UNAUTHORIZED, CONFIRMATION_MISMATCH, STEP_MISSING, RULE_VIOLATION, SCHEDULE_CONFLICT, WORKOUT_INVALID, WORKOUT_LOCKED, NOT_FOUND, LOG_INVALID, SUGGESTION_CLOSED, MEAL_INVALID, SYNC_KEY_INVALID, SYNC_STEPS_INVALID, SYNC_DATE_OUT_OF_RANGE, SYNC_RATE_LIMITED]
+         errors:
+           type: array
+           items:
+diff --git a/web/src/api/apiClient.ts b/web/src/api/apiClient.ts
+index 4257df3..4ca2682 100644
+--- a/web/src/api/apiClient.ts
++++ b/web/src/api/apiClient.ts
+@@ -23,6 +23,7 @@ import type {
+   MyMealRequest,
+   Recipe,
+ } from './mealTypes';
++import type { NewStepSyncKey, StepSyncKeyStatus } from './stepSyncTypes';
+ import type { ChartRange, CheckIn, DayLog, DayLogRequest, Progress, WeekSummary } from './progressTypes';
+ import type {
+   Account,
+@@ -47,6 +48,9 @@ export interface PftApi {
+   logOut(): Promise<void>;
+   deleteAccount(confirmEmail: string): Promise<void>;
+   exportMyData(): Promise<ExportFile>;
++  getStepSyncKey(): Promise<StepSyncKeyStatus>;
++  createStepSyncKey(): Promise<NewStepSyncKey>;
++  revokeStepSyncKey(): Promise<void>;
+   getAccount(): Promise<Account>;
+   getProfile(): Promise<ProfileAnswers>;
+   saveBody(body: BodyData): Promise<ProfileAnswers>;
+@@ -104,6 +108,9 @@ function fileNameOf(response: Response): string {
+   return /filename="([^"]+)"/.exec(disposition)?.[1] ?? EXPORT_FALLBACK_NAME;
+ }
+ 
++/** SYNC-01 to SYNC-04: my step sync key in Profile. */
++const STEP_SYNC_KEY_PATH = '/api/me/step-sync-key';
++
+ /** Workouts between two days (oldest first), or the latest ones (newest first). */
+ export type WorkoutRange = { from: string; to: string } | { latest: number };
+ 
+@@ -192,6 +199,9 @@ export function createApiClient(fetcher: typeof fetch = fetch.bind(globalThis)):
+       accessToken = null;
+     },
+     exportMyData: () => download('/api/me/export'),
++    getStepSyncKey: () => send('GET', STEP_SYNC_KEY_PATH),
++    createStepSyncKey: () => send('POST', STEP_SYNC_KEY_PATH),
++    revokeStepSyncKey: () => send('DELETE', STEP_SYNC_KEY_PATH),
+     getAccount: () => send('GET', '/api/me'),
+     getProfile: () => send('GET', '/api/profile'),
+     saveBody: (body) => send('PUT', '/api/profile/body', body),
+diff --git a/web/src/app/App.test.tsx b/web/src/app/App.test.tsx
+index 109b4c0..9f1d2ea 100644
+--- a/web/src/app/App.test.tsx
++++ b/web/src/app/App.test.tsx
+@@ -217,4 +217,12 @@ describe('App', () => {
+     expect(await screen.findByRole('heading', { level: 1, name: 'Privacy' })).toBeInTheDocument();
+     expect(api.restoreSession).not.toHaveBeenCalled();
+   });
++
++  it('SYNC-13: /help/step-sync opens the iPhone setup guide without logging in', async () => {
++    const api = fakeApi();
++    await renderWithI18n(<App workoutStore={memoryStore()} api={api} loadApiStatus={up} path="/help/step-sync" />);
++
++    expect(await screen.findByRole('heading', { level: 1, name: 'Step sync on iPhone' })).toBeInTheDocument();
++    expect(api.restoreSession).not.toHaveBeenCalled();
++  });
+ });
+diff --git a/web/src/app/App.tsx b/web/src/app/App.tsx
+index 66364ce..99ff49c 100644
+--- a/web/src/app/App.tsx
++++ b/web/src/app/App.tsx
+@@ -1,4 +1,4 @@
+-import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
++import { Suspense, useCallback, useEffect, useMemo, useState, type ComponentType } from 'react';
+ import { useTranslation } from 'react-i18next';
+ import type { ApiStatus } from '../api/health';
+ import type { PftApi } from '../api/apiClient';
+@@ -8,9 +8,10 @@ import { AuthScreen } from '../auth/AuthScreen';
+ import { offlineApi, rememberingApi } from '../offline/offlineApi';
+ import { memoryTodayCache, type TodayCache, type TodaySnapshot } from '../offline/todayCache';
+ import { ApiStatusBadge } from '../shell/ApiStatusBadge';
++import { GUIDE_PATH } from '../stepsync/stepSyncText';
+ import type { LocalWorkoutStore } from '../workout/localWorkouts';
+ import { Home } from './Home';
+-import { PrivacyPage, Questionnaire } from './lazyScreens';
++import { PrivacyPage, Questionnaire, StepSyncGuide } from './lazyScreens';
+ 
+ type View =
+   | { kind: 'starting' }
+@@ -25,19 +26,24 @@ interface AppProps {
+   /** Where the last Today data is kept to open offline (PWA-5, PWA-6). */
+   todayCache?: TodayCache;
+   isOnline?: () => boolean;
+-  /** The address path; /privacy opens the privacy notice without a session (PRIV-02b). */
++  /** The address path; /privacy and the step sync guide open without a session (PRIV-02b, SYNC-13). */
+   path?: string;
+ }
+ 
+-const PRIVACY_PATH = '/privacy';
++/** Pages anyone can open without a session. */
++const PUBLIC_PAGES: Record<string, ComponentType> = {
++  '/privacy': PrivacyPage,
++  [GUIDE_PATH]: StepSyncGuide,
++};
+ 
+-/** The privacy notice at /privacy (PRIV-02b), otherwise the app for the current session. */
++/** The privacy notice (PRIV-02b) and the step sync guide (SYNC-13), otherwise the app for the current session. */
+ export function App({ path = window.location.pathname, ...props }: AppProps) {
+   const { t } = useTranslation();
+-  if (path === PRIVACY_PATH) {
++  const PublicPage = PUBLIC_PAGES[path];
++  if (PublicPage) {
+     return (
+       <Suspense fallback={<p className="text-muted">{t('common.loading')}</p>}>
+-        <PrivacyPage />
++        <PublicPage />
+       </Suspense>
+     );
+   }
+diff --git a/web/src/app/lazyScreens.ts b/web/src/app/lazyScreens.ts
+index fdc54ab..d98ba8e 100644
+--- a/web/src/app/lazyScreens.ts
++++ b/web/src/app/lazyScreens.ts
+@@ -23,3 +23,4 @@ export function prefetchScreens() {
+   Object.values(loaders).forEach((load) => void load());
+ }
+ export const PrivacyPage = lazy(() => import('../privacy/PrivacyPage').then((module) => ({ default: module.PrivacyPage })));
++export const StepSyncGuide = lazy(() => import('../stepsync/StepSyncGuide').then((module) => ({ default: module.StepSyncGuide })));
+diff --git a/web/src/i18n/locales/en.json b/web/src/i18n/locales/en.json
+index c408557..831c8ef 100644
+--- a/web/src/i18n/locales/en.json
++++ b/web/src/i18n/locales/en.json
+@@ -712,6 +712,63 @@
+     "trackers": {
+       "title": "No ads or trackers",
+       "body": "The app has no ads, no analytics and no third-party trackers. It loads nothing from other websites, and your browser is told to refuse anything that tries."
++    },
++    "stepSync": {
++      "title": "Step sync from iPhone",
++      "body": "If you set up step sync, your iPhone's Shortcuts app sends one number a day, your step count, to the app with your private key. Nothing else from Apple Health is read or sent. You can revoke the key in Profile at any time."
++    }
++  },
++  "stepSync": {
++    "card": {
++      "title": "Step sync",
++      "intro": "Log your steps from iPhone Health every night, automatically.",
++      "create": "Create step sync key",
++      "lastSyncNever": "Last sync: never",
++      "lastSyncToday": "Last sync: today, {{time}}",
++      "lastSyncYesterday": "Last sync: yesterday, {{time}}",
++      "lastSyncDate": "Last sync: {{date}}, {{time}}",
++      "guide": "Set up on iPhone",
++      "newKey": "Create a new key",
++      "newKeyConfirm": "The old key stops working. Your shortcut needs the new one.",
++      "newKeyYes": "Yes, make a new key",
++      "revoke": "Revoke",
++      "revokeConfirm": "Revoke the key? Your shortcut stops sending steps.",
++      "revokeYes": "Yes, revoke"
++    },
++    "dialog": {
++      "title": "Your step sync key",
++      "body": "Save it in your shortcut now. For your safety we can't show it again.",
++      "copy": "Copy",
++      "copied": "Copied",
++      "openGuide": "Open the setup guide",
++      "done": "Done"
++    },
++    "guide": {
++      "title": "Step sync on iPhone",
++      "intro": "Your iPhone can send the day's steps to the app every night by itself, with Apple's free Shortcuts app. Setting it up takes about 5 minutes and is done once.",
++      "back": "Back to the app",
++      "addressLabel": "Address",
++      "headerLabel": "Header name",
++      "copyAddress": "Copy address",
++      "copyHeader": "Copy header name",
++      "stepsTitle": "Set it up",
++      "steps": {
++        "key": "In this app open Profile, Step sync, tap \"Create step sync key\" and then \"Copy\".",
++        "shortcut": "Open the Shortcuts app, tap + and name the new shortcut \"PFT steps\".",
++        "find": "Add the action \"Find Health Samples\": Type Steps, Start Date is today, Group By Day, so the total matches the Health app.",
++        "sum": "Add \"Calculate Statistics\": Sum of Health Samples.",
++        "send": "Add \"Get Contents of URL\" with the address below. Show More: Method POST; add a header named Authorization with the value Bearer, a space and your key; Request Body JSON with a Number field named steps whose value is Statistics.",
++        "test": "Tap ▶ to try it and allow Health access when asked. The answer shows the date and your steps; in this app, Progress, Log shows them for today.",
++        "automation": "Open the Automation tab, tap +, choose Time of Day, set 23:00 and Daily, choose Run Immediately, turn off Notify When Run, and pick \"PFT steps\"."
++      },
++      "backupTitle": "Optional: morning backup",
++      "backupBody": "Health can't be read while the iPhone is locked, so on some nights the 23:00 run fails, and steps after 23:00 are missed. A morning run sends yesterday's final total: duplicate the shortcut as \"PFT steps yesterday\", in Find Health Samples set Start Date to yesterday, add a Text field named date with yesterday's date formatted yyyy-MM-dd (Adjust Date, then Format Date), and run it with the automation Alarm, Is Stopped, or at 07:00.",
++      "troubleTitle": "If it does not work",
++      "trouble": {
++        "key": "\"This step sync key no longer works\": make a new key in Profile and paste it into the header again.",
++        "slow": "The first sync after a quiet night can take up to a minute while the server wakes up. Leave the shortcut's waiting time as it is.",
++        "health": "No steps arrive: check that Shortcuts may read Steps in Settings, Health, Data Access & Devices."
++      }
+     }
+   }
+ }
+diff --git a/web/src/i18n/locales/sr-Latn.json b/web/src/i18n/locales/sr-Latn.json
+index 43b15f0..be48e11 100644
+--- a/web/src/i18n/locales/sr-Latn.json
++++ b/web/src/i18n/locales/sr-Latn.json
+@@ -712,6 +712,63 @@
+     "trackers": {
+       "title": "Bez reklama i praćenja",
+       "body": "Aplikacija nema reklame, analitiku ni alate za praćenje trećih strana. Ne učitava ništa sa drugih sajtova, a tvoj pregledač dobija uputstvo da odbije sve što to pokuša."
++    },
++    "stepSync": {
++      "title": "Sinhronizacija koraka sa iPhone-a",
++      "body": "Ako podesiš sinhronizaciju koraka, aplikacija Shortcuts na tvom iPhone-u šalje jedan broj dnevno, broj koraka, aplikaciji sa tvojim privatnim ključem. Ništa drugo iz aplikacije Zdravlje se ne čita niti šalje. Ključ možeš opozvati u Profilu kad god želiš."
++    }
++  },
++  "stepSync": {
++    "card": {
++      "title": "Sinhronizacija koraka",
++      "intro": "Upisuj korake iz iPhone aplikacije Zdravlje svake večeri, automatski.",
++      "create": "Napravi ključ za korake",
++      "lastSyncNever": "Poslednja sinhronizacija: nikad",
++      "lastSyncToday": "Poslednja sinhronizacija: danas, {{time}}",
++      "lastSyncYesterday": "Poslednja sinhronizacija: juče, {{time}}",
++      "lastSyncDate": "Poslednja sinhronizacija: {{date}}, {{time}}",
++      "guide": "Podešavanje na iPhone-u",
++      "newKey": "Napravi novi ključ",
++      "newKeyConfirm": "Stari ključ prestaje da radi. Prečici treba novi ključ.",
++      "newKeyYes": "Da, napravi novi ključ",
++      "revoke": "Opozovi",
++      "revokeConfirm": "Opozvati ključ? Prečica više neće slati korake.",
++      "revokeYes": "Da, opozovi"
++    },
++    "dialog": {
++      "title": "Tvoj ključ za korake",
++      "body": "Sačuvaj ga odmah u prečici. Radi tvoje bezbednosti ne možemo ga ponovo prikazati.",
++      "copy": "Kopiraj",
++      "copied": "Kopirano",
++      "openGuide": "Otvori uputstvo",
++      "done": "Gotovo"
++    },
++    "guide": {
++      "title": "Sinhronizacija koraka na iPhone-u",
++      "intro": "Tvoj iPhone može sam da šalje dnevne korake aplikaciji svake večeri, pomoću Apple-ove besplatne aplikacije Shortcuts (Prečice). Podešavanje traje oko 5 minuta i radi se jednom.",
++      "back": "Nazad u aplikaciju",
++      "addressLabel": "Adresa",
++      "headerLabel": "Naziv zaglavlja",
++      "copyAddress": "Kopiraj adresu",
++      "copyHeader": "Kopiraj naziv zaglavlja",
++      "stepsTitle": "Podešavanje",
++      "steps": {
++        "key": "U ovoj aplikaciji otvori Profil, Sinhronizacija koraka, dodirni \"Napravi ključ za korake\", pa \"Kopiraj\".",
++        "shortcut": "Otvori aplikaciju Shortcuts, dodirni + i nazovi novu prečicu \"PFT steps\".",
++        "find": "Dodaj akciju \"Find Health Samples\": Type Steps, Start Date is today, Group By Day, da bi zbir bio isti kao u aplikaciji Zdravlje.",
++        "sum": "Dodaj \"Calculate Statistics\": Sum od Health Samples.",
++        "send": "Dodaj \"Get Contents of URL\" sa adresom ispod. Show More: Method POST; dodaj zaglavlje (header) Authorization sa vrednošću Bearer, razmak i tvoj ključ; Request Body JSON sa poljem tipa Number po imenu steps, čija je vrednost Statistics.",
++        "test": "Dodirni ▶ da probaš i dozvoli pristup Zdravlju kad te pita. Odgovor prikazuje datum i tvoje korake; u ovoj aplikaciji ih vidiš za danas u Napredak, Upiši.",
++        "automation": "Otvori karticu Automation, dodirni +, izaberi Time of Day, podesi 23:00 i Daily, izaberi Run Immediately, isključi Notify When Run i izaberi \"PFT steps\"."
++      },
++      "backupTitle": "Opciono: jutarnja rezerva",
++      "backupBody": "Zdravlje ne može da se čita dok je iPhone zaključan, pa ponekad pokretanje u 23:00 ne uspe, a koraci posle 23:00 se ne računaju. Jutarnje pokretanje šalje konačan zbir za juče: dupliraj prečicu kao \"PFT steps yesterday\", u Find Health Samples podesi Start Date na juče, dodaj tekstualno polje date sa jučerašnjim datumom u formatu yyyy-MM-dd (Adjust Date, pa Format Date) i pokreći je automatizacijom Alarm, Is Stopped ili u 07:00.",
++      "troubleTitle": "Ako ne radi",
++      "trouble": {
++        "key": "\"This step sync key no longer works\": napravi novi ključ u Profilu i ponovo ga nalepi u zaglavlje.",
++        "slow": "Prva sinhronizacija posle mirne noći može da traje do jednog minuta dok se server budi. Ne menjaj vreme čekanja u prečici.",
++        "health": "Koraci ne stižu: proveri da Shortcuts sme da čita korake u Settings, Health, Data Access & Devices."
++      }
+     }
+   }
+ }
+diff --git a/web/src/privacy/PrivacyPage.test.tsx b/web/src/privacy/PrivacyPage.test.tsx
+index 68e79be..e60cf32 100644
+--- a/web/src/privacy/PrivacyPage.test.tsx
++++ b/web/src/privacy/PrivacyPage.test.tsx
+@@ -14,6 +14,13 @@ describe('PrivacyPage', () => {
+     expect(screen.getByText(/up to 90 days/)).toBeInTheDocument();
+   });
+ 
++  it('PRIV-02d: explains that step sync sends only the step count, with a key I can revoke', async () => {
++    await renderWithI18n(<PrivacyPage />);
++
++    expect(screen.getByRole('heading', { level: 2, name: 'Step sync from iPhone' })).toBeInTheDocument();
++    expect(screen.getByText(/one number a day, your step count/)).toBeInTheDocument();
++  });
++
+   it('PRIV-02c, UI-2: shows when it was last updated and has a way back', async () => {
+     await renderWithI18n(<PrivacyPage />);
+ 
+diff --git a/web/src/privacy/PrivacyPage.tsx b/web/src/privacy/PrivacyPage.tsx
+index 435ff6e..ca35c70 100644
+--- a/web/src/privacy/PrivacyPage.tsx
++++ b/web/src/privacy/PrivacyPage.tsx
+@@ -1,7 +1,7 @@
+ import { useTranslation } from 'react-i18next';
+ 
+ /** PRIV-02a: the sections of the notice, in reading order. Each has a title and a body in the translation files. */
+-const SECTIONS = ['stored', 'why', 'where', 'who', 'howLong', 'rights', 'trackers'] as const;
++const SECTIONS = ['stored', 'why', 'where', 'who', 'howLong', 'rights', 'trackers', 'stepSync'] as const;
+ 
+ /** PRIV-02: what the app stores about me, where, who sees it and for how long, in plain words. Opens without login. */
+ export function PrivacyPage() {
+diff --git a/web/src/profile/ProfileScreen.tsx b/web/src/profile/ProfileScreen.tsx
+index 4d017a2..ac7253c 100644
+--- a/web/src/profile/ProfileScreen.tsx
++++ b/web/src/profile/ProfileScreen.tsx
+@@ -9,6 +9,7 @@ import { GoalStep } from '../onboarding/steps/GoalStep';
+ import { HealthStep } from '../onboarding/steps/HealthStep';
+ import { TrainingStep } from '../onboarding/steps/TrainingStep';
+ import { InstallApp } from '../pwa/PwaControls';
++import { StepSyncCard } from '../stepsync/StepSyncCard';
+ import { TargetsCard } from '../today/TargetsCard';
+ import { Button } from '../ui/Button';
+ import { formatNumber } from '../ui/numbers';
+@@ -28,8 +29,8 @@ interface ProfileScreenProps {
+ }
+ 
+ /**
+- * PRF-05: every answer can be changed; a save works the targets out again (PRF-05b). Also download my data (PRIV-01),
+- * log out and delete.
++ * PRF-05: every answer can be changed; a save works the targets out again (PRF-05b). Also step sync (UI-11),
++ * download my data (PRIV-01), log out and delete.
+  * HOME-01h: the targets card leads the screen.
+  */
+ export function ProfileScreen({ api, email, disclaimerVersion, onLogOut, onDeleted }: ProfileScreenProps) {
+@@ -143,6 +144,7 @@ export function ProfileScreen({ api, email, disclaimerVersion, onLogOut, onDelet
+       <Button variant="secondary" onClick={onLogOut}>
+         {t('profile.logOut')}
+       </Button>
++      <StepSyncCard api={api} />
+       <YourData exportMyData={api.exportMyData} />
+       <DeleteAccount email={email} onDelete={deleteAccount} />
+     </section>
+diff --git a/web/src/test/fakeApi.ts b/web/src/test/fakeApi.ts
+index cb54c0d..ef6c34c 100644
+--- a/web/src/test/fakeApi.ts
++++ b/web/src/test/fakeApi.ts
+@@ -41,6 +41,9 @@ export function fakeApi(overrides: Partial<PftApi> = {}): PftApi & Record<keyof
+     logOut: vi.fn(async () => undefined),
+     deleteAccount: vi.fn(async () => undefined),
+     exportMyData: vi.fn(async () => ({ fileName: 'pft-export-2026-12-01.json', content: new Blob(['{}']) })),
++    getStepSyncKey: vi.fn(async () => ({ exists: false })),
++    createStepSyncKey: vi.fn(async () => ({ key: 'pft_steps_test', createdAt: '2026-12-01T08:00:00Z' })),
++    revokeStepSyncKey: vi.fn(async () => undefined),
+     getAccount: vi.fn(async () => account()),
+     getProfile: vi.fn(async () => profile),
+     saveBody: vi.fn(async () => profile),

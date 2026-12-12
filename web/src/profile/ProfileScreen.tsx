@@ -9,6 +9,7 @@ import { GoalStep } from '../onboarding/steps/GoalStep';
 import { HealthStep } from '../onboarding/steps/HealthStep';
 import { TrainingStep } from '../onboarding/steps/TrainingStep';
 import { InstallApp } from '../pwa/PwaControls';
+import { StepSyncCard } from '../stepsync/StepSyncCard';
 import { TargetsCard } from '../today/TargetsCard';
 import { Button } from '../ui/Button';
 import { formatNumber } from '../ui/numbers';
@@ -28,8 +29,8 @@ interface ProfileScreenProps {
 }
 
 /**
- * PRF-05: every answer can be changed; a save works the targets out again (PRF-05b). Also download my data (PRIV-01),
- * log out and delete.
+ * PRF-05: every answer can be changed; a save works the targets out again (PRF-05b). Also step sync (UI-11),
+ * download my data (PRIV-01), log out and delete.
  * HOME-01h: the targets card leads the screen.
  */
 export function ProfileScreen({ api, email, disclaimerVersion, onLogOut, onDeleted }: ProfileScreenProps) {
@@ -143,6 +144,7 @@ export function ProfileScreen({ api, email, disclaimerVersion, onLogOut, onDelet
       <Button variant="secondary" onClick={onLogOut}>
         {t('profile.logOut')}
       </Button>
+      <StepSyncCard api={api} />
       <YourData exportMyData={api.exportMyData} />
       <DeleteAccount email={email} onDelete={deleteAccount} />
     </section>

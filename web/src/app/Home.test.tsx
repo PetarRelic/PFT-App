@@ -89,6 +89,7 @@ describe('Home', () => {
     await userEvent.clear(await screen.findByRole('textbox', { name: 'Set 1 reps' }));
     await userEvent.type(screen.getByRole('textbox', { name: 'Set 1 reps' }), '4');
     await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Keep for later' }));
 
     await userEvent.click(await screen.findByRole('button', { name: 'Start' }));
 

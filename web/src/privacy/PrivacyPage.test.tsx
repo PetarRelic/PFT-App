@@ -14,6 +14,13 @@ describe('PrivacyPage', () => {
     expect(screen.getByText(/up to 90 days/)).toBeInTheDocument();
   });
 
+  it('PRIV-02d: explains that step sync sends only the step count, with a key I can revoke', async () => {
+    await renderWithI18n(<PrivacyPage />);
+
+    expect(screen.getByRole('heading', { level: 2, name: 'Step sync from iPhone' })).toBeInTheDocument();
+    expect(screen.getByText(/one number a day, your step count/)).toBeInTheDocument();
+  });
+
   it('PRIV-02c, UI-2: shows when it was last updated and has a way back', async () => {
     await renderWithI18n(<PrivacyPage />);
 

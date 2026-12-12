@@ -220,4 +220,9 @@ describe('GYM-03h: correcting a finished workout', () => {
     expect(edit.exercises[1]?.sets).toHaveLength(3);
     expect(edit.exercises[1]?.sets[0]).toEqual({ kg: '', reps: '10', done: false });
   });
+
+  it('WRK-8: is marked as a correction, unlike a new workout', () => {
+    expect(editOf(workout(), [], EXERCISES, 'en').correction).toBe(true);
+    expect(startOwn(ID, '2026-12-01').correction).toBeUndefined();
+  });
 });

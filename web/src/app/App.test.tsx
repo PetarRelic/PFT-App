@@ -217,4 +217,12 @@ describe('App', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Privacy' })).toBeInTheDocument();
     expect(api.restoreSession).not.toHaveBeenCalled();
   });
+
+  it('SYNC-13: /help/step-sync opens the iPhone setup guide without logging in', async () => {
+    const api = fakeApi();
+    await renderWithI18n(<App workoutStore={memoryStore()} api={api} loadApiStatus={up} path="/help/step-sync" />);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Step sync on iPhone' })).toBeInTheDocument();
+    expect(api.restoreSession).not.toHaveBeenCalled();
+  });
 });

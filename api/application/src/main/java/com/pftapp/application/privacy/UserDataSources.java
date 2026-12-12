@@ -10,6 +10,7 @@ import com.pftapp.application.meals.MyMealStore;
 import com.pftapp.application.onboarding.AnswersStore;
 import com.pftapp.application.progress.DailyLogStore;
 import com.pftapp.application.progress.PlanChangeStore;
+import com.pftapp.application.stepsync.StepSyncKeys;
 
 /** PRIV-01f: every store that holds a user's data. A new store must be added here to be exported. */
 public record UserDataSources(
@@ -22,5 +23,6 @@ public record UserDataSources(
         PlanChangeStore planChanges,
         FoodEntryStore foodEntries,
         MyMealStore myMeals,
-        MealTemplateStore mealTemplates) {
+        MealTemplateStore mealTemplates,
+        StepSyncKeys stepSyncKeys) {
 }

@@ -10,6 +10,7 @@ import com.pftapp.application.meals.MyMealRequest;
 import com.pftapp.application.onboarding.HealthAnswer;
 import com.pftapp.application.progress.PlanChange;
 import com.pftapp.application.progress.PlanChangeKind;
+import com.pftapp.application.stepsync.StepSyncKeyView;
 import com.pftapp.application.testing.TestApplication;
 import com.pftapp.domain.account.EmailAddress;
 import com.pftapp.domain.calories.Pace;
@@ -123,6 +124,19 @@ class ExportUserDataTest {
         assertThat(export.workouts()).isEmpty();
         assertThat(export.foodEntries()).isEmpty();
         assertThat(export.trainingSchedule().followPlan()).isTrue();
+    }
+
+    @Test
+    @DisplayName("PRIV-01j: the step sync key's dates are in the export, never the key or its hash")
+    void exportsStepSyncKey() {
+        app.signUp.signUp(EMAIL, "squat-every-day");
+        UserId user = idOf(EMAIL);
+        assertThat(app.exportUserData.export(user).stepSyncKey()).isEmpty();
+
+        app.manageStepSyncKey.create(user);
+
+        assertThat(app.exportUserData.export(user).stepSyncKey())
+                .contains(new StepSyncKeyView(TestApplication.START, Optional.empty()));
     }
 
     @Test

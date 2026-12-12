@@ -1,8 +1,8 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithI18n } from '../test/renderWithI18n';
-import { startOwn, startPlanned } from './draft';
-import { UPPER } from './gymFixtures';
+import { editOf, startOwn, startPlanned } from './draft';
+import { EXERCISES, UPPER, workout } from './gymFixtures';
 import { LocalWorkoutList } from './LocalWorkoutList';
 import type { LocalWorkout } from './localWorkouts';
 
@@ -60,5 +60,17 @@ describe('LocalWorkoutList', () => {
     renderList([{ owner: OWNER, state: 'refused', draft: planned, problem: { code: 'WORKOUT_LOCKED', errors: [] } }]);
 
     expect(await screen.findByText(/can no longer be changed/)).toBeInTheDocument();
+  });
+
+  it('WRK-8: started changes to a saved workout are not called unfinished', async () => {
+    const local: LocalWorkout = { owner: OWNER, state: 'open', draft: editOf(workout(), [], EXERCISES, 'en') };
+    const { onContinue, onDiscard } = renderList([local]);
+
+    expect(await screen.findByText('Changes not saved')).toBeInTheDocument();
+    expect(screen.queryByText('Not finished yet')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Continue editing' }));
+    expect(onContinue).toHaveBeenCalledWith(local);
+    await userEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
+    expect(onDiscard).toHaveBeenCalledWith(workout().id);
   });
 });

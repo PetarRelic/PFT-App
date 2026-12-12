@@ -5,6 +5,7 @@ import com.pftapp.application.gym.TrainingSchedule;
 import com.pftapp.application.meals.FoodEntry;
 import com.pftapp.application.meals.MealTemplate;
 import com.pftapp.application.progress.PlanChange;
+import com.pftapp.application.stepsync.StepSyncKeyView;
 import com.pftapp.domain.gym.Workout;
 import com.pftapp.domain.onboarding.Answers;
 import com.pftapp.domain.onboarding.PlanTargets;
@@ -32,5 +33,6 @@ public record UserDataExport(
         List<PlanChange> planChanges,
         List<FoodEntry> foodEntries,
         List<ExportedMyMeal> myMeals,
-        List<MealTemplate> mealTemplates) {
+        List<MealTemplate> mealTemplates,
+        Optional<StepSyncKeyView> stepSyncKey) {
 }
