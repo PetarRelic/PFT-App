@@ -67,6 +67,7 @@ Draft written 30 Nov 2026 by Claude. Approved by Petar on 30 Nov 2026, all 7 dec
 - **A11Y-6 Zoom and size.** The app works at 200% text zoom and at 320 px width without losing content or scrolling sideways. Touch targets are at least 44 by 44 px (already a rule from milestone 3).
 - **A11Y-7 Charts and the ring.** The weight chart and the calories ring have a text alternative with the same numbers (for example "1,240 of 2,480 kcal eaten, 1,240 left").
 - **A11Y-8 Language.** The page `lang` follows the chosen language (`sr-Latn` or `en`), so screen readers read Serbian as Serbian.
+- **A11Y-9 Nothing hides under the step bar (WCAG 2.4.11, 2.5.8).** The Workout screen's bar with Skip and Next exercise / Finish stays at the thumb (LOOK-3), but it never covers the exercise: the screen above the bar scrolls on its own, so no button shows only a sliver under the bar and a control that gets keyboard focus is always fully visible above it. Found 2026-12-12 when axe flagged the third exercise step as partly covered (19.5 px visible) on a Saturday. **\[ASSUMPTION\]**
 
 ## Performance (PERF, NFR-02)
 
@@ -84,9 +85,9 @@ Draft written 30 Nov 2026 by Claude. Approved by Petar on 30 Nov 2026, all 7 dec
 
 ## End-to-end tests
 
-- **E2E-12 Today.** Sign up, finish onboarding, plan breakfast and mark it eaten, log today's weight from Today: the ring, bars and meals list show the eaten breakfast, and the weight row says Saved. At 390 and 1280 px.
+- **E2E-12 Today.** Sign up, finish onboarding, plan breakfast and mark it eaten, log today's weight from Today: the ring, bars and meals list show the eaten breakfast, and the weight row says Saved. At 390 and 1280 px. The test passes on any weekday: it moves the training days so today is one of them, and expects the "Training day · N of 3" that today's place in the Monday-first week gives (for example 3 of 3 on a Saturday).
 - **E2E-13 Install and offline.** Load the app signed in, go offline, reload: Today shows the offline copy, a workout can be started and a set logged; go online: the workout is sent.
-- **E2E-14 Accessibility.** A11Y-1 axe checks on every screen in light and dark, and the A11Y-3 keyboard routine.
+- **E2E-14 Accessibility.** A11Y-1 axe checks on every screen in light and dark, the A11Y-3 keyboard routine, and A11Y-9: Tab through the Workout screen at 390 px and each focused control is fully above the step bar.
 - **E2E-15 Speed.** PERF-3, then Lighthouse (PERF-1, PERF-2).
 
 ## Decisions for Petar

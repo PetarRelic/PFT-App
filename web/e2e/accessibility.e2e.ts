@@ -1,8 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { expectNoViolations } from './accessibility';
-import { answerBody, answerGoal, answerTraining, moveDaysSoTodayIsTraining, next, signUp, uniqueEmail, createPlanAndSeeToday } from './journey';
+import { answerBody, answerGoal, answerTraining, moveDaysSoTodayIsTraining, next, onboardBeginner, signUp, uniqueEmail, createPlanAndSeeToday } from './journey';
 
 const THEMES = ['light', 'dark'] as const;
+const MAX_TABS = 80;
 
 async function useTheme(page: Page, theme: (typeof THEMES)[number]) {
   await page.addInitScript((wanted) => localStorage.setItem('pft.theme', wanted), theme);
@@ -64,3 +65,28 @@ for (const theme of THEMES) {
     await expectNoViolations(page, 'Profile');
   });
 }
+
+test('E2E-14, A11Y-9: on the Workout screen the step bar never covers the control that has focus', async ({ page }) => {
+  await onboardBeginner(page, uniqueEmail('step-bar'), '3');
+  await moveDaysSoTodayIsTraining(page);
+  await openTab(page, 'Today');
+  await page.getByRole('button', { name: 'Start' }).click();
+  const nextExercise = page.getByRole('button', { name: 'Next exercise' });
+  await expect(nextExercise).toBeVisible();
+  const stepBar = nextExercise.locator('..');
+
+  for (let presses = 0; presses < MAX_TABS; presses++) {
+    await page.keyboard.press('Tab');
+    const focused = page.locator(':focus');
+    if (await stepBar.evaluate((bar, element) => bar.contains(element), await focused.elementHandle())) {
+      return;
+    }
+    const control = await focused.boundingBox();
+    const bar = await stepBar.boundingBox();
+    if (!control || !bar) {
+      throw new Error('The focused control or the step bar is not on screen');
+    }
+    expect(control.y + control.height, `"${await focused.textContent()}" ends above the step bar`).toBeLessThanOrEqual(bar.y);
+  }
+  throw new Error('Tab never reached the step bar');
+});

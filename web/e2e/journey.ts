@@ -90,10 +90,19 @@ function todayInBelgrade(): number {
   return WEEKDAYS.indexOf(name);
 }
 
+const TRAINING_DAY_OFFSETS = [0, 2, 4];
+
 /** Today and two days apart after it, so no two full-body days follow each other (SPL-3). */
 function trainingDaysWithToday(): string[] {
   const today = todayInBelgrade();
-  return [0, 2, 4].map((offset) => WEEKDAYS[(today + offset) % 7] ?? 'Monday');
+  return TRAINING_DAY_OFFSETS.map((offset) => WEEKDAYS[(today + offset) % 7] ?? 'Monday');
+}
+
+/** DAT-1: today's place among the moved training days of its Monday-first week, so Saturday is 3 of 3. */
+export function todaysSessionOfWeek(): number {
+  const today = todayInBelgrade();
+  const earlierInWeek = TRAINING_DAY_OFFSETS.filter((offset) => (today + offset) % 7 < today);
+  return earlierInWeek.length + 1;
 }
 
 /** GYM-06: moves the training days so that today is one, whatever weekday the test runs. */

@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { moveDaysSoTodayIsTraining, onboardBeginner, uniqueEmail } from './journey';
+import { moveDaysSoTodayIsTraining, onboardBeginner, todaysSessionOfWeek, uniqueEmail } from './journey';
 
 const MAX_TABS = 80;
 
@@ -24,7 +24,7 @@ async function onboardedOnATrainingDay(page: Page, name: string) {
 test('E2E-12, HOME-01: Today shows an eaten breakfast in the ring, bars and meals list, and saves the morning weight', async ({ page }) => {
   await onboardedOnATrainingDay(page, 'today');
   await expect(page.getByText(/· Week 1$/)).toBeVisible();
-  await expect(page.getByText(/^Training day · 1 of 3$/)).toBeVisible();
+  await expect(page.getByText(`Training day · ${todaysSessionOfWeek()} of 3`, { exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Pick Breakfast' }).click();
   await expect(page.getByRole('tab', { name: 'Breakfast' })).toHaveAttribute('aria-selected', 'true');

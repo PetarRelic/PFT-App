@@ -19,14 +19,15 @@ export function AppShell({ i18n, systemPrefersDark, children }: AppShellProps) {
   return (
     <I18nextProvider i18n={i18n}>
       <SkipLink />
-      <div className="mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-4 px-5 pt-[max(env(safe-area-inset-top),16px)] pb-8 sm:pt-8">
+      {/* A11Y-9: a screen marked data-fills-screen (the Workout) gets exactly the window's height and scrolls inside itself. */}
+      <div className="mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-4 px-5 pt-[max(env(safe-area-inset-top),16px)] pb-8 sm:pt-8 has-[[data-fills-screen]]:h-dvh has-[[data-fills-screen]]:pb-0">
         <Header
           nextLanguage={nextLanguage}
           onSwitchLanguage={switchLanguage}
           theme={theme}
           onSwitchTheme={switchTheme}
         />
-        <main id="main" tabIndex={-1} className="flex flex-col gap-4 focus:outline-none">
+        <main id="main" tabIndex={-1} className="flex min-h-0 flex-1 flex-col gap-4 focus:outline-none">
           {children}
         </main>
       </div>

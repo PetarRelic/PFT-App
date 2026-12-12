@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PftApi } from '../api/apiClient';
 import type { ExerciseItem, Workout } from '../api/gymTypes';
@@ -158,102 +158,131 @@ export function WorkoutScreen({ initial, sync, api, onClose, now = () => new Dat
 
   const isLast = current >= draft.exercises.length - 1;
   return (
-    <section aria-labelledby="workout-title" className="flex flex-col gap-4">
-      <div className="flex items-center gap-3">
-        <button
-          type="button"
-          aria-label={t('gym.workout.back')}
-          onClick={back}
-          className="flex size-11 shrink-0 items-center justify-center rounded-pill border border-line bg-surface text-lg"
-        >
-          ←
-        </button>
-        <div className="flex flex-1 flex-col">
-          <h1 id="workout-title" className="font-display text-2xl font-bold tracking-tight">
-            {own ? t('gym.ownWorkout') : t(`gym.session.${draft.sessionType}`)}
-          </h1>
-          {exercise && <span className="text-sm text-muted">{t('gym.workout.exerciseOf', { number: current + 1, count: draft.exercises.length })}</span>}
-        </div>
-        <SyncMark status={status} />
-      </div>
-
-      {own && (
-        <label className="flex items-center justify-between gap-3 rounded-card bg-surface px-5 py-3 text-sm font-semibold">
-          {t('gym.workout.date')}
-          <select
-            value={draft.date}
-            onChange={(event) => change(setDate(draft, event.target.value))}
-            className="min-h-11 rounded-control bg-surface-2 px-3 text-base"
+    <section aria-labelledby="workout-title" data-fills-screen className="flex min-h-0 flex-1 flex-col">
+      <WorkoutScrollArea>
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            aria-label={t('gym.workout.back')}
+            onClick={back}
+            className="flex size-11 shrink-0 items-center justify-center rounded-pill border border-line bg-surface text-lg"
           >
-            {dateChoices(draft.date, belgradeToday(now())).map((date) => (
-              <option key={date} value={date}>
-                {dayLabel(date, i18n.language)}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-
-      {draft.deload && <p className="rounded-control bg-tint px-4 py-3 text-sm font-semibold">{t('gym.today.deload')}</p>}
-
-      {panel === 'add' && (
-        <ExercisePicker listExercises={api.listExercises} createOwnExercise={api.createOwnExercise} onPick={(item) => void pick(item)} onCancel={() => setPanel('none')} />
-      )}
-      {panel === 'copy' && <CopyPicker listWorkouts={api.listWorkouts} listExercises={api.listExercises} onPick={copy} onCancel={() => setPanel('none')} />}
-
-      {panel === 'none' && !exercise && (
-        <div className="flex flex-col gap-3 rounded-card bg-surface p-5">
-          <p>{t('gym.workout.empty')}</p>
-          {problems.some((problem) => problem.rule === 'NO_EXERCISES') && <p className="text-sm font-semibold text-link">{t('gym.problem.NO_EXERCISES')}</p>}
-          <div className="flex flex-wrap gap-2">
-            <Button onClick={() => setPanel('add')}>{t('gym.workout.addExercise')}</Button>
-            <Button variant="secondary" onClick={() => setPanel('copy')}>
-              {t('gym.workout.copy')}
-            </Button>
+            ←
+          </button>
+          <div className="flex flex-1 flex-col">
+            <h1 id="workout-title" className="font-display text-2xl font-bold tracking-tight">
+              {own ? t('gym.ownWorkout') : t(`gym.session.${draft.sessionType}`)}
+            </h1>
+            {exercise && <span className="text-sm text-muted">{t('gym.workout.exerciseOf', { number: current + 1, count: draft.exercises.length })}</span>}
           </div>
+          <SyncMark status={status} />
         </div>
-      )}
 
-      {panel === 'none' && exercise && (
-        <>
-          <ExerciseCard
-            key={`${current}-${exercise.exerciseId}`}
-            exercise={exercise}
-            problems={problems.filter((problem) => problem.exercise === current)}
-            {...actions(current)}
-          />
-          <ExerciseList draft={draft} current={current} onSelect={goTo} />
-          {/* LOOK-3: as in the mock-up, the next step stays at the thumb while the sets scroll. */}
-          <div className="sticky bottom-0 z-10 flex gap-3 bg-bg pt-3 pb-[max(env(safe-area-inset-bottom),16px)]">
-            {own ? (
-              <Button variant="secondary" onClick={() => setPanel('add')}>
-                {t('gym.workout.addExercise')}
+        {own && (
+          <label className="flex items-center justify-between gap-3 rounded-card bg-surface px-5 py-3 text-sm font-semibold">
+            {t('gym.workout.date')}
+            <select
+              value={draft.date}
+              onChange={(event) => change(setDate(draft, event.target.value))}
+              className="min-h-11 rounded-control bg-surface-2 px-3 text-base"
+            >
+              {dateChoices(draft.date, belgradeToday(now())).map((date) => (
+                <option key={date} value={date}>
+                  {dayLabel(date, i18n.language)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+
+        {draft.deload && <p className="rounded-control bg-tint px-4 py-3 text-sm font-semibold">{t('gym.today.deload')}</p>}
+
+        {panel === 'add' && (
+          <ExercisePicker listExercises={api.listExercises} createOwnExercise={api.createOwnExercise} onPick={(item) => void pick(item)} onCancel={() => setPanel('none')} />
+        )}
+        {panel === 'copy' && <CopyPicker listWorkouts={api.listWorkouts} listExercises={api.listExercises} onPick={copy} onCancel={() => setPanel('none')} />}
+
+        {panel === 'none' && !exercise && (
+          <div className="flex flex-col gap-3 rounded-card bg-surface p-5">
+            <p>{t('gym.workout.empty')}</p>
+            {problems.some((problem) => problem.rule === 'NO_EXERCISES') && <p className="text-sm font-semibold text-link">{t('gym.problem.NO_EXERCISES')}</p>}
+            <div className="flex flex-wrap gap-2">
+              <Button onClick={() => setPanel('add')}>{t('gym.workout.addExercise')}</Button>
+              <Button variant="secondary" onClick={() => setPanel('copy')}>
+                {t('gym.workout.copy')}
               </Button>
-            ) : (
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  if (!exercise.skipped) change(toggleSkip(draft, current));
-                  if (!isLast) goTo(current + 1);
-                }}
-              >
-                {t('gym.workout.skip')}
-              </Button>
-            )}
-            {isLast ? (
-              <Button className="flex-1" onClick={() => void finish()}>
-                {t('gym.workout.finish')}
-              </Button>
-            ) : (
-              <Button className="flex-1" onClick={() => goTo(current + 1)}>
-                {t('gym.workout.next')}
-              </Button>
-            )}
+            </div>
           </div>
-        </>
+        )}
+
+        {panel === 'none' && exercise && (
+          <>
+            <ExerciseCard
+              key={`${current}-${exercise.exerciseId}`}
+              exercise={exercise}
+              problems={problems.filter((problem) => problem.exercise === current)}
+              {...actions(current)}
+            />
+            <ExerciseList draft={draft} current={current} onSelect={goTo} />
+          </>
+        )}
+      </WorkoutScrollArea>
+      {panel === 'none' && exercise && (
+        <StepBar
+          own={own}
+          isLast={isLast}
+          onAddExercise={() => setPanel('add')}
+          onSkip={() => {
+            if (!exercise.skipped) change(toggleSkip(draft, current));
+            if (!isLast) goTo(current + 1);
+          }}
+          onNext={() => goTo(current + 1)}
+          onFinish={() => void finish()}
+        />
       )}
       {leaving && <LeaveQuestion onKeep={onClose} onDiscard={() => void discard()} onStay={() => setLeaving(false)} />}
     </section>
+  );
+}
+
+/** A11Y-9: everything above the step bar scrolls on its own, so the bar never covers a control. Padding and scroll padding keep focus rings in view. */
+function WorkoutScrollArea({ children }: { children: ReactNode }) {
+  return <div className="-mx-5 -mt-1 flex min-h-0 flex-1 scroll-py-1 flex-col gap-4 overflow-y-auto px-5 pt-1">{children}</div>;
+}
+
+interface StepBarProps {
+  own: boolean;
+  isLast: boolean;
+  onAddExercise: () => void;
+  onSkip: () => void;
+  onNext: () => void;
+  onFinish: () => void;
+}
+
+/** LOOK-3, A11Y-9: as in the mock-up, the next step stays at the thumb, below the part of the screen that scrolls. */
+function StepBar({ own, isLast, onAddExercise, onSkip, onNext, onFinish }: StepBarProps) {
+  const { t } = useTranslation();
+  return (
+    <div className="flex gap-3 pt-3 pb-[max(env(safe-area-inset-bottom),16px)]">
+      {own ? (
+        <Button variant="secondary" onClick={onAddExercise}>
+          {t('gym.workout.addExercise')}
+        </Button>
+      ) : (
+        <Button variant="secondary" onClick={onSkip}>
+          {t('gym.workout.skip')}
+        </Button>
+      )}
+      {isLast ? (
+        <Button className="flex-1" onClick={onFinish}>
+          {t('gym.workout.finish')}
+        </Button>
+      ) : (
+        <Button className="flex-1" onClick={onNext}>
+          {t('gym.workout.next')}
+        </Button>
+      )}
+    </div>
   );
 }
 
