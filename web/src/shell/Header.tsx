@@ -21,11 +21,11 @@ export function Header({ nextLanguage, onSwitchLanguage, theme, onSwitchTheme }:
 
   return (
     <header className="flex items-center justify-between gap-3">
-      <span data-brand className="flex items-center gap-2 font-display text-lg font-bold tracking-tight">
+      <span data-brand className="flex min-w-0 items-center gap-2 font-display text-lg font-bold tracking-tight">
         <LogoMark />
-        {t('app.name')}
+        <span className="text-base leading-tight text-balance sm:text-lg">{t('app.name')}</span>
       </span>
-      <div className="flex items-center gap-2">
+      <div className="flex shrink-0 items-center gap-2">
         <button type="button" className={controlClass} lang={nextLanguage} onClick={onSwitchLanguage}>
           {t('language.switch')}
         </button>
