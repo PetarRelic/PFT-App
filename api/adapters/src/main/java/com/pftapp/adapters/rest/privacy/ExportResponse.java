@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.pftapp.adapters.rest.gym.WorkoutResponse;
 import com.pftapp.adapters.rest.meals.FoodEntryResponse;
 import com.pftapp.adapters.rest.meals.MealTemplateResponse;
+import com.pftapp.adapters.rest.meals.MyFoodResponse;
 import com.pftapp.adapters.rest.profile.BodyDto;
 import com.pftapp.adapters.rest.profile.FoodDto;
 import com.pftapp.adapters.rest.profile.GoalDto;
@@ -49,6 +50,7 @@ public record ExportResponse(
         List<DayLogResponse> dailyLogs,
         List<PlanChangeEntry> planChanges,
         List<FoodEntryResponse> foodEntries,
+        List<MyFoodResponse> myFoods,
         List<MyMealEntry> myMeals,
         List<MealTemplateResponse> mealTemplates,
         StepSyncKeyEntry stepSyncKey) {
@@ -68,6 +70,7 @@ public record ExportResponse(
                 export.dailyLogs().stream().map(DayLogResponse::from).toList(),
                 export.planChanges().stream().map(PlanChangeEntry::from).toList(),
                 export.foodEntries().stream().map(FoodEntryResponse::from).toList(),
+                export.myFoods().stream().map(MyFoodResponse::from).toList(),
                 export.myMeals().stream().map(MyMealEntry::from).toList(),
                 export.mealTemplates().stream().map(MealTemplateResponse::from).toList(),
                 export.stepSyncKey().map(StepSyncKeyEntry::from).orElse(null));

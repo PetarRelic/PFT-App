@@ -23,7 +23,7 @@ public class MyMeals {
 
     public List<MyMealView> list(UserId userId) {
         data.load(userId);
-        return store.all(userId).stream().flatMap(stored -> data.myMeal(stored).stream()).map(MyMealView::new).toList();
+        return store.all(userId).stream().flatMap(stored -> data.myMeal(userId, stored).stream()).map(MyMealView::new).toList();
     }
 
     public MyMealView add(UserId userId, MyMealRequest request) {
@@ -46,7 +46,7 @@ public class MyMeals {
     /** MEAL-09a. */
     private MyMealView save(UserId userId, String mealId, MyMealRequest request) {
         List<Optional<Ingredient>> ingredients = request.ingredients().stream()
-                .map(ingredient -> data.catalogue().find(ingredient.foodId())
+                .map(ingredient -> data.food(userId, ingredient.foodId())
                         .map(food -> new Ingredient(food, ingredient.grams())))
                 .toList();
         if (ingredients.stream().anyMatch(Optional::isEmpty)) {
@@ -59,6 +59,6 @@ public class MyMeals {
         }
         StoredMyMeal stored = new StoredMyMeal(mealId, request.name().strip(), request.mealTypes(), request.ingredients());
         store.save(userId, stored);
-        return new MyMealView(data.myMeal(stored).orElseThrow());
+        return new MyMealView(data.myMeal(userId, stored).orElseThrow());
     }
 }

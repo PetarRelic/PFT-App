@@ -3,9 +3,22 @@ import userEvent from '@testing-library/user-event';
 import { fakeApi } from '../test/fakeApi';
 import { renderWithI18n } from '../test/renderWithI18n';
 import { entry, food, mealDay, suggested, suggestions } from './mealsFixtures';
+import { myFood } from '../scan/scanFixtures';
+import { foodOf } from '../scan/myFoodText';
+import type { ScanTools } from '../scan/scanTools';
 import { MealsScreen } from './MealsScreen';
 
 const TODAY = '2026-12-01';
+
+const NO_CAMERA: ScanTools = {
+  openCamera: vi.fn(async () => {
+    throw new Error('no camera');
+  }),
+  barcodeReader: vi.fn(),
+  readLabel: vi.fn(),
+  photoUrl: vi.fn(() => 'blob:photo'),
+  forgetPhoto: vi.fn(),
+};
 
 async function openMeals(api = fakeApi()) {
   await renderWithI18n(<MealsScreen api={api} today={TODAY} />);
@@ -130,6 +143,46 @@ describe('MealsScreen', () => {
 
     expect(api.searchFoods).toHaveBeenCalledWith('ja');
     expect(api.addFoodEntry).toHaveBeenCalledWith(TODAY, { mealType: 'BREAKFAST', kind: 'FOOD', refId: food().id, amount: 150, eaten: true });
+  });
+
+  it('UFD-3: my foods come first in the search, tagged Mine', async () => {
+    await openMeals(fakeApi({ searchFoods: vi.fn(async () => [foodOf(myFood()), food()]) }));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Log other food' }));
+    await userEvent.type(screen.getByLabelText('Find a food'), 'to');
+
+    const results = await screen.findAllByRole('button', { name: /kcal \/ 100 g/ });
+    expect(results[0]).toHaveTextContent('Protein tortilla');
+    expect(within(results[0] as HTMLElement).getByText('Mine')).toBeInTheDocument();
+    expect(within(results[1] as HTMLElement).queryByText('Mine')).not.toBeInTheDocument();
+  });
+
+  it('UI-14, UFD-3: Scan in Log other food comes back with the scanned food chosen and one serving filled in', async () => {
+    const tortilla = myFood();
+    const api = fakeApi({ lookUpBarcode: vi.fn(async () => ({ result: 'MINE' as const, code: '8600043003055', myFood: tortilla })) });
+    await renderWithI18n(<MealsScreen api={api} today={TODAY} scanTools={NO_CAMERA} />);
+    await screen.findByRole('button', { name: 'Log other food' });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Log other food' }));
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Log other food' })).getByRole('button', { name: 'Scan' }));
+    await userEvent.type(screen.getByLabelText('Type the barcode'), '8600043003055');
+    await userEvent.click(screen.getByRole('button', { name: 'Find' }));
+
+    const sheet = await screen.findByRole('dialog', { name: 'Log other food' });
+    expect(within(sheet).getByText('Protein tortilla')).toBeInTheDocument();
+    expect(within(sheet).getByLabelText('Amount')).toHaveValue('40');
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Add as eaten' }));
+    expect(api.addFoodEntry).toHaveBeenCalledWith(TODAY, { mealType: 'BREAKFAST', kind: 'FOOD', refId: 'my:f1', amount: 40, eaten: true });
+  });
+
+  it('UFD-7: My foods opens the list of my foods next to My meals', async () => {
+    await openMeals();
+
+    await userEvent.click(screen.getByRole('button', { name: 'My foods' }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'My foods' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Back to meals' }));
+    expect(screen.getByRole('heading', { level: 1, name: 'Meals' })).toBeInTheDocument();
   });
 
   it('DAY-3: days go 7 back and 7 ahead, and future days cannot be eaten', async () => {

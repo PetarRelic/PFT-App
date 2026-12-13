@@ -5,6 +5,8 @@ import { defineConfig, devices } from '@playwright/test';
  * The API jar must be built first (cd api && ./mvnw package -DskipTests) and PostgreSQL must be running.
  */
 const API_JAR = '../api/app/target/pft-api.jar';
+/** E2E-22: the API asks this stub instead of Open Food Facts (BAR-3). */
+const OFF_STUB_PORT = 8090;
 const SPEED = '**/speed.e2e.ts';
 
 export default defineConfig({
@@ -33,11 +35,17 @@ export default defineConfig({
   ],
   webServer: [
     {
+      command: 'node e2e/support/openFoodFactsStub.mjs',
+      url: `http://localhost:${OFF_STUB_PORT}/health`,
+      reuseExistingServer: !process.env.CI,
+      env: { OFF_STUB_PORT: String(OFF_STUB_PORT) },
+    },
+    {
       command: `java -jar ${API_JAR}`,
       url: 'http://localhost:8080/api/health',
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
-      env: { WEB_ALLOWED_ORIGINS: 'http://localhost:4173' },
+      env: { WEB_ALLOWED_ORIGINS: 'http://localhost:4173', OFF_BASE_URL: `http://localhost:${OFF_STUB_PORT}` },
     },
     {
       command: 'npm run build && npm run preview -- --port 4173 --strictPort',

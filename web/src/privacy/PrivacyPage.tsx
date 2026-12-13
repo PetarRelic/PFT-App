@@ -1,7 +1,8 @@
 import { useTranslation } from 'react-i18next';
+import { SOURCES_PATH } from '../sources/sourcesPath';
 
 /** PRIV-02a: the sections of the notice, in reading order. Each has a title and a body in the translation files. */
-const SECTIONS = ['stored', 'why', 'where', 'who', 'howLong', 'rights', 'trackers', 'stepSync'] as const;
+const SECTIONS = ['stored', 'why', 'where', 'who', 'howLong', 'rights', 'trackers', 'stepSync', 'scanning'] as const;
 
 /** PRIV-02: what the app stores about me, where, who sees it and for how long, in plain words. Opens without login. */
 export function PrivacyPage() {
@@ -24,6 +25,9 @@ export function PrivacyPage() {
           <p className="text-[15px] leading-relaxed">{t(`privacy.${section}.body`)}</p>
         </section>
       ))}
+      <a href={SOURCES_PATH} className="self-start text-sm font-semibold text-link underline">
+        {t('privacy.sourcesLink')}
+      </a>
     </article>
   );
 }

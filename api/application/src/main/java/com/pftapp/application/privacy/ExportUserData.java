@@ -5,10 +5,10 @@ import com.pftapp.application.account.UserAccount;
 import com.pftapp.application.account.UserId;
 import com.pftapp.application.meals.MealTemplate;
 import com.pftapp.application.meals.StoredMyMeal;
+import com.pftapp.application.meals.UserFoods;
 import com.pftapp.application.onboarding.ShowTargets;
 import com.pftapp.application.stepsync.StepSyncKey;
 import com.pftapp.domain.food.Food;
-import com.pftapp.domain.food.FoodCatalogue;
 import com.pftapp.domain.onboarding.Answers;
 import com.pftapp.domain.onboarding.OnboardingStep;
 import com.pftapp.domain.onboarding.PlanTargets;
@@ -25,13 +25,13 @@ public class ExportUserData {
 
     private final UserDataSources sources;
     private final ShowTargets targets;
-    private final FoodCatalogue catalogue;
+    private final UserFoods foods;
     private final Clock clock;
 
-    public ExportUserData(UserDataSources sources, ShowTargets targets, FoodCatalogue catalogue, Clock clock) {
+    public ExportUserData(UserDataSources sources, ShowTargets targets, UserFoods foods, Clock clock) {
         this.sources = sources;
         this.targets = targets;
-        this.catalogue = catalogue;
+        this.foods = foods;
         this.clock = clock;
     }
 
@@ -51,10 +51,11 @@ public class ExportUserData {
                 sources.dailyLogs().all(userId),
                 sources.planChanges().all(userId),
                 sources.foodEntries().all(userId),
-                sources.myMeals().all(userId).stream().map(this::named).toList(),
+                sources.myMeals().all(userId).stream().map(meal -> named(userId, meal)).toList(),
                 sources.mealTemplates().all(userId).values().stream()
                         .sorted(Comparator.comparing(MealTemplate::kind)).toList(),
-                sources.stepSyncKeys().findFor(userId).map(StepSyncKey::view));
+                sources.stepSyncKeys().findFor(userId).map(StepSyncKey::view),
+                sources.myFoods().all(userId));
     }
 
     private Optional<PlanTargets> targetsFor(UserId userId, Answers answers) {
@@ -64,10 +65,10 @@ public class ExportUserData {
         return Optional.of(targets.current(userId));
     }
 
-    private ExportedMyMeal named(StoredMyMeal meal) {
+    private ExportedMyMeal named(UserId userId, StoredMyMeal meal) {
         List<ExportedIngredient> ingredients = meal.ingredients().stream()
                 .map(ingredient -> {
-                    Optional<Food> food = catalogue.find(ingredient.foodId());
+                    Optional<Food> food = foods.find(userId, ingredient.foodId());
                     return new ExportedIngredient(ingredient.foodId(), food.map(Food::nameSr), food.map(Food::nameEn),
                             ingredient.grams());
                 })

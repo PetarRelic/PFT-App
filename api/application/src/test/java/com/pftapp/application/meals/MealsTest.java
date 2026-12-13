@@ -407,8 +407,8 @@ class MealsTest {
     @Test
     @DisplayName("FOOD-6: foods are found by search and by id")
     void food6() {
-        assertThat(app.findFoods.search("cevapi")).extracting(food -> food.id()).containsExactly("cevapi-raw");
-        assertThat(app.findFoods.byIds(List.of("egg", "unicorn"))).extracting(food -> food.id()).containsExactly("egg");
+        assertThat(app.findFoods.search(user, "cevapi")).extracting(food -> food.id()).containsExactly("cevapi-raw");
+        assertThat(app.findFoods.byIds(user, List.of("egg", "unicorn"))).extracting(food -> food.id()).containsExactly("egg");
     }
 
     @Test

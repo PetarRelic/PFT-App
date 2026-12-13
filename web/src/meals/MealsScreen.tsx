@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { EntryChange, EntryRequest, FoodEntry, MealDay, MealSuggestions, MealType, SuggestedMeal } from '../api/mealTypes';
+import type { EntryChange, EntryRequest, Food, FoodEntry, MealDay, MealSuggestions, MealType, SuggestedMeal } from '../api/mealTypes';
+import { MyFoodsPanel } from '../scan/MyFoodsPanel';
+import { foodOf } from '../scan/myFoodText';
+import { ScanScreen } from '../scan/ScanScreen';
+import type { ScanTools } from '../scan/scanTools';
 import { addDays } from '../progress/progressText';
 import { dayLabel } from '../workout/gymText';
 import { EntryList } from './EntryList';
@@ -15,39 +19,76 @@ import { SuggestionList } from './SuggestionList';
 import { useMealDay } from './useMealDay';
 
 type OpenSheet = { kind: 'meal'; meal: SuggestedMeal } | { kind: 'food' };
+type View = 'day' | 'myMeals' | 'myFoods' | 'scan';
 
 interface MealsScreenProps {
   api: MealsApi;
   today: string;
   /** HOME-01e: the slot picked on Today. */
   initialSlot?: MealType;
+  /** The phone's camera and readers; tests pass fakes. */
+  scanTools?: ScanTools;
 }
 
-/** UI-6 to UI-8: one day of meals, its suggestions, and my meals and templates. */
-export function MealsScreen({ api, today, initialSlot }: MealsScreenProps) {
+/** UI-6 to UI-8, UI-14: one day of meals, its suggestions, my meals and templates, my foods and Scan a food. */
+export function MealsScreen({ api, today, initialSlot, scanTools }: MealsScreenProps) {
   const { t } = useTranslation();
   const [date, setDate] = useState(today);
-  const [managing, setManaging] = useState(false);
+  const [view, setView] = useState<View>('day');
+  const [scannedFood, setScannedFood] = useState<Food>();
   const { day, failed, reload } = useMealDay(api.getMealDay, date);
 
-  if (managing) {
-    return <MyMealsPanel api={api} onBack={() => setManaging(false)} />;
+  if (view === 'myMeals') {
+    return <MyMealsPanel api={api} onBack={() => setView('day')} />;
+  }
+  if (view === 'myFoods') {
+    return <MyFoodsPanel api={api} scanTools={scanTools} onBack={() => setView('day')} />;
   }
   return (
-    <section className="flex flex-col gap-4" aria-labelledby="meals-title">
-      <div className="flex items-center justify-between gap-3">
-        <h1 id="meals-title" className="font-display text-3xl leading-tight font-bold tracking-tight">
-          {t('nav.meals')}
-        </h1>
-        <button type="button" onClick={() => setManaging(true)} className="min-h-11 rounded-pill border border-line bg-surface px-4 text-[13px] font-semibold">
-          {t('meals.manage')}
-        </button>
-      </div>
-      <DayPicker date={date} today={day?.today ?? today} onChange={setDate} />
-      {!day && !failed && <p className="text-muted">{t('common.loading')}</p>}
-      {failed && <p className="text-sm text-link">{t('common.unknownError')}</p>}
-      {day && <MealDayView key={day.date} day={day} api={api} onChanged={reload} initialSlot={date === today ? initialSlot : undefined} />}
-    </section>
+    <>
+      {view === 'scan' && (
+        <ScanScreen
+          api={api}
+          tools={scanTools}
+          onBack={() => setView('day')}
+          onFound={(food) => {
+            setScannedFood(foodOf(food));
+            setView('day');
+          }}
+        />
+      )}
+      {/* UI-14: the day stays as it was while scanning, so I come back to the same meal type. */}
+      <section hidden={view === 'scan'} className="flex flex-col gap-4" aria-labelledby="meals-title">
+        <div className="flex items-center justify-between gap-3">
+          <h1 id="meals-title" className="font-display text-3xl leading-tight font-bold tracking-tight">
+            {t('nav.meals')}
+          </h1>
+          <div className="flex gap-1.5">
+            <button type="button" onClick={() => setView('myFoods')} className="min-h-11 rounded-pill border border-line bg-surface px-4 text-[13px] font-semibold">
+              {t('meals.myFoods')}
+            </button>
+            <button type="button" onClick={() => setView('myMeals')} className="min-h-11 rounded-pill border border-line bg-surface px-4 text-[13px] font-semibold">
+              {t('meals.manage')}
+            </button>
+          </div>
+        </div>
+        <DayPicker date={date} today={day?.today ?? today} onChange={setDate} />
+        {!day && !failed && <p className="text-muted">{t('common.loading')}</p>}
+        {failed && <p className="text-sm text-link">{t('common.unknownError')}</p>}
+        {day && (
+          <MealDayView
+            key={day.date}
+            day={day}
+            api={api}
+            onChanged={reload}
+            initialSlot={date === today ? initialSlot : undefined}
+            onScan={() => setView('scan')}
+            scannedFood={scannedFood}
+            onScannedFoodDone={() => setScannedFood(undefined)}
+          />
+        )}
+      </section>
+    </>
   );
 }
 
@@ -71,9 +112,13 @@ interface MealDayViewProps {
   api: MealsApi;
   onChanged: () => void;
   initialSlot?: MealType;
+  onScan: () => void;
+  /** UI-14: a food just scanned, shown chosen in the Log other food sheet. */
+  scannedFood?: Food;
+  onScannedFoodDone: () => void;
 }
 
-function MealDayView({ day, api, onChanged, initialSlot }: MealDayViewProps) {
+function MealDayView({ day, api, onChanged, initialSlot, onScan, scannedFood, onScannedFoodDone }: MealDayViewProps) {
   const { t, i18n } = useTranslation();
   const [chosen, setChosen] = useState<MealType | undefined>(initialSlot);
   const [sheet, setSheet] = useState<OpenSheet>();
@@ -104,8 +149,12 @@ function MealDayView({ day, api, onChanged, initialSlot }: MealDayViewProps) {
     onChanged();
   }
 
-  const add = (request: Omit<EntryRequest, 'mealType'>) => {
+  const closeSheet = () => {
     setSheet(undefined);
+    onScannedFoodDone();
+  };
+  const add = (request: Omit<EntryRequest, 'mealType'>) => {
+    closeSheet();
     void act(() => api.addFoodEntry(day.date, { ...request, mealType }));
   };
   const change = (entry: FoodEntry, update: EntryChange) => void act(() => api.changeFoodEntry(entry.id, update));
@@ -165,12 +214,18 @@ function MealDayView({ day, api, onChanged, initialSlot }: MealDayViewProps) {
           onClose={() => setSheet(undefined)}
         />
       )}
-      {sheet?.kind === 'food' && (
+      {(sheet?.kind === 'food' || scannedFood) && (
         <FoodSearchSheet
+          key={scannedFood?.id ?? 'search'}
           search={api.searchFoods}
           canEat={eatable}
+          initialFood={scannedFood}
           onAdd={(food, grams, eaten) => add({ kind: 'FOOD', refId: food.id, amount: grams, eaten })}
-          onClose={() => setSheet(undefined)}
+          onClose={closeSheet}
+          onScan={() => {
+            closeSheet();
+            onScan();
+          }}
         />
       )}
     </>

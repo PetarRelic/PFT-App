@@ -278,7 +278,8 @@
       "download": "Preuzmi moje podatke",
       "preparing": "Pripremam…",
       "failed": "Preuzimanje nije uspelo. Pokušaj ponovo",
-      "privacyLink": "Obaveštenje o privatnosti"
+      "privacyLink": "Obaveštenje o privatnosti",
+      "sourcesLink": "Izvori i licence"
     }
   },
   "gym": {
@@ -640,7 +641,9 @@
       "per100g": "{{kcal}} kcal / 100 g",
       "change": "Promeni",
       "grams": "Količina",
-      "gramsRange": "Od 1 do 2000 g"
+      "gramsRange": "Od 1 do 2000 g",
+      "scan": "Skeniraj",
+      "mine": "Moja"
     },
     "template": {
       "save": "Sačuvaj kao šablon – {{kind}}",
@@ -667,7 +670,8 @@
       "gramsOf": "Grama: {{name}}",
       "addFood": "Dodaj namirnicu",
       "perServing": "Jedna porcija"
-    }
+    },
+    "myFoods": "Moje namirnice"
   },
   "offline": {
     "since": "Van mreže, podaci od {{time}}",
@@ -688,12 +692,12 @@
   },
   "privacy": {
     "title": "Privatnost",
-    "updated": "Poslednja izmena 30. novembra 2026.",
+    "updated": "Poslednja izmena 12. decembra 2026.",
     "back": "Nazad u aplikaciju",
     "intro": "PFT je mala aplikacija napravljena za njenog vlasnika i nekoliko prijatelja. Ova stranica jednostavnim rečima kaže šta aplikacija čuva o tebi i šta možeš s tim da uradiš.",
     "stored": {
       "title": "Šta čuvamo",
-      "body": "Tvoj imejl i lozinku (lozinku samo kao šifrovani heš koji niko ne može da pročita), tvoje odgovore iz upitnika (pol, datum rođenja, visina, težina, aktivnost, cilj, dani treninga, izbor hrane, alergije, zdravstvena stanja i prihvaćeno odricanje od odgovornosti), tvoje ciljeve, treninge i serije, sopstvene vežbe, dnevnu težinu, struk i korake, odgovore na nedeljne provere, unose hrane, sopstvene obroke i šablone dana."
+      "body": "Tvoj imejl i lozinku (lozinku samo kao šifrovani heš koji niko ne može da pročita), tvoje odgovore iz upitnika (pol, datum rođenja, visina, težina, aktivnost, cilj, dani treninga, izbor hrane, alergije, zdravstvena stanja i prihvaćeno odricanje od odgovornosti), tvoje ciljeve, treninge i serije, sopstvene vežbe, dnevnu težinu, struk i korake, odgovore na nedeljne provere, unose hrane, sopstvene obroke, skenirane ili dodate namirnice i šablone dana."
     },
     "why": {
       "title": "Zašto",
@@ -722,7 +726,12 @@
     "stepSync": {
       "title": "Sinhronizacija koraka sa iPhone-a",
       "body": "Ako podesiš sinhronizaciju koraka, aplikacija Shortcuts na tvom iPhone-u šalje jedan broj dnevno, broj koraka, aplikaciji sa tvojim privatnim ključem. Ništa drugo iz aplikacije Zdravlje se ne čita niti šalje. Ključ možeš opozvati u Profilu kad god želiš."
-    }
+    },
+    "scanning": {
+      "title": "Skeniranje hrane",
+      "body": "Kad skeniraš namirnicu, fotografija deklaracije se čita na tvom telefonu i nikad se ne šalje; aplikaciji ide samo pročitani tekst. Skenirani bar-kod naš server traži u bazi Open Food Facts, bez ikakvih podataka o tebi. Namirnice koje sačuvaš vidiš samo ti."
+    },
+    "sourcesLink": "Izvori i licence"
   },
   "stepSync": {
     "card": {
@@ -776,5 +785,145 @@
         "health": "Koraci ne stižu: proveri da Shortcuts sme da čita korake u Settings, Health, Data Access & Devices."
       }
     }
+  },
+  "sources": {
+    "title": "Izvori i licence",
+    "intro": "Podaci i besplatni softver na kojima je aplikacija napravljena, sa njihovim licencama.",
+    "data": {
+      "title": "Podaci o hrani",
+      "usda": "Osnovne namirnice: javno dobro (CC0).",
+      "off": "Proizvodi pronađeni po bar-kodu: Open Database License (ODbL). Podatke o proizvodima deli zajednica Open Food Facts."
+    },
+    "software": {
+      "title": "Skeniranje na tvom telefonu",
+      "intro": "Ovo čita deklaracije i bar-kodove na tvom telefonu. Preuzima se tek kad prvi put skeniraš.",
+      "tesseract": "Čita tekst sa nutritivne deklaracije.",
+      "tessdata": "Jezički podaci za srpsku latinicu i engleski za čitač deklaracija.",
+      "barcode": "Čita bar-kodove kad pregledač to ne ume.",
+      "zxing": "Mašina za čitanje bar-kodova (ZXing C++, Apache 2.0) napravljena za veb."
+    },
+    "licence": "Licenca: {{licence}}"
+  },
+  "scan": {
+    "title": "Skeniraj namirnicu",
+    "back": "Nazad",
+    "steps": {
+      "label": "Koraci",
+      "barcode": "Bar-kod",
+      "photo": "Fotografija deklaracije",
+      "check": "Provera"
+    },
+    "barcode": {
+      "aim": "Uperi kameru u bar-kod",
+      "starting": "Pokrećem kameru…",
+      "code": "Upiši bar-kod",
+      "find": "Pronađi",
+      "skip": "Preskoči na fotografiju deklaracije",
+      "noCamera": "Nema pristupa kameri. Upiši bar-kod ili koristi fotografiju.",
+      "looking": "Tražim {{code}}…",
+      "invalid": "To nije ispravan bar-kod. Proveri cifre.",
+      "notFound": "{{code}} još nije u bazi Open Food Facts. Umesto toga fotografiši nutritivnu tabelu.",
+      "missing": "Open Food Facts ima ovaj proizvod bez nekih vrednosti. Fotografiši nutritivnu tabelu da ih dopuniš ili ih upiši."
+    },
+    "busy": "Pretraga proizvoda je zauzeta. Pokušaj ponovo za minut ili fotografiši deklaraciju.",
+    "offline": "Za skeniranje je potrebna veza.",
+    "photoTable": "Fotografiši nutritivnu tabelu",
+    "photo": {
+      "howTo": "Fotografiši samo nutritivnu tabelu, ravno i oštro.",
+      "take": "Fotografiši",
+      "pick": "Izaberi iz galerije",
+      "alt": "Tvoja fotografija deklaracije",
+      "cropHint": "Povuci uglove tako da okvir obuhvati samo tabelu.",
+      "private": "Čita se na tvom telefonu. Fotografija se ne šalje.",
+      "read": "Pročitaj tabelu",
+      "preparing": "Pripremam čitač deklaracija, samo prvi put…",
+      "reading": "Čitam deklaraciju…",
+      "failed": "Ova deklaracija ne može da se pročita.",
+      "typeValues": "Upiši vrednosti",
+      "another": "Probaj drugu fotografiju",
+      "corners": {
+        "topLeft": "Gornji levi ugao okvira",
+        "topRight": "Gornji desni ugao okvira",
+        "bottomLeft": "Donji levi ugao okvira",
+        "bottomRight": "Donji desni ugao okvira"
+      }
+    },
+    "form": {
+      "name": "Naziv",
+      "per100g": "Na 100 g · proveri svaki broj na deklaraciji",
+      "notFound": "nije pronađeno",
+      "typeIt": "Upiši",
+      "fields": {
+        "kcal": "Energija",
+        "proteinG": "Proteini",
+        "fatG": "Masti",
+        "saturatedFatG": "od kojih zasićene",
+        "carbsG": "Ugljeni hidrati",
+        "sugarsG": "od kojih šećeri",
+        "fiberG": "Vlakna",
+        "saltG": "So"
+      },
+      "serving": "Jedna porcija",
+      "servingHint": "u gramima, ako piše na pakovanju",
+      "group": "Grupa namirnica",
+      "allergens": "Alergeni",
+      "barcode": "Bar-kod {{code}} se čuva uz nju, pa je sledeće skeniranje pronalazi.",
+      "odd": "Ovi brojevi se ne slažu. Proveri ih na deklaraciji.",
+      "confirmOdd": "Tako piše na deklaraciji",
+      "save": "Sačuvaj u moje namirnice",
+      "offCredit": "Podaci o proizvodu: Open Food Facts (ODbL)",
+      "errors": {
+        "name": "Upiši naziv, do 80 znakova.",
+        "kcal": "Upiši kcal, od 0 do 900.",
+        "carbsG": "Upiši ugljene hidrate. Proteini, masti, ugljeni hidrati i vlakna zajedno najviše 100 g.",
+        "sugarsG": "Najviše koliko i ugljenih hidrata.",
+        "saturatedFatG": "Najviše koliko i masti.",
+        "servingG": "Od 1 do 1000 g.",
+        "value": "Upiši broj, 0 ili više."
+      },
+      "problems": {
+        "check": "Proveri označena polja.",
+        "taken": "Jedna od tvojih namirnica već ima ovaj bar-kod.",
+        "limit": "Imaš 500 namirnica, koliko aplikacija najviše čuva. Prvo obriši neku.",
+        "failed": "Čuvanje nije uspelo. Pokušaj ponovo.",
+        "offline": "Za čuvanje je potrebna veza."
+      }
+    },
+    "groups": {
+      "OTHER": "Ostalo",
+      "GRAINS": "Žitarice i hleb",
+      "VEGETABLES": "Povrće",
+      "FRUIT": "Voće",
+      "LEGUMES": "Mahunarke",
+      "NUTS_SEEDS": "Orašasti plodovi i semenke",
+      "DAIRY": "Mlečni proizvodi",
+      "EGGS": "Jaja",
+      "POULTRY": "Živina",
+      "RED_MEAT": "Crveno meso",
+      "PORK": "Svinjetina",
+      "OFFAL": "Iznutrice",
+      "FISH": "Riba",
+      "SEAFOOD": "Morski plodovi",
+      "MUSHROOMS": "Pečurke",
+      "FATS_OILS": "Masti i ulja",
+      "SWEETS_SAUCES": "Slatkiši i sosovi"
+    }
+  },
+  "myFoods": {
+    "title": "Moje namirnice",
+    "back": "Nazad na obroke",
+    "scan": "Skeniraj",
+    "add": "Dodaj ručno",
+    "addTitle": "Dodaj namirnicu",
+    "editTitle": "Izmeni namirnicu",
+    "empty": "Namirnice koje skeniraš ili dodaš pojaviće se ovde.",
+    "per100g": "{{kcal}} kcal / 100 g",
+    "serving": "porcija {{grams}} g",
+    "edit": "Izmeni: {{name}}",
+    "delete": "Obriši: {{name}}",
+    "confirmDelete": "Obrisati {{name}}? Već upisani dani je zadržavaju.",
+    "confirm": "Obriši",
+    "inUse": "Koristi se u: {{meals}}. Prvo je ukloni iz tog obroka.",
+    "failed": "Nije uspelo. Pokušaj ponovo."
   }
 }

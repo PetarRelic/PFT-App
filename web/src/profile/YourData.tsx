@@ -4,6 +4,7 @@ import { ApiError } from '../api/ApiError';
 import type { ExportFile } from '../api/apiClient';
 import { Button } from '../ui/Button';
 import { saveFile } from './saveFile';
+import { SOURCES_PATH } from '../sources/sourcesPath';
 
 interface YourDataProps {
   exportMyData: () => Promise<ExportFile>;
@@ -49,9 +50,14 @@ export function YourData({ exportMyData, save = saveFile }: YourDataProps) {
       <Button variant="secondary" disabled={busy} onClick={() => void download()}>
         {t(busy ? 'profile.yourData.preparing' : 'profile.yourData.download')}
       </Button>
-      <a href="/privacy" className="self-start text-sm font-semibold text-link underline">
-        {t('profile.yourData.privacyLink')}
-      </a>
+      <div className="flex flex-wrap gap-x-5 gap-y-2">
+        <a href="/privacy" className="text-sm font-semibold text-link underline">
+          {t('profile.yourData.privacyLink')}
+        </a>
+        <a href={SOURCES_PATH} className="text-sm font-semibold text-link underline">
+          {t('profile.yourData.sourcesLink')}
+        </a>
+      </div>
     </section>
   );
 }

@@ -6,6 +6,7 @@ import com.pftapp.application.meals.DayKind;
 import com.pftapp.application.meals.EntryKind;
 import com.pftapp.application.meals.EntryRequest;
 import com.pftapp.application.meals.IngredientRequest;
+import com.pftapp.application.meals.MyFoodRequest;
 import com.pftapp.application.meals.MyMealRequest;
 import com.pftapp.application.onboarding.HealthAnswer;
 import com.pftapp.application.progress.PlanChange;
@@ -14,7 +15,11 @@ import com.pftapp.application.stepsync.StepSyncKeyView;
 import com.pftapp.application.testing.TestApplication;
 import com.pftapp.domain.account.EmailAddress;
 import com.pftapp.domain.calories.Pace;
+import com.pftapp.domain.food.FoodCategory;
 import com.pftapp.domain.food.MealType;
+import com.pftapp.domain.food.MyFood;
+import com.pftapp.domain.food.MyFoodNutrients;
+import com.pftapp.domain.food.MyFoodSource;
 import com.pftapp.domain.gym.LoggedExercise;
 import com.pftapp.domain.gym.SetResult;
 import com.pftapp.domain.gym.Workout;
@@ -137,6 +142,22 @@ class ExportUserDataTest {
 
         assertThat(app.exportUserData.export(user).stepSyncKey())
                 .contains(new StepSyncKeyView(TestApplication.START, Optional.empty()));
+    }
+
+    @Test
+    @DisplayName("PRIV-01k: my foods are in the export with all their fields, and name my meal ingredients")
+    void exportsMyFoods() {
+        UserId user = onboarded(EMAIL);
+        MyFood tortilla = app.myFoods.add(user, new MyFoodRequest("Tortilja", new MyFoodNutrients(250, 32, 12, 3.2,
+                OptionalDouble.empty(), OptionalDouble.of(3.2), OptionalDouble.of(7.5), OptionalDouble.of(1.1)),
+                OptionalDouble.of(40), Optional.of("8600043003055"), FoodCategory.GRAINS, Set.of(), MyFoodSource.SCAN, false));
+        app.myMeals.add(user, new MyMealRequest("Doručak", Set.of(MealType.BREAKFAST),
+                List.of(new IngredientRequest(tortilla.foodId(), 60))));
+
+        UserDataExport export = app.exportUserData.export(user);
+
+        assertThat(export.myFoods()).containsExactly(tortilla);
+        assertThat(export.myMeals().getFirst().ingredients().getFirst().nameSr()).contains("Tortilja");
     }
 
     @Test

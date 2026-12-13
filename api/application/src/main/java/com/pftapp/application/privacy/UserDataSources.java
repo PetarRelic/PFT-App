@@ -6,6 +6,7 @@ import com.pftapp.application.gym.TrainingScheduleStore;
 import com.pftapp.application.gym.WorkoutStore;
 import com.pftapp.application.meals.FoodEntryStore;
 import com.pftapp.application.meals.MealTemplateStore;
+import com.pftapp.application.meals.MyFoodStore;
 import com.pftapp.application.meals.MyMealStore;
 import com.pftapp.application.onboarding.AnswersStore;
 import com.pftapp.application.progress.DailyLogStore;
@@ -24,5 +25,6 @@ public record UserDataSources(
         FoodEntryStore foodEntries,
         MyMealStore myMeals,
         MealTemplateStore mealTemplates,
-        StepSyncKeys stepSyncKeys) {
+        StepSyncKeys stepSyncKeys,
+        MyFoodStore myFoods) {
 }

@@ -21,10 +21,24 @@ describe('PrivacyPage', () => {
     expect(screen.getByText(/one number a day, your step count/)).toBeInTheDocument();
   });
 
+  it('PRIV-02e: explains that a label photo stays on the phone and only the barcode goes to Open Food Facts', async () => {
+    await renderWithI18n(<PrivacyPage />);
+
+    expect(screen.getByRole('heading', { level: 2, name: 'Scanning food' })).toBeInTheDocument();
+    expect(screen.getByText(/read on your phone and never uploaded/)).toBeInTheDocument();
+    expect(screen.getByText(/foods you scanned or added/)).toBeInTheDocument();
+  });
+
+  it('SRC-1: links to the sources and licences page', async () => {
+    await renderWithI18n(<PrivacyPage />);
+
+    expect(screen.getByRole('link', { name: 'Sources and licences' })).toHaveAttribute('href', '/sources');
+  });
+
   it('PRIV-02c, UI-2: shows when it was last updated and has a way back', async () => {
     await renderWithI18n(<PrivacyPage />);
 
-    expect(screen.getByText('Last updated 30 November 2026')).toBeInTheDocument();
+    expect(screen.getByText('Last updated 12 December 2026')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Back to the app' })).toHaveAttribute('href', '/');
   });
 

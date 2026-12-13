@@ -10,6 +10,12 @@ describe('PWA-3: what the service worker keeps', () => {
     expect(list).toEqual(['/', '/assets/index-a1b2.js', '/assets/index-c3d4.css', '/favicon.svg', '/icons/icon-192.png', '/index.html', '/manifest.webmanifest']);
   });
 
+  it('SCN-2: the scanner files are not cached at install, so the first load stays small', () => {
+    const list = precacheList(['assets/index-a1b2.js', 'scan/worker.min.js', 'scan/lang/eng.traineddata.gz'], ['favicon.svg']);
+
+    expect(list).toEqual(['/', '/assets/index-a1b2.js', '/favicon.svg']);
+  });
+
   it('PWA-3: every page is answered with the start page the worker cached, other files with themselves', () => {
     const list = precacheList(['assets/index-a1b2.js'], []);
 

@@ -20,6 +20,18 @@ describe('PROD-6: security headers', () => {
     expect(CONTENT_SECURITY_POLICY).not.toMatch(/https?:/);
   });
 
+  it('SCN-2, BAR-1: the scanner may run WebAssembly and a worker from a blob, and show the photo, but nothing from outside', () => {
+    expect(CONTENT_SECURITY_POLICY).toContain("script-src 'self' 'wasm-unsafe-eval'");
+    expect(CONTENT_SECURITY_POLICY).toContain("worker-src 'self' blob:");
+    expect(CONTENT_SECURITY_POLICY).toContain("img-src 'self' data: blob:");
+    expect(CONTENT_SECURITY_POLICY).not.toContain("'unsafe-eval'");
+  });
+
+  it('BAR-1: only the app itself may use the camera', () => {
+    expect(SECURITY_HEADERS['Permissions-Policy']).toContain('camera=(self)');
+    expect(SECURITY_HEADERS['Permissions-Policy']).toContain('microphone=()');
+  });
+
   it('PROD-6: the spec headers are all set', () => {
     expect(Object.keys(SECURITY_HEADERS).sort()).toEqual([
       'Content-Security-Policy',

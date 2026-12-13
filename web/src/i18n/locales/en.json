@@ -278,7 +278,8 @@
       "download": "Download my data",
       "preparing": "Preparing…",
       "failed": "Couldn't download. Try again",
-      "privacyLink": "Privacy notice"
+      "privacyLink": "Privacy notice",
+      "sourcesLink": "Sources and licences"
     }
   },
   "gym": {
@@ -640,7 +641,9 @@
       "per100g": "{{kcal}} kcal / 100 g",
       "change": "Change",
       "grams": "Amount",
-      "gramsRange": "From 1 to 2000 g"
+      "gramsRange": "From 1 to 2000 g",
+      "scan": "Scan",
+      "mine": "Mine"
     },
     "template": {
       "save": "Save as {{kind}} template",
@@ -667,7 +670,8 @@
       "gramsOf": "Grams of {{name}}",
       "addFood": "Add a food",
       "perServing": "One serving"
-    }
+    },
+    "myFoods": "My foods"
   },
   "offline": {
     "since": "Offline, showing data from {{time}}",
@@ -688,12 +692,12 @@
   },
   "privacy": {
     "title": "Privacy",
-    "updated": "Last updated 30 November 2026",
+    "updated": "Last updated 12 December 2026",
     "back": "Back to the app",
     "intro": "PFT is a small app made for its owner and a few friends. This page says, in plain words, what it keeps about you and what you can do about it.",
     "stored": {
       "title": "What we store",
-      "body": "Your email and password (the password only as a scrambled hash nobody can read back), your onboarding answers (sex, birth date, height, weight, activity, goal, training days, food choices, allergies, health conditions and the disclaimer you accepted), your targets, workouts and sets, own exercises, daily weight, waist and steps, check-in answers, food entries, your own meals and day templates."
+      "body": "Your email and password (the password only as a scrambled hash nobody can read back), your onboarding answers (sex, birth date, height, weight, activity, goal, training days, food choices, allergies, health conditions and the disclaimer you accepted), your targets, workouts and sets, own exercises, daily weight, waist and steps, check-in answers, food entries, your own meals, foods you scanned or added and day templates."
     },
     "why": {
       "title": "Why",
@@ -722,7 +726,12 @@
     "stepSync": {
       "title": "Step sync from iPhone",
       "body": "If you set up step sync, your iPhone's Shortcuts app sends one number a day, your step count, to the app with your private key. Nothing else from Apple Health is read or sent. You can revoke the key in Profile at any time."
-    }
+    },
+    "scanning": {
+      "title": "Scanning food",
+      "body": "When you scan a food, the photo of the label is read on your phone and never uploaded; only the text read from it goes to the app. A scanned barcode is looked up in Open Food Facts by our server, without anything about you. Foods you save are visible only to you."
+    },
+    "sourcesLink": "Sources and licences"
   },
   "stepSync": {
     "card": {
@@ -776,5 +785,145 @@
         "health": "No steps arrive: check that Shortcuts may read Steps in Settings, Health, Data Access & Devices."
       }
     }
+  },
+  "sources": {
+    "title": "Sources and licences",
+    "intro": "The data and the free software the app is built on, with their licences.",
+    "data": {
+      "title": "Food data",
+      "usda": "Basic foods: public domain (CC0).",
+      "off": "Products found by barcode: Open Database License (ODbL). Product data is shared by the Open Food Facts community."
+    },
+    "software": {
+      "title": "Scanning on your phone",
+      "intro": "These read labels and barcodes on your phone. They are downloaded only when you first scan.",
+      "tesseract": "Reads the text on a nutrition label.",
+      "tessdata": "Serbian Latin and English language data for the label reader.",
+      "barcode": "Reads barcodes where the browser cannot.",
+      "zxing": "The barcode reading engine (ZXing C++, Apache 2.0) built for the web."
+    },
+    "licence": "Licence: {{licence}}"
+  },
+  "scan": {
+    "title": "Scan a food",
+    "back": "Back",
+    "steps": {
+      "label": "Steps",
+      "barcode": "Barcode",
+      "photo": "Label photo",
+      "check": "Check"
+    },
+    "barcode": {
+      "aim": "Point the camera at the barcode",
+      "starting": "Starting the camera…",
+      "code": "Type the barcode",
+      "find": "Find",
+      "skip": "Skip to label photo",
+      "noCamera": "No camera access. Type the barcode or use a photo.",
+      "looking": "Looking up {{code}}…",
+      "invalid": "That is not a valid barcode. Check the digits.",
+      "notFound": "{{code}} is not in Open Food Facts yet. Take a photo of the nutrition table instead.",
+      "missing": "Open Food Facts has this product without some values. Photo the nutrition table to fill the gaps, or type them in."
+    },
+    "busy": "Product lookup is busy. Try again in a minute, or photo the label.",
+    "offline": "Scanning needs a connection.",
+    "photoTable": "Photo the nutrition table",
+    "photo": {
+      "howTo": "Photo only the nutrition table, flat and sharp.",
+      "take": "Take a photo",
+      "pick": "Pick from gallery",
+      "alt": "Your photo of the label",
+      "cropHint": "Drag the corners so the box holds only the table.",
+      "private": "Read on your phone. The photo is not uploaded.",
+      "read": "Read the table",
+      "preparing": "Getting the label reader ready, only the first time…",
+      "reading": "Reading the label…",
+      "failed": "Couldn't read this label.",
+      "typeValues": "Type the values",
+      "another": "Try another photo",
+      "corners": {
+        "topLeft": "Top left corner of the box",
+        "topRight": "Top right corner of the box",
+        "bottomLeft": "Bottom left corner of the box",
+        "bottomRight": "Bottom right corner of the box"
+      }
+    },
+    "form": {
+      "name": "Name",
+      "per100g": "Per 100 g · check each number against the label",
+      "notFound": "not found",
+      "typeIt": "Type it in",
+      "fields": {
+        "kcal": "Energy",
+        "proteinG": "Protein",
+        "fatG": "Fat",
+        "saturatedFatG": "of which saturates",
+        "carbsG": "Carbohydrate",
+        "sugarsG": "of which sugars",
+        "fiberG": "Fibre",
+        "saltG": "Salt"
+      },
+      "serving": "One serving",
+      "servingHint": "in grams, if the pack says",
+      "group": "Food group",
+      "allergens": "Allergens",
+      "barcode": "Barcode {{code}} is saved with it, so the next scan finds it.",
+      "odd": "These numbers don't add up. Check them against the label.",
+      "confirmOdd": "The label says so",
+      "save": "Save to my foods",
+      "offCredit": "Product data: Open Food Facts (ODbL)",
+      "errors": {
+        "name": "Type a name, up to 80 characters.",
+        "kcal": "Type the kcal, from 0 to 900.",
+        "carbsG": "Type the carbs. Protein, fat, carbs and fibre add up to 100 g at most.",
+        "sugarsG": "At most the carbs.",
+        "saturatedFatG": "At most the fat.",
+        "servingG": "From 1 to 1000 g.",
+        "value": "Type a number, 0 or more."
+      },
+      "problems": {
+        "check": "Check the marked fields.",
+        "taken": "One of your foods already has this barcode.",
+        "limit": "You have 500 foods, the most the app keeps. Delete one first.",
+        "failed": "That could not be saved. Try again.",
+        "offline": "Saving needs a connection."
+      }
+    },
+    "groups": {
+      "OTHER": "Other",
+      "GRAINS": "Grains and bread",
+      "VEGETABLES": "Vegetables",
+      "FRUIT": "Fruit",
+      "LEGUMES": "Legumes",
+      "NUTS_SEEDS": "Nuts and seeds",
+      "DAIRY": "Dairy",
+      "EGGS": "Eggs",
+      "POULTRY": "Poultry",
+      "RED_MEAT": "Red meat",
+      "PORK": "Pork",
+      "OFFAL": "Offal",
+      "FISH": "Fish",
+      "SEAFOOD": "Seafood",
+      "MUSHROOMS": "Mushrooms",
+      "FATS_OILS": "Fats and oils",
+      "SWEETS_SAUCES": "Sweets and sauces"
+    }
+  },
+  "myFoods": {
+    "title": "My foods",
+    "back": "Back to meals",
+    "scan": "Scan",
+    "add": "Add by hand",
+    "addTitle": "Add a food",
+    "editTitle": "Edit food",
+    "empty": "Foods you scan or add show up here.",
+    "per100g": "{{kcal}} kcal / 100 g",
+    "serving": "serving {{grams}} g",
+    "edit": "Edit {{name}}",
+    "delete": "Delete {{name}}",
+    "confirmDelete": "Delete {{name}}? Days you logged keep it.",
+    "confirm": "Delete",
+    "inUse": "Used in {{meals}}. Remove it from that meal first.",
+    "failed": "That did not work. Try again."
   }
 }

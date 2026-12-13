@@ -2,10 +2,12 @@
 
 const SHELL_PREFIX = 'pft-shell-';
 const START_PAGE = '/';
+/** SCN-2: the label and barcode readers, about 10 MB, downloaded only by people who scan. */
+const NOT_PRECACHED_FOLDER = 'scan/';
 
-/** The files cached when the worker installs: the start page, the built files and the public files, as paths. */
+/** The files cached when the worker installs: the start page, the built files and the public files, as paths, without the scanner. */
 export function precacheList(bundleFiles: string[], publicFiles: string[]): string[] {
-  const files = [...bundleFiles, ...publicFiles].filter((file) => file !== 'sw.js' && !file.endsWith('.map'));
+  const files = [...bundleFiles, ...publicFiles].filter((file) => file !== 'sw.js' && !file.endsWith('.map') && !file.startsWith(NOT_PRECACHED_FOLDER));
   return [START_PAGE, ...[...new Set(files)].sort().map((file) => `/${file}`)];
 }
 

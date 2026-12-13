@@ -23,6 +23,7 @@ import type {
   MyMealRequest,
   Recipe,
 } from './mealTypes';
+import type { BarcodeLookup, LabelValues, MyFood, MyFoodRequest } from './scanTypes';
 import type { NewStepSyncKey, StepSyncKeyStatus } from './stepSyncTypes';
 import type { ChartRange, CheckIn, DayLog, DayLogRequest, Progress, WeekSummary } from './progressTypes';
 import type {
@@ -92,6 +93,12 @@ export interface PftApi {
   listMealTemplates(): Promise<MealTemplate[]>;
   saveMealTemplate(dayKind: DayKind, fromDate: string): Promise<MealTemplate>;
   deleteMealTemplate(dayKind: DayKind): Promise<void>;
+  listMyFoods(): Promise<MyFood[]>;
+  addMyFood(food: MyFoodRequest): Promise<MyFood>;
+  changeMyFood(id: string, food: MyFoodRequest): Promise<MyFood>;
+  deleteMyFood(id: string): Promise<void>;
+  lookUpBarcode(code: string): Promise<BarcodeLookup>;
+  parseLabel(text: string): Promise<LabelValues>;
 }
 
 /** PRIV-01: the downloaded file with everything the app stores about me. */
@@ -110,6 +117,9 @@ function fileNameOf(response: Response): string {
 
 /** SYNC-01 to SYNC-04: my step sync key in Profile. */
 const STEP_SYNC_KEY_PATH = '/api/me/step-sync-key';
+
+/** UFD: my foods. */
+const MY_FOODS_PATH = '/api/my-foods';
 
 /** Workouts between two days (oldest first), or the latest ones (newest first). */
 export type WorkoutRange = { from: string; to: string } | { latest: number };
@@ -245,5 +255,11 @@ export function createApiClient(fetcher: typeof fetch = fetch.bind(globalThis)):
     listMealTemplates: () => send('GET', '/api/meal-templates'),
     saveMealTemplate: (dayKind, fromDate) => send('PUT', `/api/meal-templates/${dayKind}`, { fromDate }),
     deleteMealTemplate: (dayKind) => send('DELETE', `/api/meal-templates/${dayKind}`),
+    listMyFoods: () => send('GET', MY_FOODS_PATH),
+    addMyFood: (food) => send('POST', MY_FOODS_PATH, food),
+    changeMyFood: (id, food) => send('PUT', `${MY_FOODS_PATH}/${encodeURIComponent(id)}`, food),
+    deleteMyFood: (id) => send('DELETE', `${MY_FOODS_PATH}/${encodeURIComponent(id)}`),
+    lookUpBarcode: (code) => send('GET', `/api/barcodes/${encodeURIComponent(code)}`),
+    parseLabel: async (text) => (await send<{ per100g: LabelValues }>('POST', '/api/foods/label-parse', { text })).per100g,
   };
 }

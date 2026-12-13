@@ -899,21 +899,24 @@ paths:
   /api/foods:
     get:
       operationId: findFoods
-      summary: Searches the food catalogue, or reads foods by id (FOOD-6, PRF-04e)
+      summary: Searches the user's my foods and the food catalogue, or reads foods by id (FOOD-6, PRF-04e, UFD-3)
       tags: [meals]
       parameters:
         - name: query
           in: query
           required: false
           description: >
-            At least 2 letters, in Serbian or English, accents and đ/dj ignored. Names starting with the query come first;
-            at most 20 foods. Fewer than 2 letters gives an empty list.
+            At least 2 letters, in Serbian or English, accents and đ/dj ignored. The user's my foods that match come first
+            (mine true), then catalogue foods whose names start with the query; at most 20 foods. Fewer than 2 letters
+            gives an empty list.
           schema:
             type: string
         - name: ids
           in: query
           required: false
-          description: Food ids separated by commas, used instead of query. Unknown ids are left out.
+          description: >
+            Food ids separated by commas, used instead of query. my:<id> ids are the user's own foods (UFD-3). Unknown
+            ids, and other users' my foods, are left out.
           schema:
             type: string
       responses:
@@ -927,6 +930,183 @@ paths:
                   $ref: "#/components/schemas/Food"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /api/foods/label-parse:
+    post:
+      operationId: parseLabel
+      summary: Reads per-100 g values from the text the phone read off a nutrition label (SCN-3, SCN-4)
+      description: Only the text is sent; the photo never leaves the phone (SCN-2).
+      tags: [scan]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text:
+                  type: string
+                  maxLength: 5000
+      responses:
+        "200":
+          description: The values found. A field that is missing was not found on the label.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [per100g]
+                properties:
+                  per100g:
+                    $ref: "#/components/schemas/LabelValues"
+        "400":
+          description: INVALID_INPUT with field text (missing or over 5,000 characters).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/barcodes/{code}:
+    get:
+      operationId: lookUpBarcode
+      summary: Finds a barcode in my foods, then in Open Food Facts through the cache (BAR-2, BAR-3, BAR-4)
+      description: Only the barcode goes to Open Food Facts, from the server (BAR-5).
+      tags: [scan]
+      parameters:
+        - name: code
+          in: path
+          required: true
+          description: EAN-13, EAN-8 or UPC-A digits with a valid check digit (UFD-1a).
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The result. MINE has myFood; OFF has product and missing; NOT_FOUND has neither.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BarcodeLookup"
+        "400":
+          description: INVALID_INPUT with field code (not a valid barcode).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "503":
+          description: PRODUCT_LOOKUP_UNAVAILABLE. Open Food Facts failed or timed out, or our limit of 10 calls a minute was reached (BAR-4).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/my-foods:
+    get:
+      operationId: listMyFoods
+      summary: The user's own foods, sorted by name (UFD-7)
+      tags: [meals]
+      responses:
+        "200":
+          description: The foods.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MyFood"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      operationId: addMyFood
+      summary: Saves a scanned or typed food (UFD-1, UFD-2, UFD-5, UFD-8)
+      tags: [meals]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MyFoodRequest"
+      responses:
+        "201":
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyFood"
+        "400":
+          description: >
+            INVALID_INPUT with the fields that break UFD-1 or UFD-2 (name, kcal, proteinG, fatG, carbsG, fiberG, sugarsG,
+            saturatedFatG, saltG, servingG, barcode); FOOD_ENERGY_MISMATCH when the values don't add up and confirmedOdd
+            is false (UFD-2a); MY_FOODS_LIMIT at 500 foods (UFD-8).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: BARCODE_TAKEN. Another of the user's foods has this barcode (UFD-5).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/my-foods/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: changeMyFood
+      summary: Replaces a my food. Days already logged keep their values (UFD-4, DAY-4).
+      tags: [meals]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MyFoodRequest"
+      responses:
+        "200":
+          description: Changed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyFood"
+        "400":
+          description: As for addMyFood.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: BARCODE_TAKEN (UFD-5).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    delete:
+      operationId: deleteMyFood
+      summary: Deletes a my food. Days already logged keep their entries (UFD-4a).
+      tags: [meals]
+      responses:
+        "204":
+          description: Deleted.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: MY_FOOD_IN_USE. One of the user's meals uses it; detail names the meals (UFD-4a).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
   /api/recipes/{recipeId}:
     get:
       operationId: getRecipe
@@ -1370,6 +1550,11 @@ components:
             createdAt: { type: string, format: date-time }
             lastUsedAt: { type: string, format: date-time }
         foodEntries: { type: array, items: { type: object } }
+        myFoods:
+          type: array
+          description: PRIV-01k. Every my food with all its fields.
+          items:
+            $ref: "#/components/schemas/MyFood"
         myMeals:
           type: array
           items:
@@ -1402,7 +1587,7 @@ components:
           type: string
         code:
           type: string
-          enum: [INVALID_INPUT, EMAIL_TAKEN, BAD_CREDENTIALS, TOO_MANY_ATTEMPTS, SESSION_EXPIRED, UNAUTHORIZED, CONFIRMATION_MISMATCH, STEP_MISSING, RULE_VIOLATION, SCHEDULE_CONFLICT, WORKOUT_INVALID, WORKOUT_LOCKED, NOT_FOUND, LOG_INVALID, SUGGESTION_CLOSED, MEAL_INVALID, SYNC_KEY_INVALID, SYNC_STEPS_INVALID, SYNC_DATE_OUT_OF_RANGE, SYNC_RATE_LIMITED]
+          enum: [INVALID_INPUT, EMAIL_TAKEN, BAD_CREDENTIALS, TOO_MANY_ATTEMPTS, SESSION_EXPIRED, UNAUTHORIZED, CONFIRMATION_MISMATCH, STEP_MISSING, RULE_VIOLATION, SCHEDULE_CONFLICT, WORKOUT_INVALID, WORKOUT_LOCKED, NOT_FOUND, LOG_INVALID, SUGGESTION_CLOSED, MEAL_INVALID, SYNC_KEY_INVALID, SYNC_STEPS_INVALID, SYNC_DATE_OUT_OF_RANGE, SYNC_RATE_LIMITED, FOOD_ENERGY_MISMATCH, BARCODE_TAKEN, MY_FOODS_LIMIT, MY_FOOD_IN_USE, PRODUCT_LOOKUP_UNAVAILABLE]
         errors:
           type: array
           items:
@@ -2234,7 +2419,10 @@ components:
                   type: number
             source:
               type: string
-              description: usda:<id> or label:<brand or typical> (FOOD-3).
+              description: usda:<id> or label:<brand or typical> (FOOD-3); mine:scan, mine:off or mine:manual for my foods.
+            mine:
+              type: boolean
+              description: True for the user's own foods (UFD-3), whose id is my:<id>.
     IngredientAmount:
       allOf:
         - $ref: "#/components/schemas/FoodName"
@@ -2495,6 +2683,103 @@ components:
           type: string
         grams:
           type: number
+    LabelValues:
+      type: object
+      description: Values per 100 g (SCN-3, BAR-3). A missing field is unknown.
+      properties:
+        kcal:
+          type: number
+        proteinG:
+          type: number
+        fatG:
+          type: number
+        saturatedFatG:
+          type: number
+        carbsG:
+          type: number
+        sugarsG:
+          type: number
+        fiberG:
+          type: number
+        saltG:
+          type: number
+    MyFoodValues:
+      allOf:
+        - $ref: "#/components/schemas/LabelValues"
+        - type: object
+          required: [kcal, proteinG, fatG, carbsG]
+    MyFoodRequest:
+      type: object
+      required: [name, per100g, group, allergens, source]
+      properties:
+        name:
+          type: string
+          maxLength: 80
+        per100g:
+          $ref: "#/components/schemas/MyFoodValues"
+        servingG:
+          type: number
+          description: 1 to 1,000 g.
+        barcode:
+          type: string
+          description: EAN-13, EAN-8 or UPC-A; UPC-A is kept as EAN-13 (UFD-1a).
+        group:
+          type: string
+          enum: [FISH, SEAFOOD, RED_MEAT, PORK, POULTRY, OFFAL, MUSHROOMS, DAIRY, EGGS, LEGUMES, GRAINS, VEGETABLES, FRUIT, NUTS_SEEDS, FATS_OILS, SWEETS_SAUCES, OTHER]
+        allergens:
+          type: array
+          items:
+            $ref: "#/components/schemas/Allergen"
+        source:
+          type: string
+          enum: [SCAN, "OFF", MANUAL]
+        confirmedOdd:
+          type: boolean
+          description: The user ticked "The label says so" for values that don't add up (UFD-2a).
+    MyFood:
+      allOf:
+        - $ref: "#/components/schemas/MyFoodRequest"
+        - type: object
+          required: [id, foodId]
+          properties:
+            id:
+              type: string
+            foodId:
+              type: string
+              description: my:<id>, used to log it and in my meals (UFD-3).
+    ProductFacts:
+      type: object
+      required: [name, per100g, allergens]
+      properties:
+        name:
+          type: string
+        per100g:
+          $ref: "#/components/schemas/LabelValues"
+        servingG:
+          type: number
+        allergens:
+          type: array
+          items:
+            $ref: "#/components/schemas/Allergen"
+    BarcodeLookup:
+      type: object
+      required: [result, code]
+      properties:
+        result:
+          type: string
+          enum: [MINE, "OFF", NOT_FOUND]
+        code:
+          type: string
+          description: The barcode as stored (UPC-A as EAN-13).
+        myFood:
+          $ref: "#/components/schemas/MyFood"
+        product:
+          $ref: "#/components/schemas/ProductFacts"
+        missing:
+          type: array
+          description: Of kcal, proteinG, fatG and carbsG, the ones OFF does not have (BAR-3).
+          items:
+            type: string
     MyMealRequest:
       type: object
       required: [name, mealTypes, ingredients]

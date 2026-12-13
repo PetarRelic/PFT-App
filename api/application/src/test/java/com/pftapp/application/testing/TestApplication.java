@@ -16,7 +16,11 @@ import com.pftapp.application.meals.LogFood;
 import com.pftapp.application.meals.LoggedFood;
 import com.pftapp.application.meals.MealData;
 import com.pftapp.application.meals.MealTemplates;
+import com.pftapp.application.meals.MyFoods;
+import com.pftapp.application.scan.LookUpBarcode;
+import com.pftapp.application.scan.ParseLabel;
 import com.pftapp.application.meals.MyMeals;
+import com.pftapp.application.meals.UserFoods;
 import com.pftapp.application.meals.ShowMealDay;
 import com.pftapp.application.meals.SuggestMeals;
 import com.pftapp.application.onboarding.CompleteOnboarding;
@@ -87,16 +91,19 @@ public class TestApplication {
 
     public final InMemoryFoodEntries foodEntries = new InMemoryFoodEntries();
     public final InMemoryMyMeals myMealStore = new InMemoryMyMeals();
+    public final InMemoryMyFoods myFoodStore = new InMemoryMyFoods();
+    public final UserFoods userFoods = new UserFoods(foodCatalogue, myFoodStore);
     public final InMemoryMealTemplates mealTemplateStore = new InMemoryMealTemplates();
     public final InMemoryFoodDays foodDays = new InMemoryFoodDays();
     public final MealData mealData = new MealData(accounts, answers, showTargets, showPlan, foodCatalogue, recipeBook,
-            myMealStore, clock);
+            myMealStore, userFoods, clock);
     public final ShowMealDay showMealDay = new ShowMealDay(mealData, foodEntries, mealTemplateStore, foodDays);
     public final SuggestMeals suggestMeals = new SuggestMeals(mealData, foodEntries);
     public final LogFood logFood = new LogFood(mealData, foodEntries, foodDays);
     public final MyMeals myMeals = new MyMeals(mealData, myMealStore);
+    public final MyFoods myFoods = new MyFoods(mealData, myFoodStore, myMealStore);
     public final MealTemplates mealTemplates = new MealTemplates(mealData, foodEntries, mealTemplateStore);
-    public final FindFoods findFoods = new FindFoods(foodCatalogue, recipeBook);
+    public final FindFoods findFoods = new FindFoods(userFoods, recipeBook);
     public final LoggedFood loggedFood = new LoggedFood(mealData, foodEntries);
 
     public final ProgressData progressData = new ProgressData(accounts, answers, dailyLogs, planChanges, loggedFood, clock);
@@ -109,8 +116,13 @@ public class TestApplication {
     public final ManageStepSyncKey manageStepSyncKey = new ManageStepSyncKey(accounts, stepSyncKeys, tokens, clock);
     public final SyncSteps syncSteps = new SyncSteps(stepSyncKeys, new InMemorySyncRequests(), dailyLogs, clock);
 
+    public final InMemoryProductCache productCache = new InMemoryProductCache();
+    public final FakeProductSource productSource = new FakeProductSource();
+    public final LookUpBarcode lookUpBarcode = new LookUpBarcode(accounts, myFoodStore, productCache, productSource, clock);
+    public final ParseLabel parseLabel = new ParseLabel();
+
     public final ExportUserData exportUserData = new ExportUserData(
             new UserDataSources(accounts, answers, schedules, ownExercises, workouts, dailyLogs, planChanges, foodEntries,
-                    myMealStore, mealTemplateStore, stepSyncKeys),
-            showTargets, foodCatalogue, clock);
+                    myMealStore, mealTemplateStore, stepSyncKeys, myFoodStore),
+            showTargets, userFoods, clock);
 }

@@ -3,9 +3,11 @@ package com.pftapp.app;
 import com.pftapp.adapters.persistence.meals.JdbcFoodDays;
 import com.pftapp.adapters.persistence.meals.JdbcFoodEntries;
 import com.pftapp.adapters.persistence.meals.JdbcMealTemplates;
+import com.pftapp.adapters.persistence.meals.JdbcMyFoods;
 import com.pftapp.adapters.persistence.meals.JdbcMyMeals;
 import com.pftapp.adapters.rest.meals.FoodsController;
 import com.pftapp.adapters.rest.meals.MealsController;
+import com.pftapp.adapters.rest.meals.MyFoodsController;
 import com.pftapp.adapters.rest.meals.MyMealsController;
 import com.pftapp.application.account.UserAccounts;
 import com.pftapp.application.gym.ShowPlan;
@@ -17,10 +19,13 @@ import com.pftapp.application.meals.LoggedFood;
 import com.pftapp.application.meals.MealData;
 import com.pftapp.application.meals.MealTemplateStore;
 import com.pftapp.application.meals.MealTemplates;
+import com.pftapp.application.meals.MyFoodStore;
+import com.pftapp.application.meals.MyFoods;
 import com.pftapp.application.meals.MyMealStore;
 import com.pftapp.application.meals.MyMeals;
 import com.pftapp.application.meals.ShowMealDay;
 import com.pftapp.application.meals.SuggestMeals;
+import com.pftapp.application.meals.UserFoods;
 import com.pftapp.application.onboarding.AnswersStore;
 import com.pftapp.application.onboarding.ShowTargets;
 import com.pftapp.application.progress.FoodLog;
@@ -32,7 +37,10 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 
 import java.time.Clock;
 
-/** Wires the food catalogue, recipes and meal use cases to their adapters (milestone 6, docs/specs/meals.md). */
+/**
+ * Wires the food catalogue, recipes, my foods and meal use cases to their adapters (milestone 6, docs/specs/meals.md;
+ * my foods: docs/specs/food-scanning.md).
+ */
 @Configuration(proxyBeanMethods = false)
 class MealsConfiguration {
 
@@ -67,9 +75,19 @@ class MealsConfiguration {
     }
 
     @Bean
+    MyFoodStore myFoodStore(JdbcClient jdbc) {
+        return new JdbcMyFoods(jdbc);
+    }
+
+    @Bean
+    UserFoods userFoods(FoodCatalogue catalogue, MyFoodStore myFoods) {
+        return new UserFoods(catalogue, myFoods);
+    }
+
+    @Bean
     MealData mealData(UserAccounts accounts, AnswersStore answers, ShowTargets showTargets, ShowPlan showPlan,
-                      FoodCatalogue catalogue, RecipeBook recipes, MyMealStore myMeals, Clock clock) {
-        return new MealData(accounts, answers, showTargets, showPlan, catalogue, recipes, myMeals, clock);
+                      FoodCatalogue catalogue, RecipeBook recipes, MyMealStore myMeals, UserFoods foods, Clock clock) {
+        return new MealData(accounts, answers, showTargets, showPlan, catalogue, recipes, myMeals, foods, clock);
     }
 
     /** DAY-8: the check-in counts food-logged days from the entries (ADJ-9). */
@@ -99,13 +117,18 @@ class MealsConfiguration {
     }
 
     @Bean
+    MyFoods myFoods(MealData data, MyFoodStore store, MyMealStore myMeals) {
+        return new MyFoods(data, store, myMeals);
+    }
+
+    @Bean
     MealTemplates mealTemplates(MealData data, FoodEntryStore entries, MealTemplateStore store) {
         return new MealTemplates(data, entries, store);
     }
 
     @Bean
-    FindFoods findFoods(FoodCatalogue catalogue, RecipeBook recipes) {
-        return new FindFoods(catalogue, recipes);
+    FindFoods findFoods(UserFoods foods, RecipeBook recipes) {
+        return new FindFoods(foods, recipes);
     }
 
     @Bean
@@ -116,6 +139,11 @@ class MealsConfiguration {
     @Bean
     MealsController mealsController(ShowMealDay showMealDay, SuggestMeals suggestMeals, LogFood logFood) {
         return new MealsController(showMealDay, suggestMeals, logFood);
+    }
+
+    @Bean
+    MyFoodsController myFoodsController(MyFoods myFoods) {
+        return new MyFoodsController(myFoods);
     }
 
     @Bean

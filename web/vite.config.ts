@@ -5,13 +5,14 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import { fontPreloadPlugin } from './vite/fontPreloadPlugin';
 import { precachePlugin, SERVICE_WORKER_ENTRY } from './vite/precachePlugin';
+import { scannerFilesPlugin } from './vite/scannerFilesPlugin';
 import { SECURITY_HEADERS } from './src/build/securityHeaders';
 import { startBudgetPlugin } from './vite/startBudgetPlugin';
 
 const fromHere = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), precachePlugin(fromHere('./public')), fontPreloadPlugin(), startBudgetPlugin()],
+  plugins: [react(), tailwindcss(), precachePlugin(fromHere('./public')), fontPreloadPlugin(), startBudgetPlugin(), scannerFilesPlugin()],
   build: {
     rollupOptions: {
       // PWA-3: the service worker is built next to the app and served at /sw.js, so it controls the whole site.

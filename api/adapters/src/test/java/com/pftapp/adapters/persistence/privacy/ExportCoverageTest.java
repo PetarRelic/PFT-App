@@ -19,7 +19,7 @@ class ExportCoverageTest {
 
     private static final Set<String> EXPORTED = Set.of(
             "user_account", "profile", "training_schedule", "own_exercise", "workout", "daily_log", "plan_change",
-            "food_entry", "my_meal", "meal_template", "step_sync_key");
+            "food_entry", "my_meal", "meal_template", "step_sync_key", "user_food");
 
     /** Security data and bookkeeping that is not about the user (PRIV-01d). */
     private static final Set<String> NOT_EXPORTED = Set.of("refresh_token", "food_day");

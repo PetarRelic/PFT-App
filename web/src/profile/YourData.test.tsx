@@ -16,6 +16,12 @@ describe('YourData', () => {
     expect(screen.getByRole('link', { name: 'Privacy notice' })).toHaveAttribute('href', '/privacy');
   });
 
+  it('SRC-1: links to the sources and licences page next to the privacy notice', async () => {
+    await renderWithI18n(<YourData exportMyData={vi.fn(async () => FILE)} save={vi.fn()} />);
+
+    expect(screen.getByRole('link', { name: 'Sources and licences' })).toHaveAttribute('href', '/sources');
+  });
+
   it('PRIV-01, PRIV-01b: pressing Download my data saves the file from the API', async () => {
     const save = vi.fn();
     await renderWithI18n(<YourData exportMyData={vi.fn(async () => FILE)} save={save} />);

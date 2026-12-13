@@ -122,7 +122,12 @@ export type ProblemCode =
   | 'WORKOUT_LOCKED'
   | 'NOT_FOUND'
   | 'LOG_INVALID'
-  | 'SUGGESTION_CLOSED';
+  | 'SUGGESTION_CLOSED'
+  | 'FOOD_ENERGY_MISMATCH'
+  | 'BARCODE_TAKEN'
+  | 'MY_FOODS_LIMIT'
+  | 'MY_FOOD_IN_USE'
+  | 'PRODUCT_LOOKUP_UNAVAILABLE';
 
 export type FieldRule =
   | 'UNDERAGE'

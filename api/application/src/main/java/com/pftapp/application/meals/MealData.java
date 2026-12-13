@@ -38,10 +38,11 @@ public class MealData {
     private final FoodCatalogue catalogue;
     private final RecipeBook recipes;
     private final MyMealStore myMeals;
+    private final UserFoods foods;
     private final Clock clock;
 
     public MealData(UserAccounts accounts, AnswersStore answers, ShowTargets showTargets, ShowPlan showPlan,
-                    FoodCatalogue catalogue, RecipeBook recipes, MyMealStore myMeals, Clock clock) {
+                    FoodCatalogue catalogue, RecipeBook recipes, MyMealStore myMeals, UserFoods foods, Clock clock) {
         this.accounts = accounts;
         this.answers = answers;
         this.showTargets = showTargets;
@@ -49,6 +50,7 @@ public class MealData {
         this.catalogue = catalogue;
         this.recipes = recipes;
         this.myMeals = myMeals;
+        this.foods = foods;
         this.clock = clock;
     }
 
@@ -81,13 +83,13 @@ public class MealData {
 
     /** SUG-3: the recipes and the user's own meals. */
     List<MealOption> options(UserId userId) {
-        Stream<MealOption> mine = myMeals.all(userId).stream().flatMap(stored -> myMeal(stored).stream()).map(MyMeal::toOption);
+        Stream<MealOption> mine = myMeals.all(userId).stream().flatMap(stored -> myMeal(userId, stored).stream()).map(MyMeal::toOption);
         return Stream.concat(recipes.options().stream(), mine).toList();
     }
 
-    /** A stored my meal with catalogue foods; empty when a food left the catalogue. */
-    Optional<MyMeal> myMeal(StoredMyMeal stored) {
-        List<Optional<Food>> foods = stored.ingredients().stream().map(ingredient -> catalogue.find(ingredient.foodId())).toList();
+    /** A stored my meal with its foods; empty when a food left the catalogue. */
+    Optional<MyMeal> myMeal(UserId userId, StoredMyMeal stored) {
+        List<Optional<Food>> foods = stored.ingredients().stream().map(ingredient -> food(userId, ingredient.foodId())).toList();
         if (foods.stream().anyMatch(Optional::isEmpty)) {
             return Optional.empty();
         }
@@ -101,10 +103,15 @@ public class MealData {
     Optional<LoggableItem> item(UserId userId, EntryKind kind, String refId) {
         return switch (kind) {
             case RECIPE -> recipes.find(refId).map(Recipe::toOption).map(MealData::perServing);
-            case MY_MEAL -> myMeals.find(userId, refId).flatMap(this::myMeal).map(MyMeal::toOption).map(MealData::perServing);
-            case FOOD -> catalogue.find(refId)
+            case MY_MEAL -> myMeals.find(userId, refId).flatMap(stored -> myMeal(userId, stored)).map(MyMeal::toOption).map(MealData::perServing);
+            case FOOD -> food(userId, refId)
                     .map(food -> new LoggableItem(food.nameSr(), food.nameEn(), food.forGrams(1), food.allergens()));
         };
+    }
+
+    /** A catalogue food, or one of the user's my foods by its my: id (UFD-3). */
+    Optional<Food> food(UserId userId, String foodId) {
+        return foods.find(userId, foodId);
     }
 
     private static LoggableItem perServing(MealOption option) {

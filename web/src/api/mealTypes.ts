@@ -42,6 +42,8 @@ export interface Food extends FoodName {
   allergens: Allergen[];
   unit?: HouseholdUnit;
   source: string;
+  /** UFD-3: one of my foods. */
+  mine?: boolean;
 }
 
 /** Grams in one serving. */

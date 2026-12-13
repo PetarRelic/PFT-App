@@ -18,6 +18,12 @@ export type MealsApi = Pick<
   | 'listMealTemplates'
   | 'saveMealTemplate'
   | 'deleteMealTemplate'
+  | 'listMyFoods'
+  | 'addMyFood'
+  | 'changeMyFood'
+  | 'deleteMyFood'
+  | 'lookUpBarcode'
+  | 'parseLabel'
 >;
 
 /** Food search and lookup by id, for the disliked foods (PRF-04e) and the my meal editor (MEAL-09a). */

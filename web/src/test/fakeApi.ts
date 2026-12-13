@@ -1,6 +1,7 @@
 import type { PftApi } from '../api/apiClient';
 import type { Account, BodyData, ProfileAnswers, Targets } from '../api/types';
 import { entry, food, mealDay, myMeal, recipe, suggestions } from '../meals/mealsFixtures';
+import { myFood } from '../scan/scanFixtures';
 import { progress, weekSummary } from '../progress/progressFixtures';
 import { today, weekPlan } from '../workout/gymFixtures';
 
@@ -89,6 +90,12 @@ export function fakeApi(overrides: Partial<PftApi> = {}): PftApi & Record<keyof 
     listMealTemplates: vi.fn(async () => []),
     saveMealTemplate: vi.fn(async (dayKind) => ({ dayKind, entries: [] })),
     deleteMealTemplate: vi.fn(async () => undefined),
+    listMyFoods: vi.fn(async () => []),
+    addMyFood: vi.fn(async (request) => myFood(request)),
+    changeMyFood: vi.fn(async (id, request) => myFood({ ...request, id, foodId: `my:${id}` })),
+    deleteMyFood: vi.fn(async () => undefined),
+    lookUpBarcode: vi.fn(async (code) => ({ result: 'NOT_FOUND' as const, code })),
+    parseLabel: vi.fn(async () => ({})),
     ...overrides,
   };
   return api as PftApi & Record<keyof PftApi, ReturnType<typeof vi.fn>>;

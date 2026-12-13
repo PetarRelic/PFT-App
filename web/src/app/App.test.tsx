@@ -225,4 +225,12 @@ describe('App', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Step sync on iPhone' })).toBeInTheDocument();
     expect(api.restoreSession).not.toHaveBeenCalled();
   });
+
+  it('SRC-1: /sources opens the sources and licences page without logging in', async () => {
+    const api = fakeApi();
+    await renderWithI18n(<App workoutStore={memoryStore()} api={api} loadApiStatus={up} path="/sources" />);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sources and licences' })).toBeInTheDocument();
+    expect(api.restoreSession).not.toHaveBeenCalled();
+  });
 });

@@ -1,0 +1,20 @@
+Add food scanning: my foods, barcode lookup and nutrition label reading (M12)
+
+- My foods (UFD): private foods per user with per-100 g values, serving, barcode,
+  group and allergens; logged in grams and usable in my meals (my:<id>);
+  food search shows them first, tagged Mine. Edit, delete (blocked when a my meal
+  uses it), 500 per user, energy check with "The label says so".
+- Barcode (BAR): GET /api/barcodes/{code} looks in my foods, then Open Food Facts
+  through a cache (found 30 days, not found 7 days), at most 10 OFF calls a minute,
+  User-Agent from OFF_USER_AGENT, WARN/INFO logs without personal data.
+- Label (SCN): the phone reads the photo with Tesseract.js (Serbian Latin + English),
+  only the text goes to POST /api/foods/label-parse; Java LabelParser per the spec.
+- Web: Scan a food screen (Barcode, Label photo with crop box, Check), My foods list,
+  Scan in Log other food, Sources and licences page (/sources), privacy section.
+  Reader files are self-hosted under /scan/ and not precached.
+- Security headers: camera=(self), 'wasm-unsafe-eval', worker-src blob:, img-src blob:.
+- Flyway V7: user_food and off_product_cache. Export gains myFoods.
+- Tests: domain, application, adapters, API, web unit, E2E-22 with a fake camera
+  and the real label reader.
+
+Spec: docs/specs/food-scanning.md

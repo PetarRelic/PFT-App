@@ -11,7 +11,8 @@ import { ApiStatusBadge } from '../shell/ApiStatusBadge';
 import { GUIDE_PATH } from '../stepsync/stepSyncText';
 import type { LocalWorkoutStore } from '../workout/localWorkouts';
 import { Home } from './Home';
-import { PrivacyPage, Questionnaire, StepSyncGuide } from './lazyScreens';
+import { SOURCES_PATH } from '../sources/sourcesPath';
+import { PrivacyPage, Questionnaire, SourcesPage, StepSyncGuide } from './lazyScreens';
 
 type View =
   | { kind: 'starting' }
@@ -26,17 +27,18 @@ interface AppProps {
   /** Where the last Today data is kept to open offline (PWA-5, PWA-6). */
   todayCache?: TodayCache;
   isOnline?: () => boolean;
-  /** The address path; /privacy and the step sync guide open without a session (PRIV-02b, SYNC-13). */
+  /** The address path; /privacy, /sources and the step sync guide open without a session (PRIV-02b, SRC-1, SYNC-13). */
   path?: string;
 }
 
 /** Pages anyone can open without a session. */
 const PUBLIC_PAGES: Record<string, ComponentType> = {
   '/privacy': PrivacyPage,
+  [SOURCES_PATH]: SourcesPage,
   [GUIDE_PATH]: StepSyncGuide,
 };
 
-/** The privacy notice (PRIV-02b) and the step sync guide (SYNC-13), otherwise the app for the current session. */
+/** The privacy notice (PRIV-02b), the sources page (SRC-1) and the step sync guide (SYNC-13), otherwise the app for the current session. */
 export function App({ path = window.location.pathname, ...props }: AppProps) {
   const { t } = useTranslation();
   const PublicPage = PUBLIC_PAGES[path];

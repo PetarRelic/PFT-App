@@ -16,23 +16,32 @@ interface FoodSearchSheetProps {
   canEat: boolean;
   onAdd: (food: Food, grams: number, eaten: boolean) => void;
   onClose: () => void;
+  /** UI-14: opens Scan a food. */
+  onScan?: () => void;
+  /** UI-14: the food just scanned, chosen with one serving or 100 g. */
+  initialFood?: Food;
 }
 
-/** UI-7, FOOD-6, MEAL-03b: find a single food and log it in grams or household units. */
-export function FoodSearchSheet({ search, canEat, onAdd, onClose }: FoodSearchSheetProps) {
+/** UI-7, FOOD-6, MEAL-03b, UI-14: find or scan a single food and log it in grams or household units. */
+export function FoodSearchSheet({ search, canEat, onAdd, onClose, onScan, initialFood }: FoodSearchSheetProps) {
   const { t, i18n } = useTranslation();
-  const [food, setFood] = useState<Food>();
-  const [gramsText, setGramsText] = useState('');
+  const [food, setFood] = useState<Food | undefined>(initialFood);
+  const [gramsText, setGramsText] = useState(() => (initialFood ? startingGrams(initialFood, i18n.language) : ''));
   const grams = parseDecimal(gramsText);
   const valid = grams !== undefined && grams >= GRAMS.min && grams <= GRAMS.max;
 
   function choose(picked: Food) {
     setFood(picked);
-    setGramsText(toInputText(picked.unit?.grams ?? DEFAULT_GRAMS, i18n.language));
+    setGramsText(startingGrams(picked, i18n.language));
   }
 
   return (
     <Sheet title={t('meals.logOther')} onClose={onClose}>
+      {!food && onScan && (
+        <Button variant="secondary" onClick={onScan}>
+          {t('meals.search.scan')}
+        </Button>
+      )}
       {!food && <FoodPicker label={t('meals.search.label')} search={search} onPick={choose} />}
       {food && (
         <div className="flex flex-col gap-3">
@@ -55,6 +64,11 @@ export function FoodSearchSheet({ search, canEat, onAdd, onClose }: FoodSearchSh
       )}
     </Sheet>
   );
+}
+
+/** FOOD-6, UI-14: one household unit or serving when the food has one, else 100 g. */
+function startingGrams(food: Food, language: string): string {
+  return toInputText(food.unit?.grams ?? DEFAULT_GRAMS, language);
 }
 
 /** FOOD-6: 1, 2 or 3 household units, such as eggs or slices. */

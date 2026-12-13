@@ -12,7 +12,7 @@ interface FoodPickerProps {
   accept?: (food: Food) => boolean;
 }
 
-/** FOOD-6: type at least 2 letters, in Serbian or English, and pick a food from the catalogue. */
+/** FOOD-6, UFD-3: type at least 2 letters, in Serbian or English, and pick a food; my foods come first, tagged Mine. */
 export function FoodPicker({ label, search, onPick, accept = () => true }: FoodPickerProps) {
   const { t, i18n } = useTranslation();
   const id = useId();
@@ -62,7 +62,10 @@ export function FoodPicker({ label, search, onPick, accept = () => true }: FoodP
             <li key={food.id}>
               <button type="button" onClick={() => pick(food)} className="flex min-h-12 w-full items-center justify-between gap-3 rounded-control bg-surface px-4 py-2 text-left">
                 <span className="flex flex-col">
-                  <span className="text-[15px] font-semibold">{localName(food, i18n.language)}</span>
+                  <span className="flex items-center gap-2 text-[15px] font-semibold">
+                    {localName(food, i18n.language)}
+                    {food.mine && <span className="rounded-pill bg-tint px-2 py-0.5 text-[11px] font-bold tracking-wide text-link uppercase">{t('meals.search.mine')}</span>}
+                  </span>
                   {otherName(food, i18n.language) && <span className="text-xs text-muted">{otherName(food, i18n.language)}</span>}
                 </span>
                 <span className="shrink-0 text-xs text-muted">{t('meals.search.per100g', { kcal: formatNumber(food.per100g.kcal, i18n.language, 0) })}</span>

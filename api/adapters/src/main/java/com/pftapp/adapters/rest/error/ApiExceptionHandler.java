@@ -11,12 +11,17 @@ import com.pftapp.application.gym.ScheduleConflictException;
 import com.pftapp.application.gym.WorkoutInvalidException;
 import com.pftapp.application.gym.WorkoutLockedException;
 import com.pftapp.application.gym.WorkoutNotFoundException;
+import com.pftapp.application.meals.BarcodeTakenException;
+import com.pftapp.application.meals.FoodEnergyMismatchException;
 import com.pftapp.application.meals.MealInvalidException;
 import com.pftapp.application.meals.MealItemNotFoundException;
+import com.pftapp.application.meals.MyFoodInUseException;
+import com.pftapp.application.meals.MyFoodsLimitException;
 import com.pftapp.application.onboarding.RuleViolationException;
 import com.pftapp.application.onboarding.StepMissingException;
 import com.pftapp.application.progress.LogInvalidException;
 import com.pftapp.application.progress.SuggestionClosedException;
+import com.pftapp.application.scan.ProductLookupUnavailableException;
 import com.pftapp.application.session.SessionExpiredException;
 import com.pftapp.application.stepsync.StepSyncKeyInvalidException;
 import com.pftapp.application.stepsync.SyncDateOutOfRangeException;
@@ -150,6 +155,34 @@ public class ApiExceptionHandler {
     @ExceptionHandler(MealItemNotFoundException.class)
     ResponseEntity<ProblemResponse> mealItemNotFound() {
         return problem(ApiErrorCode.NOT_FOUND, List.of());
+    }
+
+    @ExceptionHandler(FoodEnergyMismatchException.class)
+    ResponseEntity<ProblemResponse> foodEnergyMismatch() {
+        return problem(ApiErrorCode.FOOD_ENERGY_MISMATCH, List.of());
+    }
+
+    @ExceptionHandler(BarcodeTakenException.class)
+    ResponseEntity<ProblemResponse> barcodeTaken() {
+        return problem(ApiErrorCode.BARCODE_TAKEN, List.of());
+    }
+
+    @ExceptionHandler(MyFoodsLimitException.class)
+    ResponseEntity<ProblemResponse> myFoodsLimit() {
+        return problem(ApiErrorCode.MY_FOODS_LIMIT, List.of());
+    }
+
+    /** UFD-4a: detail names the meals that use the food. */
+    @ExceptionHandler(MyFoodInUseException.class)
+    ResponseEntity<ProblemResponse> myFoodInUse(MyFoodInUseException e) {
+        return ResponseEntity.status(ApiErrorCode.MY_FOOD_IN_USE.status())
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(ProblemResponse.of(ApiErrorCode.MY_FOOD_IN_USE, List.of()).withDetail(String.join(", ", e.mealNames())));
+    }
+
+    @ExceptionHandler(ProductLookupUnavailableException.class)
+    ResponseEntity<ProblemResponse> productLookupUnavailable() {
+        return problem(ApiErrorCode.PRODUCT_LOOKUP_UNAVAILABLE, List.of());
     }
 
     /** SYNC-10, SYNC-11b: refused step syncs are logged with the reason only, never the key or the steps. */

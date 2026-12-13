@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -50,7 +51,12 @@ public final class FoodCatalogue {
 
     /** FOOD-6: up to 20 foods whose name holds every word, names that start with the search first. */
     public List<Food> search(String query) {
-        return FoodSearch.of(query).map(search -> foods.values().stream()
+        return search(foods.values(), query);
+    }
+
+    /** FOOD-6 on any foods, for example my foods (UFD-3). */
+    public static List<Food> search(Collection<Food> foods, String query) {
+        return FoodSearch.of(query).map(search -> foods.stream()
                         .filter(search::matches)
                         .sorted(Comparator.comparing((Food food) -> !search.startsName(food)))
                         .limit(FoodSearch.MAX_RESULTS)

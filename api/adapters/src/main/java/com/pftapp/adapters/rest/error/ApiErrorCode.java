@@ -23,7 +23,12 @@ public enum ApiErrorCode {
     SYNC_KEY_INVALID(HttpStatus.UNAUTHORIZED, "This step sync key no longer works. Make a new one in Profile."),
     SYNC_STEPS_INVALID(HttpStatus.BAD_REQUEST, "Steps must be a number from 0 to 100,000"),
     SYNC_DATE_OUT_OF_RANGE(HttpStatus.BAD_REQUEST, "The date must be today or up to 30 days back"),
-    SYNC_RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "Too many step syncs. Try again later");
+    SYNC_RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "Too many step syncs. Try again later"),
+    FOOD_ENERGY_MISMATCH(HttpStatus.BAD_REQUEST, "These numbers don't add up. Check them against the label."),
+    BARCODE_TAKEN(HttpStatus.CONFLICT, "This barcode is already saved with another of your foods"),
+    MY_FOODS_LIMIT(HttpStatus.BAD_REQUEST, "You have the most foods allowed (500)"),
+    MY_FOOD_IN_USE(HttpStatus.CONFLICT, "This food is used in one of your meals"),
+    PRODUCT_LOOKUP_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "Product lookup is busy. Try again in a minute, or photo the label.");
 
     private final HttpStatus status;
     private final String title;
