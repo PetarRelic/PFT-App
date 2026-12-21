@@ -1,0 +1,9 @@
+# DIN-6b: catalogue foods the dinner helper may add as a protein top-up (docs/specs/dinner-helper.md).
+# One catalogue food id per line. Approved by Petar on 21 Dec 2026.
+id
+cottage-cheese
+cottage-cheese-1
+greek-yogurt
+turkey-ham
+tuna-water
+egg

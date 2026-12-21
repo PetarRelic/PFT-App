@@ -1180,6 +1180,28 @@ paths:
           $ref: "#/components/responses/StepMissing"
         "422":
           $ref: "#/components/responses/MealInvalid"
+  /api/meals/days/{date}/dinner-suggestion:
+    get:
+      operationId: getDinnerSuggestion
+      summary: The Dinner suggestion of a day, worked out from what is left outside the dinner slot (DIN-1 to DIN-10)
+      tags: [meals]
+      parameters:
+        - $ref: "#/components/parameters/MealDate"
+      responses:
+        "200":
+          description: The dinner suggestion.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DinnerSuggestion"
+        "400":
+          $ref: "#/components/responses/InvalidInput"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/StepMissing"
+        "422":
+          $ref: "#/components/responses/MealInvalid"
   /api/meals/days/{date}/entries:
     post:
       operationId: addFoodEntry
@@ -2649,6 +2671,86 @@ components:
         dislikesRemovedSome:
           type: boolean
           description: Dislikes left out meals for this meal type (SUG-6 hint).
+    DinnerSuggestion:
+      type: object
+      required: [status, dinnerPlanned, lowCarb, left, dinners, light]
+      properties:
+        status:
+          type: string
+          enum: [SUGGESTIONS, LIGHT, AT_TARGET, NOTHING_FITS]
+          description: SUGGESTIONS has dinners (DIN-4), LIGHT has top-up foods alone (DIN-7, DIN-7a); the others have neither (DIN-7a, DIN-8).
+        dinnerPlanned:
+          type: boolean
+          description: The dinner slot already has an entry (DIN-9). The list is still worked out without it (DIN-1).
+        lowCarb:
+          type: boolean
+        left:
+          $ref: "#/components/schemas/LeftForDinner"
+        dinners:
+          type: array
+          maxItems: 3
+          items:
+            $ref: "#/components/schemas/SuggestedDinner"
+        light:
+          type: array
+          maxItems: 3
+          items:
+            $ref: "#/components/schemas/TopUp"
+    LeftForDinner:
+      type: object
+      description: Today's targets minus every entry outside the dinner slot (DIN-1), rounded to 0.1. Can be below zero.
+      required: [kcal, proteinG, carbsG]
+      properties:
+        kcal:
+          type: number
+        proteinG:
+          type: number
+        carbsG:
+          type: number
+    SuggestedDinner:
+      type: object
+      required: [kind, id, nameSr, nameEn, servings, nutrients, carbsOver, topUps]
+      properties:
+        kind:
+          type: string
+          enum: [RECIPE, MY_MEAL]
+          description: The EntryKind to add it with.
+        id:
+          type: string
+        nameSr:
+          type: string
+        nameEn:
+          type: string
+        servings:
+          type: number
+          description: 0.5 to 1.5 in steps of 0.25 (DIN-3).
+        nutrients:
+          $ref: "#/components/schemas/Nutrients"
+        carbsOver:
+          type: integer
+          description: Grams over the carbs left, for low carb (DIN-5); 0 when it fits.
+        topUps:
+          type: array
+          maxItems: 3
+          description: The protein top-up first, then its alternatives (DIN-6, DIN-6a). Empty when none.
+          items:
+            $ref: "#/components/schemas/TopUp"
+    TopUp:
+      type: object
+      required: [foodId, nameSr, nameEn, grams, nutrients]
+      properties:
+        foodId:
+          type: string
+          description: A catalogue food, added with kind FOOD.
+        nameSr:
+          type: string
+        nameEn:
+          type: string
+        grams:
+          type: number
+          description: A multiple of 10, at least 50 (DIN-6).
+        nutrients:
+          $ref: "#/components/schemas/Nutrients"
     EntryRequest:
       type: object
       required: [mealType, kind, refId, amount]

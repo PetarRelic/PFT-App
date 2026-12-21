@@ -1,0 +1,3027 @@
+diff --git a/api/adapters/src/main/java/com/pftapp/adapters/rest/meals/DinnerSuggestionResponse.java b/api/adapters/src/main/java/com/pftapp/adapters/rest/meals/DinnerSuggestionResponse.java
+new file mode 100644
+index 0000000..e95a826
+--- /dev/null
++++ b/api/adapters/src/main/java/com/pftapp/adapters/rest/meals/DinnerSuggestionResponse.java
+@@ -0,0 +1,57 @@
++package com.pftapp.adapters.rest.meals;
++
++import com.pftapp.application.meals.DinnerSuggestionView;
++import com.pftapp.domain.food.DinnerStatus;
++import com.pftapp.domain.food.DinnerSuggestion;
++import com.pftapp.domain.food.LeftForDinner;
++import com.pftapp.domain.food.SuggestedDinner;
++import com.pftapp.domain.food.TopUp;
++
++import java.util.List;
++
++/** DIN-1 to DIN-9 (contract schema DinnerSuggestion). */
++record DinnerSuggestionResponse(DinnerStatus status, boolean dinnerPlanned, boolean lowCarb, LeftResponse left,
++                                List<DinnerResponse> dinners, List<TopUpResponse> light) {
++
++    static DinnerSuggestionResponse from(DinnerSuggestionView view) {
++        DinnerSuggestion s = view.suggestion();
++        return new DinnerSuggestionResponse(s.status(), view.dinnerPlanned(), s.lowCarb(), LeftResponse.from(s.left()),
++                s.dinners().stream().map(DinnerResponse::from).toList(), TopUpResponse.all(s.light()));
++    }
++
++    /** DIN-1, rounded to 0.1. */
++    record LeftResponse(double kcal, double proteinG, double carbsG) {
++
++        static LeftResponse from(LeftForDinner left) {
++            return new LeftResponse(tenth(left.kcal()), tenth(left.proteinG()), tenth(left.carbsG()));
++        }
++
++        private static double tenth(double value) {
++            return Math.round(value * 10) / 10.0;
++        }
++    }
++
++    /** DIN-3 to DIN-6a. */
++    record DinnerResponse(String kind, String id, String nameSr, String nameEn, double servings,
++                          NutrientsResponse nutrients, int carbsOver, List<TopUpResponse> topUps) {
++
++        static DinnerResponse from(SuggestedDinner dinner) {
++            return new DinnerResponse(dinner.option().origin().name(), dinner.option().id(), dinner.option().nameSr(),
++                    dinner.option().nameEn(), dinner.servings(), NutrientsResponse.from(dinner.nutrients()),
++                    dinner.carbsOver(), TopUpResponse.all(dinner.topUps()));
++        }
++    }
++
++    /** DIN-6, DIN-7. */
++    record TopUpResponse(String foodId, String nameSr, String nameEn, double grams, NutrientsResponse nutrients) {
++
++        static List<TopUpResponse> all(List<TopUp> topUps) {
++            return topUps.stream().map(TopUpResponse::from).toList();
++        }
++
++        static TopUpResponse from(TopUp topUp) {
++            return new TopUpResponse(topUp.food().id(), topUp.food().nameSr(), topUp.food().nameEn(), topUp.grams(),
++                    NutrientsResponse.from(topUp.nutrients()));
++        }
++    }
++}
+diff --git a/api/adapters/src/main/java/com/pftapp/adapters/rest/meals/MealsController.java b/api/adapters/src/main/java/com/pftapp/adapters/rest/meals/MealsController.java
+index 508ca34..176525c 100644
+--- a/api/adapters/src/main/java/com/pftapp/adapters/rest/meals/MealsController.java
++++ b/api/adapters/src/main/java/com/pftapp/adapters/rest/meals/MealsController.java
+@@ -3,6 +3,7 @@ package com.pftapp.adapters.rest.meals;
+ import com.pftapp.adapters.rest.CurrentUser;
+ import com.pftapp.application.meals.LogFood;
+ import com.pftapp.application.meals.ShowMealDay;
++import com.pftapp.application.meals.SuggestDinner;
+ import com.pftapp.application.meals.SuggestMeals;
+ import com.pftapp.domain.food.MealType;
+ import org.springframework.format.annotation.DateTimeFormat;
+@@ -22,17 +23,19 @@ import org.springframework.web.bind.annotation.RestController;
+ import java.time.LocalDate;
+ import java.util.UUID;
+ 
+-/** A day of meals, its suggestions and its entries (docs/specs/meals.md, UI-6). */
++/** A day of meals, its suggestions, its dinner suggestion and its entries (docs/specs/meals.md, dinner-helper.md). */
+ @RestController
+ public class MealsController {
+ 
+     private final ShowMealDay showMealDay;
+     private final SuggestMeals suggestMeals;
++    private final SuggestDinner suggestDinner;
+     private final LogFood logFood;
+ 
+-    public MealsController(ShowMealDay showMealDay, SuggestMeals suggestMeals, LogFood logFood) {
++    public MealsController(ShowMealDay showMealDay, SuggestMeals suggestMeals, SuggestDinner suggestDinner, LogFood logFood) {
+         this.showMealDay = showMealDay;
+         this.suggestMeals = suggestMeals;
++        this.suggestDinner = suggestDinner;
+         this.logFood = logFood;
+     }
+ 
+@@ -49,6 +52,12 @@ public class MealsController {
+         return MealSuggestionsResponse.from(mealType, suggestMeals.suggest(CurrentUser.of(accessToken), date, mealType));
+     }
+ 
++    @GetMapping("/api/meals/days/{date}/dinner-suggestion")
++    DinnerSuggestionResponse dinnerSuggestion(@AuthenticationPrincipal Jwt accessToken,
++                                              @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
++        return DinnerSuggestionResponse.from(suggestDinner.suggest(CurrentUser.of(accessToken), date));
++    }
++
+     @PostMapping("/api/meals/days/{date}/entries")
+     ResponseEntity<FoodEntryResponse> add(@AuthenticationPrincipal Jwt accessToken,
+                                           @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+diff --git a/api/app/src/main/java/com/pftapp/app/MealsConfiguration.java b/api/app/src/main/java/com/pftapp/app/MealsConfiguration.java
+index 62d04a1..65fa91f 100644
+--- a/api/app/src/main/java/com/pftapp/app/MealsConfiguration.java
++++ b/api/app/src/main/java/com/pftapp/app/MealsConfiguration.java
+@@ -24,6 +24,7 @@ import com.pftapp.application.meals.MyFoods;
+ import com.pftapp.application.meals.MyMealStore;
+ import com.pftapp.application.meals.MyMeals;
+ import com.pftapp.application.meals.ShowMealDay;
++import com.pftapp.application.meals.SuggestDinner;
+ import com.pftapp.application.meals.SuggestMeals;
+ import com.pftapp.application.meals.UserFoods;
+ import com.pftapp.application.onboarding.AnswersStore;
+@@ -31,6 +32,7 @@ import com.pftapp.application.onboarding.ShowTargets;
+ import com.pftapp.application.progress.FoodLog;
+ import com.pftapp.domain.food.FoodCatalogue;
+ import com.pftapp.domain.food.RecipeBook;
++import com.pftapp.domain.food.TopUpList;
+ import org.springframework.context.annotation.Bean;
+ import org.springframework.context.annotation.Configuration;
+ import org.springframework.jdbc.core.simple.JdbcClient;
+@@ -106,6 +108,11 @@ class MealsConfiguration {
+         return new SuggestMeals(data, entries);
+     }
+ 
++    @Bean
++    SuggestDinner suggestDinner(MealData data, FoodEntryStore entries, FoodCatalogue catalogue) {
++        return new SuggestDinner(data, entries, TopUpList.standard(catalogue));
++    }
++
+     @Bean
+     LogFood logFood(MealData data, FoodEntryStore entries, FoodDayStore days) {
+         return new LogFood(data, entries, days);
+@@ -137,8 +144,9 @@ class MealsConfiguration {
+     }
+ 
+     @Bean
+-    MealsController mealsController(ShowMealDay showMealDay, SuggestMeals suggestMeals, LogFood logFood) {
+-        return new MealsController(showMealDay, suggestMeals, logFood);
++    MealsController mealsController(ShowMealDay showMealDay, SuggestMeals suggestMeals, SuggestDinner suggestDinner,
++                                    LogFood logFood) {
++        return new MealsController(showMealDay, suggestMeals, suggestDinner, logFood);
+     }
+ 
+     @Bean
+diff --git a/api/app/src/test/java/com/pftapp/app/MealsApiTest.java b/api/app/src/test/java/com/pftapp/app/MealsApiTest.java
+index eef0fba..6315776 100644
+--- a/api/app/src/test/java/com/pftapp/app/MealsApiTest.java
++++ b/api/app/src/test/java/com/pftapp/app/MealsApiTest.java
+@@ -119,6 +119,39 @@ class MealsApiTest extends ApiTest {
+         assertThat(api.get(TODAY_PATH + "/suggestions?mealType=BRUNCH").statusCode()).isEqualTo(400);
+     }
+ 
++    @Test
++    @DisplayName("DIN-1 to DIN-9: the dinner suggestion is worked out from what is left, and Add plans the dinner and its top-up")
++    void dinnerSuggestion() throws JSONException {
++        add("2026-12-01", """
++                {"mealType":"BREAKFAST","kind":"RECIPE","refId":"protein-tortilla-eggs","amount":1,"eaten":true}""");
++
++        JSONObject suggestion = day(TODAY_PATH + "/dinner-suggestion");
++
++        assertEquals("{\"status\":\"SUGGESTIONS\",\"dinnerPlanned\":false,\"lowCarb\":true,\"light\":[]}",
++                suggestion.toString(), false);
++        assertThat(suggestion.getJSONObject("left").getDouble("kcal")).isPositive();
++        JSONArray dinners = suggestion.getJSONArray("dinners");
++        assertThat(dinners.length()).isBetween(1, 3);
++        JSONObject first = dinners.getJSONObject(0);
++        assertThat(first.getString("kind")).isEqualTo("RECIPE");
++        assertThat(first.getDouble("servings")).isBetween(0.5, 1.5);
++        for (int i = 0; i < dinners.length(); i++) {
++            JSONArray topUps = dinners.getJSONObject(i).getJSONArray("topUps");
++            for (int j = 0; j < topUps.length(); j++) {
++                assertThat(topUps.getJSONObject(j).getString("foodId"))
++                        .as("DIN-6b: lactose allergy leaves posni sir and yogurt out").isIn("turkey-ham", "tuna-water", "egg");
++            }
++        }
++
++        add("2026-12-01", "{\"mealType\":\"DINNER\",\"kind\":\"RECIPE\",\"refId\":\"" + first.getString("id")
++                + "\",\"amount\":" + first.getDouble("servings") + "}");
++        JSONObject planned = day(TODAY_PATH + "/dinner-suggestion");
++
++        assertThat(planned.getBoolean("dinnerPlanned")).isTrue();
++        assertEquals(suggestion.getJSONArray("dinners"), planned.getJSONArray("dinners"), true);
++        assertThat(api.get("/api/meals/days/2026-11-20/dinner-suggestion").statusCode()).isEqualTo(422);
++    }
++
+     @Test
+     @DisplayName("MEAL-02b, MEAL-03, DAY-4: entries are added, eaten, scaled and removed, and the day adds them up")
+     void entries() throws JSONException {
+diff --git a/api/application/src/main/java/com/pftapp/application/meals/DinnerSuggestionView.java b/api/application/src/main/java/com/pftapp/application/meals/DinnerSuggestionView.java
+new file mode 100644
+index 0000000..1391a73
+--- /dev/null
++++ b/api/application/src/main/java/com/pftapp/application/meals/DinnerSuggestionView.java
+@@ -0,0 +1,7 @@
++package com.pftapp.application.meals;
++
++import com.pftapp.domain.food.DinnerSuggestion;
++
++/** DIN-9: the dinner helper's answer, and whether the dinner slot already has an entry. */
++public record DinnerSuggestionView(DinnerSuggestion suggestion, boolean dinnerPlanned) {
++}
+diff --git a/api/application/src/main/java/com/pftapp/application/meals/SuggestDinner.java b/api/application/src/main/java/com/pftapp/application/meals/SuggestDinner.java
+new file mode 100644
+index 0000000..74295a4
+--- /dev/null
++++ b/api/application/src/main/java/com/pftapp/application/meals/SuggestDinner.java
+@@ -0,0 +1,35 @@
++package com.pftapp.application.meals;
++
++import com.pftapp.application.account.UserId;
++import com.pftapp.domain.food.DinnerHelper;
++import com.pftapp.domain.food.DinnerRequest;
++import com.pftapp.domain.food.MealType;
++import com.pftapp.domain.food.TopUpList;
++
++import java.time.LocalDate;
++import java.util.List;
++
++/** The Dinner suggestion of a day (DIN-1 to DIN-10). Worked out when asked, never stored (DIN-10d). */
++public class SuggestDinner {
++
++    private final MealData data;
++    private final FoodEntryStore entries;
++    private final TopUpList topUps;
++    private final DinnerHelper helper = new DinnerHelper();
++
++    public SuggestDinner(MealData data, FoodEntryStore entries, TopUpList topUps) {
++        this.data = data;
++        this.entries = entries;
++        this.topUps = topUps;
++    }
++
++    public DinnerSuggestionView suggest(UserId userId, LocalDate date) {
++        UserMeals user = data.load(userId);
++        ShowMealDay.Dates.requirePlannable(date, data.today());
++        List<FoodEntry> dayEntries = entries.between(userId, date, date);
++        List<FoodEntry> outsideDinner = dayEntries.stream().filter(entry -> entry.mealType() != MealType.DINNER).toList();
++        DinnerRequest request = new DinnerRequest(data.options(userId), topUps.foods(), user.filter(),
++                MealData.target(user, data.dayKind(userId, date)), ShowMealDay.total(outsideDinner, false));
++        return new DinnerSuggestionView(helper.suggest(request), outsideDinner.size() < dayEntries.size());
++    }
++}
+diff --git a/api/application/src/test/java/com/pftapp/application/meals/DinnerSuggestionTest.java b/api/application/src/test/java/com/pftapp/application/meals/DinnerSuggestionTest.java
+new file mode 100644
+index 0000000..e75b16c
+--- /dev/null
++++ b/api/application/src/test/java/com/pftapp/application/meals/DinnerSuggestionTest.java
+@@ -0,0 +1,146 @@
++package com.pftapp.application.meals;
++
++import com.pftapp.application.account.UserId;
++import com.pftapp.application.onboarding.HealthAnswer;
++import com.pftapp.application.testing.TestApplication;
++import com.pftapp.domain.account.EmailAddress;
++import com.pftapp.domain.calories.Pace;
++import com.pftapp.domain.food.DayTarget;
++import com.pftapp.domain.food.DinnerStatus;
++import com.pftapp.domain.food.DinnerSuggestion;
++import com.pftapp.domain.food.Food;
++import com.pftapp.domain.food.FoodCategory;
++import com.pftapp.domain.food.MealType;
++import com.pftapp.domain.food.SuggestedDinner;
++import com.pftapp.domain.macros.CarbStyle;
++import com.pftapp.domain.onboarding.BodyData;
++import com.pftapp.domain.onboarding.DietType;
++import com.pftapp.domain.onboarding.Disclaimer;
++import com.pftapp.domain.onboarding.Equipment;
++import com.pftapp.domain.onboarding.FoodChoice;
++import com.pftapp.domain.onboarding.FoodGroup;
++import com.pftapp.domain.onboarding.GoalChoice;
++import com.pftapp.domain.onboarding.TrainingChoice;
++import com.pftapp.domain.profile.ActivityLevel;
++import com.pftapp.domain.profile.Experience;
++import com.pftapp.domain.profile.Sex;
++import org.junit.jupiter.api.DisplayName;
++import org.junit.jupiter.api.Test;
++
++import java.time.LocalDate;
++import java.util.EnumSet;
++import java.util.List;
++import java.util.Set;
++
++import static org.assertj.core.api.Assertions.assertThat;
++import static org.assertj.core.api.Assertions.assertThatThrownBy;
++import static org.assertj.core.api.Assertions.within;
++
++/** The dinner helper on Tuesday 1 Dec 2026 (a training day), with the real catalogue and recipes. */
++class DinnerSuggestionTest {
++
++    private static final LocalDate TODAY = LocalDate.of(2026, 12, 1);
++    private static final FoodChoice PETAR = new FoodChoice(DietType.OMNIVORE, Set.of(), Set.of(FoodGroup.FISH), 4,
++            CarbStyle.LOW_CARB, Set.of(), Set.of("tuna-water"));
++
++    private final TestApplication app = new TestApplication();
++    private final UserId petar = onboarded();
++
++    private UserId onboarded() {
++        app.signUp.signUp("petar@mail.com", "squat-every-day");
++        UserId id = app.accounts.findByEmail(new EmailAddress("petar@mail.com")).orElseThrow().id();
++        app.saveAnswers.saveBody(id, new BodyData(Sex.MALE, LocalDate.of(1991, 6, 15), 180, 95, ActivityLevel.MODERATE));
++        app.saveAnswers.saveGoal(id, new GoalChoice(85, Pace.THREE_QUARTERS_PERCENT));
++        app.saveAnswers.saveTraining(id, new TrainingChoice(4, 60, Experience.BEGINNER, EnumSet.allOf(Equipment.class)));
++        app.saveAnswers.saveFood(id, PETAR);
++        app.saveAnswers.saveHealth(id, new HealthAnswer(Set.of(), Disclaimer.CURRENT_VERSION));
++        app.completeOnboarding.complete(id);
++        return id;
++    }
++
++    private FoodEntry plan(MealType type, String recipeId) {
++        return app.logFood.add(petar, TODAY, new EntryRequest(type, EntryKind.RECIPE, recipeId, 1, false));
++    }
++
++    private DinnerSuggestionView suggest() {
++        return app.suggestDinner.suggest(petar, TODAY);
++    }
++
++    @Test
++    @DisplayName("DIN-1: what is left counts every entry outside the dinner slot, planned snacks too")
++    void din1() {
++        FoodEntry breakfast = plan(MealType.BREAKFAST, "protein-tortilla-eggs");
++        FoodEntry snack = plan(MealType.SNACK, "cottage-apple-honey");
++        plan(MealType.DINNER, "chicken-rice-vegetables");
++        DayTarget target = app.showMealDay.day(petar, TODAY).target();
++
++        DinnerSuggestion suggestion = suggest().suggestion();
++
++        double outside = breakfast.nutrients().kcal() + snack.nutrients().kcal();
++        assertThat(suggestion.left().kcal()).isCloseTo(target.kcal() - outside, within(1e-6));
++        assertThat(suggestion.left().proteinG()).isCloseTo(
++                target.proteinG() - breakfast.nutrients().proteinG() - snack.nutrients().proteinG(), within(1e-6));
++        assertThat(suggestion.lowCarb()).isTrue();
++    }
++
++    @Test
++    @DisplayName("DIN-2: only dinners that pass the filters: no fish except canned tuna")
++    void din2() {
++        plan(MealType.BREAKFAST, "protein-tortilla-eggs");
++
++        List<SuggestedDinner> dinners = suggest().suggestion().dinners();
++
++        assertThat(dinners).isNotEmpty().hasSizeLessThanOrEqualTo(3).allSatisfy(dinner -> {
++            assertThat(dinner.option().suits(MealType.DINNER)).isTrue();
++            assertThat(dinner.option().foods()).noneMatch(food -> food.category() == FoodCategory.FISH
++                    && !food.id().equals("tuna-water"));
++        });
++    }
++
++    @Test
++    @DisplayName("DIN-6b: top-ups come from the top-up list, tuna first for Petar")
++    void din6b() {
++        plan(MealType.BREAKFAST, "protein-tortilla-eggs");
++
++        List<Food> topUps = suggest().suggestion().dinners().stream()
++                .flatMap(dinner -> dinner.topUps().stream())
++                .map(topUp -> topUp.food())
++                .toList();
++
++        assertThat(topUps).allSatisfy(food -> assertThat(food.id()).isIn(
++                "cottage-cheese", "cottage-cheese-1", "greek-yogurt", "turkey-ham", "tuna-water", "egg"));
++    }
++
++    @Test
++    @DisplayName("DIN-e: with a dinner planned, the helper says so and still gives the list worked out without it")
++    void dinE() {
++        plan(MealType.BREAKFAST, "protein-tortilla-eggs");
++        DinnerSuggestionView before = suggest();
++        plan(MealType.DINNER, "chicken-rice-vegetables");
++
++        DinnerSuggestionView after = suggest();
++
++        assertThat(before.dinnerPlanned()).isFalse();
++        assertThat(after.dinnerPlanned()).isTrue();
++        assertThat(after.suggestion()).isEqualTo(before.suggestion());
++    }
++
++    @Test
++    @DisplayName("DIN-d: with the day's calories eaten the helper says AT_TARGET")
++    void dinD() {
++        for (int i = 0; i < 6; i++) {
++            plan(MealType.LUNCH, "chicken-rice-vegetables");
++        }
++
++        assertThat(suggest().suggestion().status()).isEqualTo(DinnerStatus.AT_TARGET);
++    }
++
++    @Test
++    @DisplayName("DIN-10c: a day outside the DAY-3 window gets DATE_OUT_OF_RANGE, like suggestions")
++    void pastDay() {
++        assertThatThrownBy(() -> app.suggestDinner.suggest(petar, TODAY.minusDays(8)))
++                .isInstanceOf(MealInvalidException.class)
++                .satisfies(error -> assertThat(((MealInvalidException) error).problems().getFirst().rule())
++                        .isEqualTo(MealRule.DATE_OUT_OF_RANGE));
++    }
++}
+diff --git a/api/application/src/test/java/com/pftapp/application/testing/TestApplication.java b/api/application/src/test/java/com/pftapp/application/testing/TestApplication.java
+index 10fe1dd..e4a88f6 100644
+--- a/api/application/src/test/java/com/pftapp/application/testing/TestApplication.java
++++ b/api/application/src/test/java/com/pftapp/application/testing/TestApplication.java
+@@ -22,6 +22,7 @@ import com.pftapp.application.scan.ParseLabel;
+ import com.pftapp.application.meals.MyMeals;
+ import com.pftapp.application.meals.UserFoods;
+ import com.pftapp.application.meals.ShowMealDay;
++import com.pftapp.application.meals.SuggestDinner;
+ import com.pftapp.application.meals.SuggestMeals;
+ import com.pftapp.application.onboarding.CompleteOnboarding;
+ import com.pftapp.application.onboarding.SaveAnswers;
+@@ -43,6 +44,7 @@ import com.pftapp.application.stepsync.ManageStepSyncKey;
+ import com.pftapp.application.stepsync.SyncSteps;
+ import com.pftapp.domain.food.FoodCatalogue;
+ import com.pftapp.domain.food.RecipeBook;
++import com.pftapp.domain.food.TopUpList;
+ import com.pftapp.domain.gym.ExerciseCatalogue;
+ 
+ import java.time.Instant;
+@@ -99,6 +101,7 @@ public class TestApplication {
+             myMealStore, userFoods, clock);
+     public final ShowMealDay showMealDay = new ShowMealDay(mealData, foodEntries, mealTemplateStore, foodDays);
+     public final SuggestMeals suggestMeals = new SuggestMeals(mealData, foodEntries);
++    public final SuggestDinner suggestDinner = new SuggestDinner(mealData, foodEntries, TopUpList.standard(foodCatalogue));
+     public final LogFood logFood = new LogFood(mealData, foodEntries, foodDays);
+     public final MyMeals myMeals = new MyMeals(mealData, myMealStore);
+     public final MyFoods myFoods = new MyFoods(mealData, myFoodStore, myMealStore);
+diff --git a/api/domain/src/main/java/com/pftapp/domain/food/DinnerHelper.java b/api/domain/src/main/java/com/pftapp/domain/food/DinnerHelper.java
+new file mode 100644
+index 0000000..c265dfe
+--- /dev/null
++++ b/api/domain/src/main/java/com/pftapp/domain/food/DinnerHelper.java
+@@ -0,0 +1,103 @@
++package com.pftapp.domain.food;
++
++import com.pftapp.domain.Rounding;
++
++import java.util.Comparator;
++import java.util.List;
++import java.util.Optional;
++import java.util.function.DoublePredicate;
++import java.util.stream.DoubleStream;
++
++/** DIN-1 to DIN-8: up to 3 dinners sized to what is left today, with a protein top-up when one helps. */
++public final class DinnerHelper {
++
++    private static final double LIGHT_BELOW_KCAL = 250;
++    private static final double TOP_UP_PROTEIN_GAP = 10;
++    private static final double TOP_UP_MIN_KCAL = 50;
++    private static final double[] PORTIONS = {1.5, 1.25, 1.0, 0.75, 0.5};
++    private static final int SHOWN = 3;
++    private static final double EPSILON = 1e-9;
++
++    public DinnerSuggestion suggest(DinnerRequest request) {
++        LeftForDinner left = request.left();
++        boolean lowCarb = request.target().lowCarb();
++        if (left.kcal() <= 0) {
++            return new DinnerSuggestion(DinnerStatus.AT_TARGET, left, lowCarb, List.of(), List.of());
++        }
++        TopUpFoods topUps = new TopUpFoods(request.topUpFoods(), request.filter(), lowCarb);
++        List<SuggestedDinner> dinners = left.kcal() < LIGHT_BELOW_KCAL ? List.of() : dinners(request, left, topUps);
++        if (!dinners.isEmpty()) {
++            return new DinnerSuggestion(DinnerStatus.SUGGESTIONS, left, lowCarb, dinners, List.of());
++        }
++        List<TopUp> light = topUps.light(left);
++        DinnerStatus status = light.isEmpty() ? DinnerStatus.NOTHING_FITS : DinnerStatus.LIGHT;
++        return new DinnerSuggestion(status, left, lowCarb, List.of(), light);
++    }
++
++    /** DIN-2 to DIN-6. */
++    private static List<SuggestedDinner> dinners(DinnerRequest request, LeftForDinner left, TopUpFoods topUps) {
++        return request.meals().stream()
++                .filter(meal -> meal.suits(MealType.DINNER))
++                .filter(request.filter()::passes)
++                .map(meal -> portioned(meal, left, request.target().lowCarb()))
++                .flatMap(Optional::stream)
++                .sorted(order(left))
++                .limit(SHOWN)
++                .map(dinner -> withTopUp(dinner, left, topUps))
++                .toList();
++    }
++
++    /** DIN-3, DIN-5: the largest portion that fits; for low carb, else the largest that fits the kcal, tagged. */
++    private static Optional<SuggestedDinner> portioned(MealOption meal, LeftForDinner left, boolean lowCarb) {
++        Optional<Double> fitting = largestPortion(meal, servings -> fitsKcal(meal, servings, left)
++                && (!lowCarb || fitsCarbs(meal, servings, left)));
++        if (fitting.isPresent()) {
++            return fitting.map(servings -> dinner(meal, servings, 0));
++        }
++        if (!lowCarb) {
++            return Optional.empty();
++        }
++        return largestPortion(meal, servings -> fitsKcal(meal, servings, left)).map(servings -> dinner(meal, servings,
++                Rounding.halfAwayFromZero(meal.perServing().carbsG() * servings - left.carbsG())));
++    }
++
++    private static Optional<Double> largestPortion(MealOption meal, DoublePredicate fits) {
++        return DoubleStream.of(PORTIONS).filter(fits).boxed().findFirst();
++    }
++
++    private static boolean fitsKcal(MealOption meal, double servings, LeftForDinner left) {
++        return meal.perServing().kcal() * servings <= left.kcal() + EPSILON;
++    }
++
++    private static boolean fitsCarbs(MealOption meal, double servings, LeftForDinner left) {
++        return meal.perServing().carbsG() * servings <= left.carbsG() + EPSILON;
++    }
++
++    private static SuggestedDinner dinner(MealOption meal, double servings, int carbsOver) {
++        return new SuggestedDinner(meal, servings, meal.perServing().times(servings), carbsOver, List.of());
++    }
++
++    /** DIN-5 (over the carbs last), DIN-4: protein covered, then kcal, highest first, then by name. */
++    private static Comparator<SuggestedDinner> order(LeftForDinner left) {
++        return Comparator.comparing((SuggestedDinner dinner) -> dinner.carbsOver() > 0)
++                .thenComparing(Comparator.comparingDouble((SuggestedDinner dinner) -> proteinCovered(dinner, left)).reversed())
++                .thenComparing(Comparator.comparingDouble((SuggestedDinner dinner) -> dinner.nutrients().kcal()).reversed())
++                .thenComparing(dinner -> dinner.option().nameEn())
++                .thenComparing(dinner -> dinner.option().id());
++    }
++
++    private static double proteinCovered(SuggestedDinner dinner, LeftForDinner left) {
++        return Math.max(0, Math.min(dinner.nutrients().proteinG(), left.proteinG()));
++    }
++
++    /** DIN-6: a top-up when more than 10 g of protein and at least 50 kcal are left; never for a dinner over the carbs. */
++    private static SuggestedDinner withTopUp(SuggestedDinner dinner, LeftForDinner left, TopUpFoods topUps) {
++        LeftForDinner room = left.minus(dinner.nutrients());
++        boolean helps = dinner.carbsOver() == 0 && room.proteinG() > TOP_UP_PROTEIN_GAP + EPSILON
++                && room.kcal() >= TOP_UP_MIN_KCAL - EPSILON;
++        if (!helps) {
++            return dinner;
++        }
++        return new SuggestedDinner(dinner.option(), dinner.servings(), dinner.nutrients(), 0, topUps.forDinner(room));
++    }
++}
+diff --git a/api/domain/src/main/java/com/pftapp/domain/food/DinnerRequest.java b/api/domain/src/main/java/com/pftapp/domain/food/DinnerRequest.java
+new file mode 100644
+index 0000000..4151de7
+--- /dev/null
++++ b/api/domain/src/main/java/com/pftapp/domain/food/DinnerRequest.java
+@@ -0,0 +1,22 @@
++package com.pftapp.domain.food;
++
++import java.util.List;
++
++/**
++ * Everything the dinner helper needs (DIN-1, DIN-2, DIN-6b): the meals, the top-up foods, the filter, the day's
++ * targets and what the day holds outside the dinner slot.
++ */
++public record DinnerRequest(List<MealOption> meals, List<Food> topUpFoods, MealFilter filter, DayTarget target,
++                            Nutrients outsideDinner) {
++
++    public DinnerRequest {
++        meals = List.copyOf(meals);
++        topUpFoods = List.copyOf(topUpFoods);
++    }
++
++    /** DIN-1: the targets minus every entry outside the dinner slot. */
++    LeftForDinner left() {
++        return new LeftForDinner(target.kcal() - outsideDinner.kcal(), target.proteinG() - outsideDinner.proteinG(),
++                target.carbsG() - outsideDinner.carbsG());
++    }
++}
+diff --git a/api/domain/src/main/java/com/pftapp/domain/food/DinnerStatus.java b/api/domain/src/main/java/com/pftapp/domain/food/DinnerStatus.java
+new file mode 100644
+index 0000000..d7ad349
+--- /dev/null
++++ b/api/domain/src/main/java/com/pftapp/domain/food/DinnerStatus.java
+@@ -0,0 +1,13 @@
++package com.pftapp.domain.food;
++
++/** What the dinner helper has to show (DIN-4, DIN-7, DIN-7a, DIN-8). */
++public enum DinnerStatus {
++    /** Up to 3 dinners (DIN-4). */
++    SUGGESTIONS,
++    /** Top-up foods alone (DIN-7, DIN-7a). */
++    LIGHT,
++    /** The day's calories are reached (DIN-8). */
++    AT_TARGET,
++    /** Neither a dinner nor a top-up fits (DIN-7a). */
++    NOTHING_FITS
++}
+diff --git a/api/domain/src/main/java/com/pftapp/domain/food/DinnerSuggestion.java b/api/domain/src/main/java/com/pftapp/domain/food/DinnerSuggestion.java
+new file mode 100644
+index 0000000..99c8333
+--- /dev/null
++++ b/api/domain/src/main/java/com/pftapp/domain/food/DinnerSuggestion.java
+@@ -0,0 +1,13 @@
++package com.pftapp.domain.food;
++
++import java.util.List;
++
++/** The dinner helper's answer: what is left, and the dinners (SUGGESTIONS) or the top-up foods alone (LIGHT). */
++public record DinnerSuggestion(DinnerStatus status, LeftForDinner left, boolean lowCarb, List<SuggestedDinner> dinners,
++                               List<TopUp> light) {
++
++    public DinnerSuggestion {
++        dinners = List.copyOf(dinners);
++        light = List.copyOf(light);
++    }
++}
+diff --git a/api/domain/src/main/java/com/pftapp/domain/food/LeftForDinner.java b/api/domain/src/main/java/com/pftapp/domain/food/LeftForDinner.java
+new file mode 100644
+index 0000000..37f53cc
+--- /dev/null
++++ b/api/domain/src/main/java/com/pftapp/domain/food/LeftForDinner.java
+@@ -0,0 +1,10 @@
++package com.pftapp.domain.food;
++
++/** DIN-1: kcal, protein and carbs left for dinner, unrounded. Any of them can be below zero. */
++public record LeftForDinner(double kcal, double proteinG, double carbsG) {
++
++    /** What is still left after a portion. */
++    LeftForDinner minus(Nutrients nutrients) {
++        return new LeftForDinner(kcal - nutrients.kcal(), proteinG - nutrients.proteinG(), carbsG - nutrients.carbsG());
++    }
++}
+diff --git a/api/domain/src/main/java/com/pftapp/domain/food/MealFilter.java b/api/domain/src/main/java/com/pftapp/domain/food/MealFilter.java
+index 500b19c..4a495f5 100644
+--- a/api/domain/src/main/java/com/pftapp/domain/food/MealFilter.java
++++ b/api/domain/src/main/java/com/pftapp/domain/food/MealFilter.java
+@@ -20,6 +20,12 @@ public final class MealFilter {
+         return fitsDietAndAllergies(meal) && (meal.isMine() || !hasDislikedFood(meal));
+     }
+ 
++    /** DIN-6b: a top-up food fits the diet and allergies and is not disliked (MEAL-8, MEAL-11, MEAL-12). */
++    public boolean passesFood(Food food) {
++        boolean dietOk = choice.dietType() != DietType.VEGETARIAN || !food.category().isMeatOrFish();
++        return dietOk && !allergenWarning(food.allergens()) && !isDisliked(food);
++    }
++
+     /** SUG-6: the meal fits the diet and allergies, and only a dislike left it out. */
+     public boolean removedByDislikes(MealOption meal) {
+         return fitsDietAndAllergies(meal) && !passes(meal);
+diff --git a/api/domain/src/main/java/com/pftapp/domain/food/SuggestedDinner.java b/api/domain/src/main/java/com/pftapp/domain/food/SuggestedDinner.java
+new file mode 100644
+index 0000000..122179c
+--- /dev/null
++++ b/api/domain/src/main/java/com/pftapp/domain/food/SuggestedDinner.java
+@@ -0,0 +1,20 @@
++package com.pftapp.domain.food;
++
++import java.util.List;
++
++/**
++ * DIN-3 to DIN-6a: a dinner at its portion, the carbs it goes over for low carb (DIN-5), and its top-up with the
++ * alternatives, best first (empty when there is none).
++ */
++public record SuggestedDinner(MealOption option, double servings, Nutrients nutrients, int carbsOver,
++                              List<TopUp> topUps) {
++
++    public SuggestedDinner {
++        topUps = List.copyOf(topUps);
++    }
++
++    /** The dinner with its first top-up. */
++    public Nutrients total() {
++        return topUps.isEmpty() ? nutrients : nutrients.plus(topUps.getFirst().nutrients());
++    }
++}
+diff --git a/api/domain/src/main/java/com/pftapp/domain/food/TopUp.java b/api/domain/src/main/java/com/pftapp/domain/food/TopUp.java
+new file mode 100644
+index 0000000..7b98324
+--- /dev/null
++++ b/api/domain/src/main/java/com/pftapp/domain/food/TopUp.java
+@@ -0,0 +1,5 @@
++package com.pftapp.domain.food;
++
++/** DIN-6: a protein top-up food in grams, with its nutrients. */
++public record TopUp(Food food, double grams, Nutrients nutrients) {
++}
+diff --git a/api/domain/src/main/java/com/pftapp/domain/food/TopUpFoods.java b/api/domain/src/main/java/com/pftapp/domain/food/TopUpFoods.java
+new file mode 100644
+index 0000000..f7be386
+--- /dev/null
++++ b/api/domain/src/main/java/com/pftapp/domain/food/TopUpFoods.java
+@@ -0,0 +1,71 @@
++package com.pftapp.domain.food;
++
++import java.util.Comparator;
++import java.util.List;
++import java.util.Optional;
++import java.util.stream.Stream;
++
++/** DIN-6 to DIN-7: the top-up foods that pass the filters, most protein per kcal first, and how they are sized. */
++final class TopUpFoods {
++
++    private static final double SMALLEST_GRAMS = 50;
++    private static final double GRAM_STEP = 10;
++    private static final double LIGHT_MAX_GRAMS = 300;
++    private static final int SHOWN = 3;
++    private static final double EPSILON = 1e-9;
++
++    private final List<Food> foods;
++    private final boolean lowCarb;
++
++    TopUpFoods(List<Food> topUpFoods, MealFilter filter, boolean lowCarb) {
++        this.foods = topUpFoods.stream()
++                .filter(filter::passesFood)
++                .filter(food -> food.per100g().proteinG() > 0 && food.per100g().kcal() > 0)
++                .sorted(Comparator.comparingDouble(TopUpFoods::proteinPerKcal).reversed().thenComparing(Food::id))
++                .toList();
++        this.lowCarb = lowCarb;
++    }
++
++    /** DIN-6b: the passing foods, most protein per kcal first. */
++    List<Food> ordered() {
++        return foods;
++    }
++
++    /** DIN-6, DIN-6a: the top-up for what a dinner leaves, and its alternatives, best first. */
++    List<TopUp> forDinner(LeftForDinner room) {
++        return sized(room, Portion.MAX_GRAMS).limit(SHOWN).toList();
++    }
++
++    /** DIN-7: top-up foods alone, at most 300 g each, most protein first. */
++    List<TopUp> light(LeftForDinner left) {
++        return sized(left, LIGHT_MAX_GRAMS)
++                .sorted(Comparator.comparingDouble((TopUp topUp) -> topUp.nutrients().proteinG()).reversed()
++                        .thenComparing(topUp -> topUp.food().id()))
++                .limit(SHOWN)
++                .toList();
++    }
++
++    private Stream<TopUp> sized(LeftForDinner room, double maxGrams) {
++        return foods.stream().map(food -> size(food, room, maxGrams)).flatMap(Optional::stream);
++    }
++
++    /** DIN-6: the smallest of the grams that close the gap, fit the kcal and, for low carb, fit the carbs; down to 10 g. */
++    private Optional<TopUp> size(Food food, LeftForDinner room, double maxGrams) {
++        Nutrients per100g = food.per100g();
++        double grams = Math.min(maxGrams, Math.min(gramsFor(room.proteinG(), per100g.proteinG()),
++                gramsFor(room.kcal(), per100g.kcal())));
++        if (lowCarb && per100g.carbsG() > 0) {
++            grams = Math.min(grams, gramsFor(room.carbsG(), per100g.carbsG()));
++        }
++        double rounded = Math.floor(grams / GRAM_STEP + EPSILON) * GRAM_STEP;
++        return rounded >= SMALLEST_GRAMS ? Optional.of(new TopUp(food, rounded, food.forGrams(rounded))) : Optional.empty();
++    }
++
++    private static double gramsFor(double amountLeft, double per100g) {
++        return Math.max(0, amountLeft) / per100g * 100;
++    }
++
++    private static double proteinPerKcal(Food food) {
++        return food.per100g().proteinG() / food.per100g().kcal();
++    }
++}
+diff --git a/api/domain/src/main/java/com/pftapp/domain/food/TopUpList.java b/api/domain/src/main/java/com/pftapp/domain/food/TopUpList.java
+new file mode 100644
+index 0000000..d761a56
+--- /dev/null
++++ b/api/domain/src/main/java/com/pftapp/domain/food/TopUpList.java
+@@ -0,0 +1,32 @@
++package com.pftapp.domain.food;
++
++import java.util.List;
++
++/** DIN-6b: the catalogue foods the dinner helper may add as a protein top-up, in file order. */
++public final class TopUpList {
++
++    private static final String RESOURCE = "/catalogue/top-ups.csv";
++    private static final String HEADER = "id";
++
++    private final List<Food> foods;
++
++    private TopUpList(List<Food> foods) {
++        this.foods = List.copyOf(foods);
++    }
++
++    public static TopUpList standard(FoodCatalogue catalogue) {
++        return parse(FoodCatalogue.resource(RESOURCE), catalogue);
++    }
++
++    /** Every id must be a catalogue food. */
++    public static TopUpList parse(String csv, FoodCatalogue catalogue) {
++        return new TopUpList(CatalogueColumns.dataLines(csv, HEADER).stream()
++                .map(String::strip)
++                .map(id -> catalogue.find(id).orElseThrow(() -> new IllegalArgumentException("Not a catalogue food: " + id)))
++                .toList());
++    }
++
++    public List<Food> foods() {
++        return foods;
++    }
++}
+diff --git a/api/domain/src/main/resources/catalogue/top-ups.csv b/api/domain/src/main/resources/catalogue/top-ups.csv
+new file mode 100644
+index 0000000..64c95e6
+--- /dev/null
++++ b/api/domain/src/main/resources/catalogue/top-ups.csv
+@@ -0,0 +1,9 @@
++# DIN-6b: catalogue foods the dinner helper may add as a protein top-up (docs/specs/dinner-helper.md).
++# One catalogue food id per line. Approved by Petar on 21 Dec 2026.
++id
++cottage-cheese
++cottage-cheese-1
++greek-yogurt
++turkey-ham
++tuna-water
++egg
+diff --git a/api/domain/src/test/java/com/pftapp/domain/food/DinnerHelperTest.java b/api/domain/src/test/java/com/pftapp/domain/food/DinnerHelperTest.java
+new file mode 100644
+index 0000000..e27c00f
+--- /dev/null
++++ b/api/domain/src/test/java/com/pftapp/domain/food/DinnerHelperTest.java
+@@ -0,0 +1,258 @@
++package com.pftapp.domain.food;
++
++import com.pftapp.domain.macros.CarbStyle;
++import com.pftapp.domain.onboarding.Allergen;
++import com.pftapp.domain.onboarding.DietType;
++import com.pftapp.domain.onboarding.FoodChoice;
++import com.pftapp.domain.onboarding.FoodGroup;
++import org.junit.jupiter.api.DisplayName;
++import org.junit.jupiter.api.Test;
++
++import java.util.EnumSet;
++import java.util.List;
++import java.util.Optional;
++import java.util.Set;
++
++import static org.assertj.core.api.Assertions.assertThat;
++import static org.assertj.core.api.Assertions.within;
++
++/** DIN-1 to DIN-8 with the made-up sample foods D1 to D4, T1 and T2 of docs/specs/dinner-helper.md. */
++class DinnerHelperTest {
++
++    private static final Food CHICKEN = SampleMeals.food("chicken-breast", FoodCategory.POULTRY);
++    private static final Food BEEF = SampleMeals.food("beef", FoodCategory.RED_MEAT);
++    private static final Food PASTA = SampleMeals.food("pasta", FoodCategory.GRAINS, Allergen.GLUTEN);
++    private static final Food CHEESE = SampleMeals.food("cheese", FoodCategory.DAIRY, Allergen.LACTOSE);
++
++    static final MealOption D1 = dinner("D1", 390, 48, 14, 18, CHICKEN);
++    static final MealOption D2 = dinner("D2", 562, 36, 22, 55, BEEF);
++    static final MealOption D3 = dinner("D3", 540, 40, 12, 68, PASTA);
++    static final MealOption D4 = dinner("D4", 428, 30, 28, 14, CHEESE);
++    static final MealOption BREAKFAST_ONLY = new MealOption("B1", MealOrigin.RECIPE, "B1", "B1",
++            Set.of(MealType.BREAKFAST), new Nutrients(300, 40, 5, 5, 0), List.of(CHICKEN));
++
++    static final Food T1 = topUp("t1-posni-sir", FoodCategory.DAIRY, 81, 14, 1, 4, Allergen.LACTOSE);
++    static final Food T2 = topUp("t2-greek-yogurt", FoodCategory.DAIRY, 70, 9, 2, 4, Allergen.LACTOSE);
++    static final Food TUNA = topUp("t3-tuna", FoodCategory.FISH, 86, 19.4, 1, 0, Allergen.FISH);
++
++    private static final List<MealOption> DINNERS = List.of(D1, D2, D3, D4, BREAKFAST_ONLY);
++    private static final List<Food> TOP_UPS = List.of(T1, T2);
++    private static final FoodChoice NO_FILTERS = choice(DietType.OMNIVORE, Set.of(), Set.of(), Set.of(), Set.of());
++
++    /** Leaves D2 and D3, whose smallest portions are 281 and 270 kcal. */
++    private static final FoodChoice SMALL_DINNERS_DISLIKED = choice(DietType.OMNIVORE, Set.of(), Set.of(),
++            Set.of("chicken-breast", "cheese"), Set.of());
++
++    private final DinnerHelper helper = new DinnerHelper();
++
++    private static MealOption dinner(String id, double kcal, double protein, double fat, double carbs, Food food) {
++        return new MealOption(id, MealOrigin.RECIPE, id, id, EnumSet.of(MealType.DINNER),
++                new Nutrients(kcal, protein, fat, carbs, 0), List.of(food));
++    }
++
++    private static Food topUp(String id, FoodCategory category, double kcal, double protein, double fat, double carbs,
++                              Allergen... allergens) {
++        return new Food(id, id, id, category, new Nutrients(kcal, protein, fat, carbs, 0), Set.of(allergens),
++                Optional.empty(), "label:test");
++    }
++
++    private static FoodChoice choice(DietType diet, Set<Allergen> allergies, Set<FoodGroup> groups, Set<String> foods,
++                                     Set<String> exceptions) {
++        return new FoodChoice(diet, allergies, groups, 4, CarbStyle.BALANCED, foods, exceptions);
++    }
++
++    /** Targets and a day total that leave exactly kcal, protein and carbs for dinner. */
++    private DinnerSuggestion left(double kcal, double protein, double carbs, boolean lowCarb) {
++        return left(kcal, protein, carbs, lowCarb, NO_FILTERS, TOP_UPS);
++    }
++
++    private DinnerSuggestion left(double kcal, double protein, double carbs, boolean lowCarb, FoodChoice choice,
++                                  List<Food> topUps) {
++        DayTarget target = new DayTarget(2000, 160, 70, 200, 1500, lowCarb);
++        Nutrients outsideDinner = new Nutrients(2000 - kcal, 160 - protein, 0, 200 - carbs, 0);
++        return helper.suggest(new DinnerRequest(DINNERS, topUps, new MealFilter(choice), target, outsideDinner));
++    }
++
++    private static List<String> ids(DinnerSuggestion suggestion) {
++        return suggestion.dinners().stream().map(dinner -> dinner.option().id()).toList();
++    }
++
++    @Test
++    @DisplayName("DIN-1: what is left is the day's targets minus everything outside the dinner slot")
++    void din1() {
++        DinnerSuggestion suggestion = left(700, 60, 120, false);
++
++        assertThat(suggestion.left().kcal()).isCloseTo(700, within(1e-9));
++        assertThat(suggestion.left().proteinG()).isCloseTo(60, within(1e-9));
++        assertThat(suggestion.left().carbsG()).isCloseTo(120, within(1e-9));
++    }
++
++    @Test
++    @DisplayName("DIN-2: only dinners that pass the filters are candidates")
++    void din2() {
++        FoodChoice noRedMeatNoGluten = choice(DietType.OMNIVORE, Set.of(Allergen.GLUTEN), Set.of(FoodGroup.RED_MEAT),
++                Set.of(), Set.of());
++
++        assertThat(ids(left(2000, 60, 200, false, noRedMeatNoGluten, TOP_UPS))).containsExactly("D1", "D4");
++    }
++
++    @Test
++    @DisplayName("DIN-3: the largest portion from 0.5 to 1.5 servings, in steps of 0.25, within the kcal left")
++    void din3() {
++        DinnerSuggestion suggestion = left(700, 60, 200, false);
++
++        assertThat(suggestion.dinners()).extracting(SuggestedDinner::servings).containsExactly(1.5, 1.25, 1.5);
++        assertThat(left(150, 60, 200, false).dinners()).isEmpty();
++    }
++
++    @Test
++    @DisplayName("DIN-4: ordered by protein covered, then by kcal, top 3 shown")
++    void din4() {
++        assertThat(ids(left(700, 60, 200, false))).containsExactly("D1", "D3", "D4");
++    }
++
++    @Test
++    @DisplayName("DIN-a: balanced, 700 kcal and 60 g protein left")
++    void dinA() {
++        List<SuggestedDinner> dinners = left(700, 60, 200, false).dinners();
++
++        assertThat(dinners.get(0).nutrients().kcal()).isCloseTo(585, within(1e-9));
++        assertThat(dinners.get(0).nutrients().proteinG()).isCloseTo(72, within(1e-9));
++        assertThat(dinners.get(0).topUps()).isEmpty();
++        assertThat(dinners.get(1).nutrients().kcal()).isCloseTo(675, within(1e-9));
++        assertThat(dinners.get(1).topUps()).as("a gap of 10 g gets no top-up").isEmpty();
++        assertThat(dinners.get(2).nutrients().kcal()).isCloseTo(642, within(1e-9));
++        TopUp topUp = dinners.get(2).topUps().getFirst();
++        assertThat(topUp.food()).isEqualTo(T1);
++        assertThat(topUp.grams()).isEqualTo(70);
++        assertThat(topUp.nutrients().kcal()).isCloseTo(56.7, within(1e-9));
++        assertThat(dinners.get(2).total().kcal()).isCloseTo(698.7, within(1e-9));
++    }
++
++    @Test
++    @DisplayName("DIN-b: low carb, 650 kcal, 75 g protein and 25 g carbs left")
++    void dinB() {
++        DinnerSuggestion suggestion = left(650, 75, 25, true);
++        List<SuggestedDinner> dinners = suggestion.dinners();
++
++        assertThat(ids(suggestion)).containsExactly("D1", "D4", "D3");
++        assertThat(dinners.get(0).servings()).isEqualTo(1.25);
++        assertThat(dinners.get(0).topUps().getFirst().grams()).as("limited by carbs left").isEqualTo(60);
++        assertThat(dinners.get(1).servings()).isEqualTo(1.5);
++        assertThat(dinners.get(1).topUps()).as("8 kcal unused").isEmpty();
++        assertThat(dinners.get(2).servings()).isEqualTo(1.0);
++        assertThat(dinners.get(2).carbsOver()).isEqualTo(43);
++        assertThat(dinners.get(2).topUps()).isEmpty();
++    }
++
++    @Test
++    @DisplayName("DIN-5: a low-carb dinner over the carbs left comes after all that fit, with no top-up")
++    void din5() {
++        DinnerSuggestion suggestion = left(650, 75, 25, true, NO_FILTERS, List.of(TUNA));
++
++        assertThat(suggestion.dinners().get(2).carbsOver()).isEqualTo(43);
++        assertThat(suggestion.dinners().get(2).topUps()).as("even a carb-free top-up").isEmpty();
++    }
++
++    @Test
++    @DisplayName("DIN-6: the top-up is the passing food with the most protein per kcal; carb-free foods are not limited by carbs")
++    void din6() {
++        FoodChoice fishDisliked = choice(DietType.OMNIVORE, Set.of(), Set.of(FoodGroup.FISH), Set.of(), Set.of());
++
++        assertThat(left(700, 60, 200, false, NO_FILTERS, List.of(T1, T2, TUNA)).dinners().get(2).topUps().getFirst().food())
++                .isEqualTo(TUNA);
++        assertThat(left(700, 60, 200, false, fishDisliked, List.of(T1, T2, TUNA)).dinners().get(2).topUps().getFirst().food())
++                .isEqualTo(T1);
++        assertThat(left(200, 30, 0, true, NO_FILTERS, List.of(T1, TUNA)).light()).extracting(TopUp::food).containsExactly(TUNA);
++    }
++
++    @Test
++    @DisplayName("DIN-6b: top-ups are filtered by diet, allergies and dislikes, a named exception beating its group")
++    void din6b() {
++        List<Food> all = List.of(T1, T2, TUNA);
++        FoodChoice vegetarian = choice(DietType.VEGETARIAN, Set.of(), Set.of(), Set.of(), Set.of());
++        FoodChoice lactose = choice(DietType.OMNIVORE, Set.of(Allergen.LACTOSE), Set.of(), Set.of(), Set.of());
++        FoodChoice tunaOnly = choice(DietType.OMNIVORE, Set.of(), Set.of(FoodGroup.FISH), Set.of("t2-greek-yogurt"),
++                Set.of("t3-tuna"));
++
++        assertThat(left(200, 30, 200, false, vegetarian, all).light()).extracting(TopUp::food).containsExactly(T1, T2);
++        assertThat(left(200, 30, 200, false, lactose, all).light()).extracting(TopUp::food).containsExactly(TUNA);
++        assertThat(left(200, 30, 200, false, tunaOnly, all).light()).extracting(TopUp::food).containsExactly(T1, TUNA);
++    }
++
++    @Test
++    @DisplayName("DIN-f: the top-up comes with its alternatives, each sized on its own")
++    void dinF() {
++        List<TopUp> topUps = left(700, 60, 200, false).dinners().get(2).topUps();
++
++        assertThat(topUps).extracting(TopUp::food).containsExactly(T1, T2);
++        assertThat(topUps.get(1).grams()).isEqualTo(80);
++    }
++
++    @Test
++    @DisplayName("DIN-6a: at most 3 top-ups, and only those of 50 g or more")
++    void din6a() {
++        Food t4 = topUp("t4", FoodCategory.DAIRY, 60, 5, 1, 4, Allergen.LACTOSE);
++        Food powder = topUp("t5-powder", FoodCategory.DAIRY, 352, 78, 2, 3, Allergen.LACTOSE);
++        List<TopUp> topUps = left(700, 60, 200, false, NO_FILTERS, List.of(T1, T2, TUNA, powder, t4))
++                .dinners().get(2).topUps();
++
++        assertThat(topUps).extracting(TopUp::food).containsExactly(TUNA, T1, T2);
++    }
++
++    @Test
++    @DisplayName("DIN-c: under 250 kcal left the helper suggests top-up foods alone")
++    void dinC() {
++        DinnerSuggestion suggestion = left(200, 30, 200, false);
++
++        assertThat(suggestion.status()).isEqualTo(DinnerStatus.LIGHT);
++        assertThat(suggestion.dinners()).isEmpty();
++        assertThat(suggestion.light()).extracting(TopUp::food).containsExactly(T1, T2);
++        assertThat(suggestion.light()).extracting(TopUp::grams).containsExactly(210.0, 280.0);
++    }
++
++    @Test
++    @DisplayName("DIN-7: light dinner top-ups are at most 300 g and ordered by protein")
++    void din7() {
++        List<TopUp> light = left(240, 60, 200, false).light();
++
++        assertThat(light).extracting(TopUp::grams).containsExactly(290.0, 300.0);
++        assertThat(light).extracting(TopUp::food).containsExactly(T1, T2);
++    }
++
++    @Test
++    @DisplayName("DIN-7a: when no dinner fits the helper falls back to the light list")
++    void din7a() {
++        DinnerSuggestion suggestion = left(260, 30, 200, false, SMALL_DINNERS_DISLIKED, TOP_UPS);
++
++        assertThat(suggestion.status()).isEqualTo(DinnerStatus.LIGHT);
++        assertThat(suggestion.light()).extracting(TopUp::grams).containsExactly(210.0, 300.0);
++    }
++
++    @Test
++    @DisplayName("DIN-g: nothing fits and no top-up reaches 50 g")
++    void dinG() {
++        DinnerSuggestion suggestion = left(260, 0, 200, false, SMALL_DINNERS_DISLIKED, TOP_UPS);
++
++        assertThat(suggestion.status()).isEqualTo(DinnerStatus.NOTHING_FITS);
++        assertThat(suggestion.dinners()).isEmpty();
++        assertThat(suggestion.light()).isEmpty();
++    }
++
++    @Test
++    @DisplayName("DIN-d: at or over the calories, AT_TARGET and no suggestions")
++    void dinD() {
++        DinnerSuggestion suggestion = left(-40, 20, 20, false);
++
++        assertThat(suggestion.status()).isEqualTo(DinnerStatus.AT_TARGET);
++        assertThat(suggestion.dinners()).isEmpty();
++        assertThat(suggestion.light()).isEmpty();
++        assertThat(left(0, 20, 20, false).status()).isEqualTo(DinnerStatus.AT_TARGET);
++    }
++
++    @Test
++    @DisplayName("DIN-8: with dinners that fit the status is SUGGESTIONS")
++    void din8() {
++        assertThat(left(700, 60, 200, false).status()).isEqualTo(DinnerStatus.SUGGESTIONS);
++    }
++}
+diff --git a/api/domain/src/test/java/com/pftapp/domain/food/TopUpListTest.java b/api/domain/src/test/java/com/pftapp/domain/food/TopUpListTest.java
+new file mode 100644
+index 0000000..8643772
+--- /dev/null
++++ b/api/domain/src/test/java/com/pftapp/domain/food/TopUpListTest.java
+@@ -0,0 +1,44 @@
++package com.pftapp.domain.food;
++
++import com.pftapp.domain.macros.CarbStyle;
++import com.pftapp.domain.onboarding.DietType;
++import com.pftapp.domain.onboarding.FoodChoice;
++import com.pftapp.domain.onboarding.FoodGroup;
++import org.junit.jupiter.api.DisplayName;
++import org.junit.jupiter.api.Test;
++
++import java.util.Set;
++
++import static org.assertj.core.api.Assertions.assertThat;
++import static org.assertj.core.api.Assertions.assertThatThrownBy;
++
++class TopUpListTest {
++
++    private static final FoodCatalogue CATALOGUE = FoodCatalogue.standard();
++
++    @Test
++    @DisplayName("DIN-6b: the top-up foods are posni sir, zrnasti sir 1%, Greek yogurt, turkey ham, canned tuna and egg")
++    void din6b() {
++        assertThat(TopUpList.standard(CATALOGUE).foods()).extracting(Food::id).containsExactlyInAnyOrder(
++                "cottage-cheese", "cottage-cheese-1", "greek-yogurt", "turkey-ham", "tuna-water", "egg");
++    }
++
++    @Test
++    @DisplayName("DIN-6b: with fish disliked and canned tuna allowed the order is tuna, posni sir, turkey ham, Greek yogurt, zrnasti sir, egg")
++    void din6bPetarsOrder() {
++        FoodChoice petar = new FoodChoice(DietType.OMNIVORE, Set.of(), Set.of(FoodGroup.FISH), 4, CarbStyle.LOW_CARB,
++                Set.of(), Set.of("tuna-water"));
++        TopUpFoods foods = new TopUpFoods(TopUpList.standard(CATALOGUE).foods(), new MealFilter(petar), true);
++
++        assertThat(foods.ordered()).extracting(Food::id).containsExactly(
++                "tuna-water", "cottage-cheese", "turkey-ham", "greek-yogurt", "cottage-cheese-1", "egg");
++    }
++
++    @Test
++    @DisplayName("DIN-6b: an id that is not in the catalogue is refused")
++    void unknownId() {
++        assertThatThrownBy(() -> TopUpList.parse("# top-ups\nid\nno-such-food\n", CATALOGUE))
++                .isInstanceOf(IllegalArgumentException.class)
++                .hasMessageContaining("no-such-food");
++    }
++}
+diff --git a/contract/openapi.yaml b/contract/openapi.yaml
+index 8175117..18cf2c5 100644
+--- a/contract/openapi.yaml
++++ b/contract/openapi.yaml
+@@ -1180,6 +1180,28 @@ paths:
+           $ref: "#/components/responses/StepMissing"
+         "422":
+           $ref: "#/components/responses/MealInvalid"
++  /api/meals/days/{date}/dinner-suggestion:
++    get:
++      operationId: getDinnerSuggestion
++      summary: The Dinner suggestion of a day, worked out from what is left outside the dinner slot (DIN-1 to DIN-10)
++      tags: [meals]
++      parameters:
++        - $ref: "#/components/parameters/MealDate"
++      responses:
++        "200":
++          description: The dinner suggestion.
++          content:
++            application/json:
++              schema:
++                $ref: "#/components/schemas/DinnerSuggestion"
++        "400":
++          $ref: "#/components/responses/InvalidInput"
++        "401":
++          $ref: "#/components/responses/Unauthorized"
++        "409":
++          $ref: "#/components/responses/StepMissing"
++        "422":
++          $ref: "#/components/responses/MealInvalid"
+   /api/meals/days/{date}/entries:
+     post:
+       operationId: addFoodEntry
+@@ -2649,6 +2671,86 @@ components:
+         dislikesRemovedSome:
+           type: boolean
+           description: Dislikes left out meals for this meal type (SUG-6 hint).
++    DinnerSuggestion:
++      type: object
++      required: [status, dinnerPlanned, lowCarb, left, dinners, light]
++      properties:
++        status:
++          type: string
++          enum: [SUGGESTIONS, LIGHT, AT_TARGET, NOTHING_FITS]
++          description: SUGGESTIONS has dinners (DIN-4), LIGHT has top-up foods alone (DIN-7, DIN-7a); the others have neither (DIN-7a, DIN-8).
++        dinnerPlanned:
++          type: boolean
++          description: The dinner slot already has an entry (DIN-9). The list is still worked out without it (DIN-1).
++        lowCarb:
++          type: boolean
++        left:
++          $ref: "#/components/schemas/LeftForDinner"
++        dinners:
++          type: array
++          maxItems: 3
++          items:
++            $ref: "#/components/schemas/SuggestedDinner"
++        light:
++          type: array
++          maxItems: 3
++          items:
++            $ref: "#/components/schemas/TopUp"
++    LeftForDinner:
++      type: object
++      description: Today's targets minus every entry outside the dinner slot (DIN-1), rounded to 0.1. Can be below zero.
++      required: [kcal, proteinG, carbsG]
++      properties:
++        kcal:
++          type: number
++        proteinG:
++          type: number
++        carbsG:
++          type: number
++    SuggestedDinner:
++      type: object
++      required: [kind, id, nameSr, nameEn, servings, nutrients, carbsOver, topUps]
++      properties:
++        kind:
++          type: string
++          enum: [RECIPE, MY_MEAL]
++          description: The EntryKind to add it with.
++        id:
++          type: string
++        nameSr:
++          type: string
++        nameEn:
++          type: string
++        servings:
++          type: number
++          description: 0.5 to 1.5 in steps of 0.25 (DIN-3).
++        nutrients:
++          $ref: "#/components/schemas/Nutrients"
++        carbsOver:
++          type: integer
++          description: Grams over the carbs left, for low carb (DIN-5); 0 when it fits.
++        topUps:
++          type: array
++          maxItems: 3
++          description: The protein top-up first, then its alternatives (DIN-6, DIN-6a). Empty when none.
++          items:
++            $ref: "#/components/schemas/TopUp"
++    TopUp:
++      type: object
++      required: [foodId, nameSr, nameEn, grams, nutrients]
++      properties:
++        foodId:
++          type: string
++          description: A catalogue food, added with kind FOOD.
++        nameSr:
++          type: string
++        nameEn:
++          type: string
++        grams:
++          type: number
++          description: A multiple of 10, at least 50 (DIN-6).
++        nutrients:
++          $ref: "#/components/schemas/Nutrients"
+     EntryRequest:
+       type: object
+       required: [mealType, kind, refId, amount]
+diff --git a/docs/plans/v1.1-feature-plan.md b/docs/plans/v1.1-feature-plan.md
+index c8d06a3..6260d8e 100644
+--- a/docs/plans/v1.1-feature-plan.md
++++ b/docs/plans/v1.1-feature-plan.md
+@@ -39,11 +39,11 @@ The order puts the smallest, most-used feature first and the most uncertain one
+ | Gate 1 | Media list with licences, OCR spike on 10 real labels, Petar's kettlebells, mock-ups of 5 new screens, decisions | G1-1 to G1-5 | Petar approves all five (no code) |
+ | Step sync (first, added 12 Dec 2026) | Step sync key in Profile, `POST /api/sync/steps`, iPhone Shortcuts setup guide (EN, SR); spec [step-sync.md](../specs/step-sync.md) | SYNC-01 to SYNC-14, DAT-12, PRIV-01j, PRIV-02d, UI-11, UI-12 | E2E-27 green; Petar's iPhone sends steps at 23:00 on two nights (SYNC-A1) |
+ | 12 Food scanning (second, moved 12 Dec 2026) | My foods, barcode reader, OFF lookup with cache, label OCR on the phone, label parser in the API, Sources page; spec [food-scanning.md](../specs/food-scanning.md) | UFD-1 to UFD-7, BAR-1 to BAR-8, SCN-1 to SCN-7, SCN-a to SCN-f | All examples pass; E2E-22 a barcode and a label photo (fixtures, OFF stubbed) end as a logged food |
+-| 9 Dinner helper | Domain `DinnerHelper`, one API endpoint, Today evening card, button on the Meals dinner tab | DIN-1 to DIN-10, DIN-a to DIN-e | All examples pass; E2E-19 adds a helper dinner with a protein top-up on a low-carb rest day |
++| 9 Dinner helper | Domain `DinnerHelper`, one API endpoint, Today evening card, button on the Meals dinner tab; spec [dinner-helper.md](../specs/dinner-helper.md) | DIN-1 to DIN-10, DIN-a to DIN-e | All examples pass; E2E-19 adds a helper dinner with a protein top-up on a low-carb rest day |
+ | 10 Rest timer and how-to | Rest timer with wake lock, cues for every exercise, media manifest and checks, how-to sheet, Attributions screen, offline media cache | TMR-1 to TMR-8, HOW-1 to HOW-4, MED-1 to MED-7 | E2E-20 timer runs with the phone offline; media check green; Lighthouse stays 90+ |
+ | 11 Home kettlebell plans | Training place per day, bell list, about 22 kettlebell exercises, kettlebell progression, onboarding and Profile changes | KB-1 to KB-12, KB-a to KB-f | All examples pass; E2E-21 a home day shows a kettlebell session and the next bell is suggested |
+ 
+-Why this order (1 Dec 2026): the dinner helper is pure domain logic on top of milestone 6 and is the meal Petar finds hardest every day. The timer and how-to improve every workout and add no data model. Kettlebell plans change the plan generator, so they come after the smaller wins. Food scanning has the most unknowns (OCR accuracy, OFF coverage), so it waits for the G1-2 spike. **12 Dec 2026:** Petar asked for food scanning next, before M9 to M11; the G1-2 photos are taken during the milestone and the manual form with the photo stays the fallback.
++Why this order (1 Dec 2026): the dinner helper is pure domain logic on top of milestone 6 and is the meal Petar finds hardest every day. The timer and how-to improve every workout and add no data model. Kettlebell plans change the plan generator, so they come after the smaller wins. Food scanning has the most unknowns (OCR accuracy, OFF coverage), so it waits for the G1-2 spike. **12 Dec 2026:** Petar asked for food scanning next, before M9 to M11; the G1-2 photos are taken during the milestone and the manual form with the photo stays the fallback. Changed by Petar on 20 and 21 Dec 2026: M13 AI food logging (docs/specs/ai-food-logging.md) comes right after M12 and before M9, M10 and M11; the trainer feature (M14, M15) comes after M11. **21 Dec 2026, later:** Petar chose to build M9 first, because it needs no paid service; the order is M9, M13, M10, M11, then M14 and M15. M9 takes no migration, so V8 stays with M13.
+ 
+ ## Gate 1: settle before coding
+ 
+@@ -55,6 +55,8 @@ Why this order (1 Dec 2026): the dinner helper is pure domain logic on top of mi
+ 
+ ## M9 Dinner helper (DIN)
+ 
++> 21 Dec 2026: built first after M12. The milestone spec [dinner-helper.md](../specs/dinner-helper.md) replaces this section where they differ (the card time is saved on the phone, so no migration; an Other top-up button swaps between the best 3 top-ups; the top-up food list; DIN-7a for when nothing fits; a `light` list in the API answer).
++
+ **Story DIN-01.** As someone whose dinner is the hard meal, when I open the dinner helper, I see up to 3 dinners that fit the calories I have left today and close as much of my protein gap as possible, with the portion already sized, so I can add one with a tap.
+ 
+ The helper reuses the milestone 6 day, filters and targets. New rules:
+@@ -194,7 +196,7 @@ DIN-a check: D4 top-up grams = min(15 g gap ÷ 14 × 100 = 107, 58 kcal ÷ 81 ×
+ 
+ ## Data, API, security and hosting
+ 
+-- **Migrations** (renumbered 12 Dec 2026). V6 is step sync (`step_sync_key`). V7 adds `user_food` (UFD-1) and `off_product_cache` (barcode, answer, fetched at; holds no user data) for food scanning. V8 adds the training place per weekday and the bell list (KB-1, KB-2) to `training_schedule` and `profile`. The trainer feature takes V9 and V10. Dinner helper, timer and how-to need no tables.
++- **Migrations** (renumbered 12 Dec 2026). V6 is step sync (`step_sync_key`). V7 adds `user_food` (UFD-1) and `off_product_cache` (barcode, answer, fetched at; holds no user data) for food scanning. Changed 21 Dec 2026: AI food logging (M13) is built next and takes V8, so V9 adds the training place per weekday and the bell list (KB-1, KB-2) to `training_schedule` and `profile`. The trainer feature takes V10 and V11. Dinner helper, timer and how-to need no tables.
+ - **Endpoints**, written into `contract/openapi.yaml` before the controllers: the dinner helper for a day; training place and bells in the training answers; my foods (list, find by barcode, add, change, delete); product by barcode (through the cache); label parse. Exact paths are set in each milestone's contract step.
+ - **Export.** PRIV-01f fails the build until `user_food` is exported, so it cannot be forgotten.
+ - **Security headers** (`web/src/build/securityHeaders.ts`). Camera: `Permissions-Policy` changes from `camera=()` to `camera=(self)`. Tesseract: `worker-src 'self' blob:` and `'wasm-unsafe-eval'` in `script-src`. Photo preview: `blob:` in `img-src`. Media stay on our origin, so `media-src 'self'`. The header test is updated first.
+diff --git a/docs/specs/dinner-helper.md b/docs/specs/dinner-helper.md
+new file mode 100644
+index 0000000..9805983
+--- /dev/null
++++ b/docs/specs/dinner-helper.md
+@@ -0,0 +1,117 @@
++# Dinner suggestion: the dinner helper (milestone 9)
++
++Dinner is the meal Petar finds hardest: by evening most of the day is eaten, and he has to find something that fits the calories left, closes the protein gap and, on low-carb days, keeps carbs down. This milestone adds a **Dinner suggestion** that works this out for him: up to 3 dinners with the portion already sized, plus a protein top-up when a dinner leaves protein open, added with one tap.
++
++It copies rules DIN-1 to DIN-10 and the worked examples DIN-a to DIN-e from the v1.1 plan (`docs/plans/v1.1-feature-plan.md`, approved 1 Dec 2026, decision 7) and adjusts them to what is on `main` now (milestone 12, commit 63e9cf7). It follows the approved mock-up "Dinner suggestion" (light and dark).
++
++Each criterion has an ID, and every one that code can prove gets a test with that ID before the code is written. Prefixes: **DIN** (dinner helper), and UI, E2E as in earlier milestones. Items marked **\[ASSUMPTION\]** are Claude's choices for Petar to confirm or change. The decisions at the end need Petar's answer before coding starts.
++
++Draft written 21 Dec 2026 by Claude. Approved by Petar on 21 Dec 2026, decisions 1 to 3 as recommended.
++
++## What changed since the v1.1 plan
++
++- **Order.** Petar chose on 21 Dec 2026 to build M9 now, before M13 AI food logging, because it needs no paid service and no Console setup. The new order is M9, M13, M10, M11, then the trainer feature.
++- **No migration.** The plan said the dinner helper needs no tables. The only thing to keep is the time the Today card appears (DIN-10b). This spec keeps it on the phone, like the language and theme, so **M9 takes no migration number** and V8 stays with AI food logging (decision 1).
++- **Top-up choice.** The plan picks the one food with the most protein per kcal. With Petar's filters that is always canned tuna (0.23 g protein per kcal), which is an odd thing to put next to every dinner. This spec keeps the rule for the first choice and lets me swap to the next two (DIN-6a, decision 2).
++- **Top-up foods.** The plan named examples only. This spec lists the foods (DIN-6b, decision 3).
++- **A Dinner suggestion screen.** The mock-up shows a full screen; the Today card is its short form (DIN-10).
++- **E2E-19** keeps its number (free on `main`).
++
++## What this milestone does not do
++
++- **No AI.** Everything is worked out by fixed rules, like meal suggestions (SUG-7). Nothing is stored.
++- **No new foods or recipes.** It uses the milestone 6 catalogue, recipes and my meals. My foods (M12) are not suggested, like in SUG-3.
++- **No reminders.** The card appears when Today is opened; a push reminder is in the backlog (installable app reminders).
++- **No other meals.** Only dinner. A "lunch helper" could reuse the same code later.
++
++## How it works
++
++1. After lunch is marked eaten (or from 18:00), Today shows a **Dinner suggestion** card while the dinner slot is empty: what is left, the best dinner, **Add** and **See more dinners**.
++2. **See more dinners** (or the **Dinner suggestion** button on the Meals dinner tab) opens the Dinner suggestion screen: what is left for dinner, then up to 3 dinners, each with its portion, kcal, protein and carbs, and a top-up line when one is added.
++3. **Add** plans the dinner (and its top-up) in the dinner slot. The screen says "Dinner planned. You can still change it on Meals." and the card leaves Today.
++
++## The rules (DIN-1 to DIN-10)
++
++- **DIN-1 What is left.** Left kcal, protein and carbs = the day's targets (SUG-2) minus every planned and eaten entry of the day **outside the dinner slot**. So snacks planned for later count, and an existing dinner does not.
++- **DIN-2 Candidates.** Recipes and my meals with the dinner meal type that pass the user's filters (PRF-04g, PRF-04h; my meals as MEAL-09b).
++- **DIN-3 Portion.** Each candidate gets the largest portion from 0.5 to 1.5 servings, in steps of 0.25, whose kcal is at most the kcal left. For a low-carb user the portion's carbs must also be at most the carbs left. A candidate with no such portion is left out, except DIN-5. (1.5, not MEAL-4's 2.0, as the top, because a double dinner looks odd as a suggestion; approved 1 Dec 2026.)
++- **DIN-4 Order.** By protein covered (the portion's protein, capped at the protein left), highest first; then by kcal of the portion, highest first (a fuller dinner); then by name. Top 3 are shown.
++- **DIN-5 Low carb.** For a low-carb user, a dinner that fits by kcal but has no portion within the carbs left is listed after all that fit, at its kcal-only portion, tagged "+N g carbs" (as SUG-5). Such a dinner gets no top-up. **\[ASSUMPTION: the plan's DIN-b says "no carbs left, no top-up"; written as a rule so a carb-free top-up such as tuna is not added to a dinner already over the carbs\]**
++- **DIN-6 Protein top-up.** When a shown dinner leaves more than 10 g of the protein gap open and at least 50 kcal unused, the helper adds a top-up food: from the top-up foods (DIN-6b) that pass the filters, the one with the most protein per kcal. Grams = the smallest of: grams that close the gap, grams that fit the kcal left, and for low-carb users grams that fit the carbs left (a food with 0 g carbs is not limited by carbs); rounded down to 10 g; shown only when 50 g or more. The order from DIN-4 does not change.
++- **DIN-6a Swap the top-up.** Each top-up comes with up to 2 alternatives. The top-up and its alternatives are the first 3 top-up foods, by protein per kcal, whose DIN-6 grams are 50 g or more. **Other top-up** on the dinner swaps to the next one, and after the last back to the first. **Add** adds the top-up shown. **\[ASSUMPTION, decision 2\]**
++- **DIN-6b Top-up foods.** These catalogue foods are top-ups, kept in a list next to the catalogue (`catalogue/top-ups.csv`), filtered by diet, allergies and dislikes like recipes (MEAL-8, MEAL-11, MEAL-12): posni sir (`cottage-cheese`), zrnasti sir 1% (`cottage-cheese-1`), grčki jogurt, posni (`greek-yogurt`), ćureća šunka (`turkey-ham`), tunjevina u vodi (`tuna-water`) and jaje (`egg`). **\[ASSUMPTION, decision 3\]** With Petar's filters (fish disliked, canned tuna allowed) the order is tuna, posni sir, ćureća šunka, grčki jogurt, zrnasti sir, jaje.
++- **DIN-7 Light dinner.** When less than 250 kcal are left, no main dinners are suggested; the helper shows up to 3 top-up foods alone, each sized by DIN-6 (at most 300 g), ordered by protein. (Approved 1 Dec 2026.)
++- **DIN-7a Nothing fits.** When 250 kcal or more are left but no dinner fits (DIN-3, DIN-5), the helper shows the light dinner list (DIN-7) instead. When that list is empty too (no top-up reaches 50 g), the helper shows `NOTHING_FITS`: "No dinner fits what is left today. See all dinners on Meals." with a link to the Meals dinner tab. **\[ASSUMPTION\]**
++- **DIN-8 At target.** When 0 kcal or less are left, the helper shows `AT_TARGET` ("You have reached today's calories") and no suggestions.
++- **DIN-9 Add.** **Add** plans the dinner at its portion and the top-up as a second entry in grams, both in the dinner slot, planned (not eaten) (DAY-1). When the dinner slot already has an entry, the screen says "Dinner planned" and offers **Show options anyway**, which shows the list worked out by DIN-1 (the existing dinner does not count).
++- **DIN-10 Where.** In the app the feature is called **Dinner suggestion** (Petar, 1 Dec 2026). It is shown in two places:
++  - **DIN-10a Today card.** A card on Today, between the calories ring and the workout, while the dinner slot is empty and the day is today. It shows once **lunch is eaten** (the lunch slot has at least one entry and all of them are marked eaten), or from the **card time** at the latest. It shows the kcal and protein left, the first dinner (or the first top-up for a light dinner) with **Add**, and **See more dinners**. With `AT_TARGET` or `NOTHING_FITS` the card is not shown. Offline (PWA-5) it is not shown. **\[ASSUMPTION: card layout; the mock-up shows only the screen\]**
++  - **DIN-10b Card time.** The card time is 18:00 Belgrade time by default. In Profile, in the Food section, **Dinner suggestion from** lets me pick a time from 12:00 to 23:00 in 30-minute steps. It is saved on this phone (decision 1).
++  - **DIN-10c Dinner suggestion screen.** As in the mock-up: back to where I came from, title "Dinner suggestion" with the state of lunch and the date, a dark box "Left for dinner" with kcal, protein and carbs (carbs marked "low carb" for low-carb users), a line "Best 3 for what is left, most protein first.", the dinners, and **See all dinners** (Meals dinner tab). It opens from the Today card and from a **Dinner suggestion** button on the Meals dinner tab, on the day shown there (any day of the DAY-3 window).
++  - **DIN-10d Worked out when asked.** Nothing is stored; the same day, answers and catalogue always give the same list (SUG-7).
++
++## Worked examples (DIN-a to DIN-e)
++
++Made-up sample foods (per serving, kcal = 4P + 9F + 4C): D1 grilled chicken with vegetables 390 kcal, P 48, F 14, C 18 · D2 beef goulash with mash 562 kcal, P 36, F 22, C 55 · D3 turkey pasta 540 kcal, P 40, F 12, C 68 · D4 cauliflower, cheese and egg bake 428 kcal, P 30, F 28, C 14 · top-ups per 100 g: T1 posni sir 81 kcal, P 14, F 1, C 4 · T2 Greek yogurt 70 kcal, P 9, F 2, C 4. Values are computed unrounded and shown rounded half away from zero.
++
++| Case | Left today | Expected helper |
++| --- | --- | --- |
++| DIN-a | Balanced: 700 kcal, 60 g protein | 1. D1 × 1.5: 585 kcal, 72 g P · 2. D3 × 1.25: 675 kcal, 50 g P (gap 10 g, no top-up) · 3. D4 × 1.5: 642 kcal, 45 g P, + 70 g T1 (57 kcal, 10 g P), together 699 kcal, 55 g P. D2 (562 kcal, 36 g P) is 4th and not shown |
++| DIN-b | Low carb, rest day: 650 kcal, 75 g protein, 25 g carbs | 1. D1 × 1.25 (1.5 would be 27 g carbs): 488 kcal, 60 g P, 23 g C, + 60 g T1 (limited by carbs left), together 536 kcal, 68 g P, 25 g C · 2. D4 × 1.5: 642 kcal, 45 g P, 21 g C (8 kcal unused, no top-up) · 3. D3 × 1.0: 540 kcal, 40 g P, "+43 g carbs" (no top-up, DIN-5). D2 is 4th |
++| DIN-c | Balanced: 200 kcal, 30 g protein | Light dinner (DIN-7): T1 210 g, 170 kcal, 29 g P · T2 280 g, 196 kcal, 25 g P |
++| DIN-d | −40 kcal | `AT_TARGET`, no suggestions |
++| DIN-e | Dinner slot already has D2 | "Dinner planned"; Show options anyway gives the list worked out without D2 (DIN-1) |
++
++DIN-a check: D4 top-up grams = min(15 g gap ÷ 14 × 100 = 107, 58 kcal ÷ 81 × 100 = 71.6) = 71.6, rounded down to 70 g. DIN-b check: D1 top-up = min(107, 200.6, 2.5 g carbs left ÷ 4 × 100 = 62.5) = 62.5, rounded down to 60 g.
++
++New examples for the rules added here:
++
++| Case | Situation | Expected |
++| --- | --- | --- |
++| DIN-f | As DIN-a, top-ups T1 and T2 | D4's top-up is T1 70 g; its alternative is T2: min(15 ÷ 9 × 100 = 166.7, 58 ÷ 70 × 100 = 82.9) = 82.9, rounded down to 80 g (56 kcal, 7 g P). **Other top-up** shows T2, a second press T1 again |
++| DIN-g | Balanced, 260 kcal and 0 g protein left; the smallest dinner portion is 280 kcal | No dinner fits; top-ups need 0 g to close the gap, so none reaches 50 g: `NOTHING_FITS` |
++| DIN-h | Lunch slot has 2 entries, one eaten, it is 16:30, card time 18:00 | No card. At 18:00 the card shows. With both lunch entries eaten at 16:30 the card shows at once |
++| DIN-i | Dinner slot has an entry | No Today card, whatever the time |
++
++## API
++
++`GET /api/meals/days/{date}/dinner-suggestion` (logged in; `date` inside the DAY-3 window, 7 days back to 7 days ahead, as suggestions, else 422 `MEAL_INVALID` with `DATE_OUT_OF_RANGE`). Written into `contract/openapi.yaml` before the controller.
++
++```json
++{
++  "status": "SUGGESTIONS",
++  "dinnerPlanned": false,
++  "lowCarb": true,
++  "left": { "kcal": 650, "proteinG": 75, "carbsG": 25 },
++  "dinners": [
++    {
++      "kind": "RECIPE", "id": "d1", "nameSr": "…", "nameEn": "…", "servings": 1.25,
++      "nutrients": { "kcal": 487.5, "proteinG": 60, "fatG": 17.5, "carbsG": 22.5, "fiberG": 0 },
++      "carbsOver": 0,
++      "topUps": [ { "foodId": "cottage-cheese", "nameSr": "Posni sir", "nameEn": "…", "grams": 60, "nutrients": { … } } ]
++    }
++  ],
++  "light": []
++}
++```
++
++- `status` is `SUGGESTIONS` (with `dinners`), `LIGHT` (DIN-7: with `light`, the top-up foods alone), `AT_TARGET` or `NOTHING_FITS` (both lists empty).
++- `topUps` is the top-up and its alternatives in order (DIN-6a), empty when there is none.
++- `kind` is `RECIPE` or `MY_MEAL`, and top-ups are added as `FOOD` in grams, the values the add entry call takes, so **Add** uses the existing `POST /api/meals/days/{date}/entries` (twice when there is a top-up). No new write endpoint.
++
++## Tests and E2E
++
++- Domain: one test per DIN rule and per worked example DIN-a to DIN-i (DIN-h and DIN-i in the web tests), with the sample foods above.
++- Application and REST: the endpoint with a real user, filters and a dinner slot entry (DIN-1, DIN-e), and the 422 for a date outside the DAY-3 window.
++- Web: the Today card rules (DIN-10a, DIN-h, DIN-i, offline), the card time setting (DIN-10b), the screen (DIN-10c), Add with and without a top-up (DIN-9), Other top-up (DIN-6a), in English and Serbian. Accessibility as earlier screens (labels on Add buttons, 44 px targets).
++- **E2E-19** Playwright: a low-carb user plans breakfast and logs lunch as eaten (50 g olive oil, so the protein gap is large on any day), opens Today, sees the dinner card, opens the Dinner suggestion screen, adds a dinner with its top-up, and sees two dinner entries and the kcal left update on Meals. Written so it passes on any weekday (training or rest day) and at any time of day, after the weekday CI failures fixed on 12 Dec 2026.
++
++## Decisions for Petar
++
++1. **Where the card time is saved.**
++   - **A. On this phone (recommended).** Like language and theme. No database change, so V8 stays with AI logging and nothing is renumbered. If you use two phones, you set it on each.
++   - B. In your account. Works on every device, but needs a migration: M9 would take V8 and AI logging, kettlebell and trainer move to V9 to V12 in their specs.
++2. **The protein top-up.**
++   - **A. Best one plus Other top-up to swap between the best 3 (recommended).** For you the first is usually canned tuna; one tap gives posni sir or ćureća šunka.
++   - B. Only the best one, as the plan says.
++3. **Top-up foods (DIN-6b):** posni sir, zrnasti sir 1%, grčki jogurt posni, ćureća šunka, tunjevina u vodi, jaje. Add or remove any? (Recommended: as listed. Belance (egg white) and the protein powder are left out because they are not things you put next to a dinner.)
+diff --git a/web/e2e/accessibility.e2e.ts b/web/e2e/accessibility.e2e.ts
+index 311fddd..0d5e70d 100644
+--- a/web/e2e/accessibility.e2e.ts
++++ b/web/e2e/accessibility.e2e.ts
+@@ -57,6 +57,11 @@ for (const theme of THEMES) {
+     await expect(page.getByRole('dialog', { name: 'Log other food' })).toBeVisible();
+     await expectNoViolations(page, 'Meals with a sheet open');
+     await page.keyboard.press('Escape');
++    await page.getByRole('tab', { name: 'Dinner' }).click();
++    await page.getByRole('button', { name: 'Dinner suggestion' }).click();
++    await expect(page.getByRole('region', { name: 'Left for dinner' })).toBeVisible();
++    await expectNoViolations(page, 'Dinner suggestion');
++    await page.getByRole('button', { name: 'Back', exact: true }).click();
+ 
+     await openTab(page, 'Progress');
+     await expectNoViolations(page, 'Progress');
+diff --git a/web/e2e/dinner.e2e.ts b/web/e2e/dinner.e2e.ts
+new file mode 100644
+index 0000000..ee80f2c
+--- /dev/null
++++ b/web/e2e/dinner.e2e.ts
+@@ -0,0 +1,74 @@
++import { expect, test, type Page } from '@playwright/test';
++import { answerBody, answerGoal, answerTraining, createPlanAndSeeToday, next, signUp, uniqueEmail } from './journey';
++
++/** A low-carb CAL-A person with four meals a day. */
++async function onboardLowCarb(page: Page, email: string) {
++  await signUp(page, email);
++  await answerBody(page);
++  await answerGoal(page);
++  await answerTraining(page);
++  await page.getByLabel(/^Low carb/).check();
++  await next(page, 5);
++  await page.getByLabel('I have read and accept this').check();
++  await next(page, 6);
++  await createPlanAndSeeToday(page);
++}
++
++async function openMeals(page: Page) {
++  await page.getByRole('button', { name: 'Meals', exact: true }).click();
++  await expect(page.getByRole('region', { name: 'Calories left' })).toBeVisible();
++}
++
++async function planFirstBreakfast(page: Page) {
++  await page.getByRole('tab', { name: 'Breakfast' }).click();
++  await page.getByRole('button', { name: /^Add .* to breakfast$/ }).first().click();
++  await expect(page.getByRole('list', { name: 'In this meal' }).getByRole('listitem')).toHaveCount(1);
++}
++
++/**
++ * A lunch of 50 g olive oil, logged as eaten (442 kcal, no protein, no carbs): it leaves a large protein gap whatever
++ * the day kind, so the suggested dinners come with a protein top-up (DIN-6).
++ */
++async function eatOliveOilForLunch(page: Page) {
++  await page.getByRole('tab', { name: 'Lunch' }).click();
++  await page.getByRole('button', { name: 'Log other food' }).click();
++  const sheet = page.getByRole('dialog', { name: 'Log other food' });
++  await sheet.getByLabel('Find a food').fill('olive');
++  await sheet.getByRole('button', { name: /^Olive oil/ }).click();
++  await sheet.getByLabel('Amount').fill('50');
++  await sheet.getByRole('button', { name: 'Add as eaten' }).click();
++  await expect(sheet).toBeHidden();
++}
++
++function kcalLeft(page: Page) {
++  return page.getByRole('region', { name: 'Calories left' }).locator('span').first().innerText();
++}
++
++/**
++ * E2E-19: works on any weekday, so the day can be a training or a rest day (weekday-dependent CI failures, 12 Dec 2026).
++ * Lunch is logged as eaten, so the Today card shows at any time of day (DIN-10a).
++ */
++test('E2E-19: a low-carb user with breakfast planned and lunch eaten adds a suggested dinner with its top-up from Today', async ({ page }) => {
++  await onboardLowCarb(page, uniqueEmail('dinner'));
++  await openMeals(page);
++  await planFirstBreakfast(page);
++  await eatOliveOilForLunch(page);
++  await expect(page.getByRole('list', { name: 'In this meal' }).getByRole('listitem')).toHaveCount(1);
++  const before = await kcalLeft(page);
++
++  await page.getByRole('button', { name: 'Today', exact: true }).click();
++  const card = page.getByRole('region', { name: 'Dinner suggestion' });
++  await expect(card).toBeVisible();
++  await card.getByRole('button', { name: 'See more dinners' }).click();
++
++  await expect(page.getByRole('heading', { level: 1, name: 'Dinner suggestion' })).toBeVisible();
++  await expect(page.getByRole('region', { name: 'Left for dinner' }).getByText('carbs (low carb)')).toBeVisible();
++  const withTopUp = page.getByRole('list', { name: 'Dinners' }).getByRole('listitem').filter({ hasText: /With \d+ g / }).first();
++  await withTopUp.getByRole('button', { name: /^Add .* to dinner$/ }).click();
++  await expect(page.getByText('Dinner planned. You can still change it on Meals.')).toBeVisible();
++
++  await page.getByRole('button', { name: 'See all dinners' }).click();
++  await expect(page.getByRole('tab', { name: 'Dinner' })).toHaveAttribute('aria-selected', 'true');
++  await expect(page.getByRole('list', { name: 'In this meal' }).getByRole('listitem')).toHaveCount(2);
++  expect(await kcalLeft(page)).not.toBe(before);
++});
+diff --git a/web/src/api/apiClient.ts b/web/src/api/apiClient.ts
+index decc86d..105077c 100644
+--- a/web/src/api/apiClient.ts
++++ b/web/src/api/apiClient.ts
+@@ -11,6 +11,7 @@ import type {
+ } from './gymTypes';
+ import type {
+   DayKind,
++  DinnerSuggestion,
+   EntryChange,
+   EntryRequest,
+   Food,
+@@ -83,6 +84,7 @@ export interface PftApi {
+   getRecipe(recipeId: string): Promise<Recipe>;
+   getMealDay(date: string): Promise<MealDay>;
+   getMealSuggestions(date: string, mealType: MealType): Promise<MealSuggestions>;
++  getDinnerSuggestion(date: string): Promise<DinnerSuggestion>;
+   addFoodEntry(date: string, entry: EntryRequest): Promise<FoodEntry>;
+   changeFoodEntry(entryId: string, change: EntryChange): Promise<FoodEntry>;
+   deleteFoodEntry(entryId: string): Promise<void>;
+@@ -245,6 +247,7 @@ export function createApiClient(fetcher: typeof fetch = fetch.bind(globalThis)):
+     getRecipe: (recipeId) => send('GET', `/api/recipes/${encodeURIComponent(recipeId)}`),
+     getMealDay: (date) => send('GET', `/api/meals/days/${date}`),
+     getMealSuggestions: (date, mealType) => send('GET', withQuery(`/api/meals/days/${date}/suggestions`, { mealType })),
++    getDinnerSuggestion: (date) => send('GET', `/api/meals/days/${date}/dinner-suggestion`),
+     addFoodEntry: (date, entry) => send('POST', `/api/meals/days/${date}/entries`, entry),
+     changeFoodEntry: (entryId, change) => send('PUT', `/api/meals/entries/${entryId}`, change),
+     deleteFoodEntry: (entryId) => send('DELETE', `/api/meals/entries/${entryId}`),
+diff --git a/web/src/api/mealTypes.ts b/web/src/api/mealTypes.ts
+index 0ad291f..0eac61e 100644
+--- a/web/src/api/mealTypes.ts
++++ b/web/src/api/mealTypes.ts
+@@ -175,3 +175,41 @@ export interface MealTemplate {
+   dayKind: DayKind;
+   entries: TemplateEntry[];
+ }
++
++/** DIN-4, DIN-7, DIN-7a, DIN-8 (docs/specs/dinner-helper.md). */
++export type DinnerStatus = 'SUGGESTIONS' | 'LIGHT' | 'AT_TARGET' | 'NOTHING_FITS';
++
++/** DIN-1: today's targets minus every entry outside the dinner slot, rounded to 0.1. Can be below zero. */
++export interface LeftForDinner {
++  kcal: number;
++  proteinG: number;
++  carbsG: number;
++}
++
++/** DIN-6: a protein top-up food, added with kind FOOD in grams. */
++export interface TopUp extends Named {
++  foodId: string;
++  grams: number;
++  nutrients: Nutrients;
++}
++
++/** DIN-3 to DIN-6a: a dinner at its portion; topUps are the top-up and its alternatives, best first. */
++export interface SuggestedDinner extends Named {
++  kind: 'RECIPE' | 'MY_MEAL';
++  id: string;
++  servings: number;
++  nutrients: Nutrients;
++  carbsOver: number;
++  topUps: TopUp[];
++}
++
++export interface DinnerSuggestion {
++  status: DinnerStatus;
++  /** DIN-9: the dinner slot already has an entry. */
++  dinnerPlanned: boolean;
++  lowCarb: boolean;
++  left: LeftForDinner;
++  dinners: SuggestedDinner[];
++  /** DIN-7: top-up foods alone, when status is LIGHT. */
++  light: TopUp[];
++}
+diff --git a/web/src/api/mealsClient.test.ts b/web/src/api/mealsClient.test.ts
+index dab725a..ffe6f92 100644
+--- a/web/src/api/mealsClient.test.ts
++++ b/web/src/api/mealsClient.test.ts
+@@ -30,11 +30,13 @@ describe('API-2: meals calls follow the contract paths', () => {
+     await api.getRecipe('tuna-bean-salad');
+     await api.getMealDay('2026-12-01');
+     await api.getMealSuggestions('2026-12-01', 'LUNCH');
++    await api.getDinnerSuggestion('2026-12-01');
+ 
+     expect(calls.map((call) => call.path)).toEqual([
+       '/api/recipes/tuna-bean-salad',
+       '/api/meals/days/2026-12-01',
+       '/api/meals/days/2026-12-01/suggestions?mealType=LUNCH',
++      '/api/meals/days/2026-12-01/dinner-suggestion',
+     ]);
+   });
+ 
+diff --git a/web/src/app/Home.test.tsx b/web/src/app/Home.test.tsx
+index 27ba075..8e059fc 100644
+--- a/web/src/app/Home.test.tsx
++++ b/web/src/app/Home.test.tsx
+@@ -1,6 +1,7 @@
+ import { screen, waitFor, within } from '@testing-library/react';
+ import userEvent from '@testing-library/user-event';
+ import { ApiError } from '../api/ApiError';
++import { entry, mealDay } from '../meals/mealsFixtures';
+ import { fakeApi } from '../test/fakeApi';
+ import { renderWithI18n } from '../test/renderWithI18n';
+ import { startOwn } from '../workout/draft';
+@@ -61,6 +62,27 @@ describe('Home', () => {
+     expect(await screen.findByRole('tab', { name: 'Dinner' })).toHaveAttribute('aria-selected', 'true');
+   });
+ 
++  it('DIN-10c: See more dinners on the Today card opens the Dinner suggestion, and Back returns to Today', async () => {
++    const lunchEaten = (date: string) => mealDay({ date, today: date, entries: [entry({ id: 'l1', mealType: 'LUNCH', eaten: true })] });
++    setUp(fakeApi({ getMealDay: vi.fn(async (date: string) => lunchEaten(date)) }));
++
++    await userEvent.click(await screen.findByRole('button', { name: 'See more dinners' }));
++    expect(await screen.findByRole('heading', { level: 1, name: 'Dinner suggestion' })).toBeInTheDocument();
++    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
++
++    expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeInTheDocument();
++  });
++
++  it('DIN-10c: See all dinners goes to the Meals dinner tab', async () => {
++    const lunchEaten = (date: string) => mealDay({ date, today: date, entries: [entry({ id: 'l1', mealType: 'LUNCH', eaten: true })] });
++    setUp(fakeApi({ getMealDay: vi.fn(async (date: string) => lunchEaten(date)) }));
++
++    await userEvent.click(await screen.findByRole('button', { name: 'See more dinners' }));
++    await userEvent.click(await screen.findByRole('button', { name: 'See all dinners' }));
++
++    expect(await screen.findByRole('tab', { name: 'Dinner' })).toHaveAttribute('aria-selected', 'true');
++  });
++
+   it('HOME-01h: Profile starts with your targets', async () => {
+     setUp();
+ 
+diff --git a/web/src/app/Home.tsx b/web/src/app/Home.tsx
+index 4262d41..21e4221 100644
+--- a/web/src/app/Home.tsx
++++ b/web/src/app/Home.tsx
+@@ -43,6 +43,7 @@ export function Home({ api, email, disclaimerVersion, workoutStore, onLogOut, on
+   const { i18n } = useTranslation();
+   const [tab, setTab] = useState<Tab>('today');
+   const [mealSlot, setMealSlot] = useState<MealType>();
++  const [dinnerFromToday, setDinnerFromToday] = useState(false);
+   const [open, setOpen] = useState<WorkoutDraft>();
+   const screenRef = useScreenFocus(tab);
+   const sync = useMemo(() => new WorkoutSync(workoutStore, api.saveWorkout, email), [workoutStore, api, email]);
+@@ -54,12 +55,18 @@ export function Home({ api, email, disclaimerVersion, workoutStore, onLogOut, on
+   const loadWeek = useCallback((date?: string) => api.getWeekPlan(date), [api]);
+   const openTab = (next: Tab) => {
+     setMealSlot(undefined);
++    setDinnerFromToday(false);
+     setTab(next);
+   };
+   const openMeals = (slot?: MealType) => {
+     setMealSlot(slot);
+     setTab('meals');
+   };
++  /** DIN-10c: the Dinner suggestion over Meals, with Back to Today. */
++  const openDinner = () => {
++    openMeals('DINNER');
++    setDinnerFromToday(true);
++  };
+   const kept = (id: string) => snapshot.workouts.find((workout) => workout.draft.id === id)?.draft;
+ 
+   function start(day: PlanDay, deload: boolean) {
+@@ -108,11 +115,15 @@ export function Home({ api, email, disclaimerVersion, workoutStore, onLogOut, on
+             progressApi={api}
+             loadMealDay={api.getMealDay}
+             onOpenMeals={openMeals}
++            dinnerApi={api}
++            onOpenDinner={openDinner}
+             {...workoutActions}
+           />
+         )}
+         {tab === 'plan' && <PlanScreen loadWeek={loadWeek} moveTrainingDays={api.moveTrainingDays} today={belgradeToday()} {...workoutActions} />}
+-        {tab === 'meals' && <MealsScreen api={api} today={belgradeToday()} initialSlot={mealSlot} />}
++        {tab === 'meals' && (
++          <MealsScreen api={api} today={belgradeToday()} initialSlot={mealSlot} openDinner={dinnerFromToday} onDinnerBack={() => openTab('today')} />
++        )}
+         {tab === 'progress' && <ProgressScreen api={api} />}
+         {tab === 'profile' && <ProfileScreen api={api} email={email} disclaimerVersion={disclaimerVersion} onLogOut={onLogOut} onDeleted={onDeleted} />}
+         </Suspense>
+diff --git a/web/src/dinner/DinnerCard.test.tsx b/web/src/dinner/DinnerCard.test.tsx
+new file mode 100644
+index 0000000..afa4ad7
+--- /dev/null
++++ b/web/src/dinner/DinnerCard.test.tsx
+@@ -0,0 +1,68 @@
++import { screen, within } from '@testing-library/react';
++import userEvent from '@testing-library/user-event';
++import { fakeApi } from '../test/fakeApi';
++import { renderWithI18n } from '../test/renderWithI18n';
++import { DinnerCard } from './DinnerCard';
++import { dinnerSuggestion, topUp } from './dinnerFixtures';
++
++function setUp(overrides: Parameters<typeof fakeApi>[0] = {}) {
++  const api = fakeApi(overrides);
++  const onOpen = vi.fn();
++  const onAdded = vi.fn();
++  const view = renderWithI18n(<DinnerCard api={api} date="2026-12-01" onOpen={onOpen} onAdded={onAdded} />);
++  return { api, onOpen, onAdded, view };
++}
++
++describe('DinnerCard', () => {
++  it('DIN-10a: shows what is left and the best dinner with its top-up', async () => {
++    setUp();
++
++    const card = await screen.findByRole('region', { name: 'Dinner suggestion' });
++    expect(within(card).getByText('650 kcal and 75 g protein left')).toBeInTheDocument();
++    expect(within(card).getByRole('heading', { name: 'Grilled turkey with vegetables' })).toBeInTheDocument();
++    expect(within(card).getByText('With 70 g Canned tuna in water: 60 kcal, 14 g protein')).toBeInTheDocument();
++    expect(within(card).queryByText('Cauliflower, cheese and egg bake')).not.toBeInTheDocument();
++  });
++
++  it('DIN-9: Add plans the best dinner and its top-up', async () => {
++    const user = userEvent.setup();
++    const { api, onAdded } = setUp();
++
++    await user.click(await screen.findByRole('button', { name: 'Add Grilled turkey with vegetables to dinner' }));
++
++    expect(api.addFoodEntry).toHaveBeenCalledTimes(2);
++    expect(onAdded).toHaveBeenCalled();
++  });
++
++  it('DIN-10c: See more dinners opens the Dinner suggestion screen', async () => {
++    const user = userEvent.setup();
++    const { onOpen } = setUp();
++
++    await user.click(await screen.findByRole('button', { name: 'See more dinners' }));
++    expect(onOpen).toHaveBeenCalled();
++  });
++
++  it('DIN-7: for a light dinner it shows the first top-up food', async () => {
++    setUp({ getDinnerSuggestion: vi.fn(async () => dinnerSuggestion({ status: 'LIGHT', dinners: [], light: [topUp({ grams: 210 })] })) });
++
++    expect(await screen.findByRole('heading', { name: 'Low-fat cottage cheese' })).toBeInTheDocument();
++    expect(screen.getByText('210 g')).toBeInTheDocument();
++  });
++
++  it.each(['AT_TARGET', 'NOTHING_FITS'] as const)('DIN-10a: with %s the card is not shown', async (status) => {
++    const load = vi.fn(async () => dinnerSuggestion({ status, dinners: [] }));
++    setUp({ getDinnerSuggestion: load });
++
++    await vi.waitFor(() => expect(load).toHaveBeenCalled());
++    await Promise.resolve();
++    expect(screen.queryByRole('region', { name: 'Dinner suggestion' })).not.toBeInTheDocument();
++  });
++
++  it('DIN-10a: a failed load shows nothing, so Today stays calm', async () => {
++    const load = vi.fn(async () => Promise.reject(new Error('down')));
++    setUp({ getDinnerSuggestion: load });
++
++    await vi.waitFor(() => expect(load).toHaveBeenCalled());
++    expect(screen.queryByRole('region', { name: 'Dinner suggestion' })).not.toBeInTheDocument();
++  });
++});
+diff --git a/web/src/dinner/DinnerCard.tsx b/web/src/dinner/DinnerCard.tsx
+new file mode 100644
+index 0000000..082a005
+--- /dev/null
++++ b/web/src/dinner/DinnerCard.tsx
+@@ -0,0 +1,57 @@
++import { useTranslation } from 'react-i18next';
++import type { DinnerSuggestion } from '../api/mealTypes';
++import { useLoaded } from '../today/useLoaded';
++import { formatNumber } from '../ui/numbers';
++import type { DinnerApi } from './dinnerApi';
++import { DinnerOption, LightOption } from './DinnerOption';
++import { useDinnerAdding } from './useDinnerAdding';
++
++interface DinnerCardProps {
++  api: DinnerApi;
++  date: string;
++  /** DIN-10c: See more dinners. */
++  onOpen: () => void;
++  /** DIN-9: the dinner was planned, so Today loads its meals again. */
++  onAdded: () => void;
++}
++
++/**
++ * DIN-10a: the short form of the Dinner suggestion on Today: what is left and the best dinner with Add. It shows only
++ * when it has something to offer; while loading or after a failure it stays away, as it is a nice-to-have.
++ */
++export function DinnerCard({ api, date, onOpen, onAdded }: DinnerCardProps) {
++  const { t, i18n } = useTranslation();
++  const loaded = useLoaded(() => api.getDinnerSuggestion(date), [api, date]);
++  const adding = useDinnerAdding(api, date, onAdded);
++  if (loaded.state.status !== 'ready' || !hasOffer(loaded.state.value)) {
++    return null;
++  }
++  const { left, dinners, light } = loaded.state.value;
++  const whole = (value: number) => formatNumber(Math.max(0, value), i18n.language, 0);
++  const firstDinner = dinners[0];
++  const firstLight = light[0];
++  return (
++    <section aria-labelledby="dinner-card-title" className="flex flex-col gap-3 rounded-card bg-surface-2 p-4">
++      <div className="flex flex-col">
++        <h2 id="dinner-card-title" className="font-display text-lg font-bold">
++          {t('dinner.title')}
++        </h2>
++        <span className="text-sm text-muted">{t('dinner.card.left', { kcal: whole(left.kcal), protein: whole(left.proteinG) })}</span>
++      </div>
++      <ul className="flex flex-col">
++        {firstDinner && <DinnerOption dinner={firstDinner} adding={adding} />}
++        {!firstDinner && firstLight && <LightOption food={firstLight} adding={adding} />}
++      </ul>
++      {adding.failed && <p className="text-sm font-semibold text-link">{t('dinner.addFailed')}</p>}
++      <button type="button" onClick={onOpen} className="min-h-11 self-start text-sm font-semibold text-link">
++        {t('dinner.card.more')}
++      </button>
++    </section>
++  );
++}
++
++/** DIN-10a: the card is for suggestions and light dinners, while the dinner slot is empty. */
++function hasOffer(suggestion: DinnerSuggestion): boolean {
++  const offers = suggestion.status === 'SUGGESTIONS' || suggestion.status === 'LIGHT';
++  return offers && !suggestion.dinnerPlanned;
++}
+diff --git a/web/src/dinner/DinnerOption.tsx b/web/src/dinner/DinnerOption.tsx
+new file mode 100644
+index 0000000..ea4645b
+--- /dev/null
++++ b/web/src/dinner/DinnerOption.tsx
+@@ -0,0 +1,103 @@
++import { useState, type ReactNode } from 'react';
++import { useTranslation } from 'react-i18next';
++import type { Named, Nutrients, SuggestedDinner, TopUp } from '../api/mealTypes';
++import { MacroLine } from '../meals/MacroLine';
++import { localName } from '../meals/mealsText';
++import { formatNumber } from '../ui/numbers';
++import { dinnerEntries, topUpEntry, type DinnerAdding } from './useDinnerAdding';
++
++/** DIN-3 to DIN-6a: one suggested dinner with its portion, carbs over, top-up and Other top-up. */
++export function DinnerOption({ dinner, adding }: { dinner: SuggestedDinner; adding: DinnerAdding }) {
++  const { t, i18n } = useTranslation();
++  const [topUpIndex, setTopUpIndex] = useState(0);
++  const topUp = dinner.topUps[topUpIndex];
++  const whole = (value: number) => formatNumber(value, i18n.language, 0);
++  return (
++    <OptionCard
++      item={dinner}
++      portion={t('meals.servings', { value: formatNumber(dinner.servings, i18n.language, 2) })}
++      nutrients={dinner.nutrients}
++      added={adding.addedKey === dinner.id}
++      disabled={adding.busy}
++      onAdd={() => adding.add(dinner.id, dinnerEntries(dinner, topUp))}
++      tag={dinner.carbsOver > 0 ? t('dinner.carbsOver', { grams: whole(dinner.carbsOver) }) : undefined}
++    >
++      {topUp && (
++        <div className="flex items-center gap-2.5 rounded-control bg-tint px-2.5 py-2 text-[13px]">
++          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true" className="flex-none text-link">
++            <path d="M12 5v14M5 12h14" />
++          </svg>
++          <span className="flex-1">
++            {t('dinner.topUp', {
++              grams: whole(topUp.grams),
++              name: localName(topUp, i18n.language),
++              kcal: whole(topUp.nutrients.kcal),
++              protein: whole(topUp.nutrients.proteinG),
++            })}
++          </span>
++          {dinner.topUps.length > 1 && (
++            <button type="button" onClick={() => setTopUpIndex((topUpIndex + 1) % dinner.topUps.length)} className="min-h-11 shrink-0 px-1 text-[13px] font-semibold text-link">
++              {t('dinner.otherTopUp')}
++            </button>
++          )}
++        </div>
++      )}
++    </OptionCard>
++  );
++}
++
++/** DIN-7: a top-up food alone, for a light dinner. */
++export function LightOption({ food, adding }: { food: TopUp; adding: DinnerAdding }) {
++  const { t, i18n } = useTranslation();
++  return (
++    <OptionCard
++      item={food}
++      portion={t('dinner.grams', { grams: formatNumber(food.grams, i18n.language, 0) })}
++      nutrients={food.nutrients}
++      added={adding.addedKey === food.foodId}
++      disabled={adding.busy}
++      onAdd={() => adding.add(food.foodId, [topUpEntry(food)])}
++    />
++  );
++}
++
++interface OptionCardProps {
++  item: Named;
++  portion: string;
++  nutrients: Nutrients;
++  added: boolean;
++  disabled: boolean;
++  onAdd: () => void;
++  tag?: string;
++  children?: ReactNode;
++}
++
++/** The mock-up's dinner card: portion, name, values and Add, with the top-up line under it. */
++function OptionCard({ item, portion, nutrients, added, disabled, onAdd, tag, children }: OptionCardProps) {
++  const { t, i18n } = useTranslation();
++  const name = localName(item, i18n.language);
++  return (
++    <li className={`flex flex-col gap-2.5 rounded-card border-2 bg-surface px-4 py-3.5 ${added ? 'border-good' : 'border-transparent'}`}>
++      <div className="flex items-start gap-3">
++        <div className="flex min-w-0 flex-1 flex-col gap-1">
++          <span className="flex flex-wrap items-center gap-2 text-xs font-semibold text-muted">
++            {portion}
++            {tag && <span className="text-carbs">{tag}</span>}
++          </span>
++          <h2 className="text-base leading-snug font-semibold">{name}</h2>
++          <MacroLine nutrients={nutrients} />
++        </div>
++        <button
++          type="button"
++          aria-label={t('dinner.addLabel', { name })}
++          disabled={disabled || added}
++          onClick={onAdd}
++          className={`min-h-11 shrink-0 rounded-pill px-4 text-sm font-semibold disabled:cursor-default ${added ? 'bg-good text-surface' : 'bg-accent text-accent-ink disabled:opacity-60'}`}
++        >
++          {added ? t('dinner.added') : t('dinner.add')}
++        </button>
++      </div>
++      {children}
++    </li>
++  );
++}
+diff --git a/web/src/dinner/DinnerSuggestionScreen.test.tsx b/web/src/dinner/DinnerSuggestionScreen.test.tsx
+new file mode 100644
+index 0000000..2d5a90f
+--- /dev/null
++++ b/web/src/dinner/DinnerSuggestionScreen.test.tsx
+@@ -0,0 +1,161 @@
++import { screen, within } from '@testing-library/react';
++import userEvent from '@testing-library/user-event';
++import { fakeApi } from '../test/fakeApi';
++import { renderWithI18n } from '../test/renderWithI18n';
++import { DinnerSuggestionScreen } from './DinnerSuggestionScreen';
++import { dinnerSuggestion, suggestedDinner, topUp } from './dinnerFixtures';
++
++function setUp(overrides: Parameters<typeof fakeApi>[0] = {}, language: 'en' | 'sr-Latn' = 'en') {
++  const api = fakeApi(overrides);
++  const onBack = vi.fn();
++  const onSeeAll = vi.fn();
++  const onAdded = vi.fn();
++  renderWithI18n(<DinnerSuggestionScreen api={api} date="2026-12-01" onBack={onBack} onSeeAll={onSeeAll} onAdded={onAdded} />, language);
++  return { api, onBack, onSeeAll, onAdded };
++}
++
++const dinnerCards = async () => within(await screen.findByRole('list', { name: 'Dinners' })).getAllByRole('listitem');
++
++describe('DinnerSuggestionScreen', () => {
++  it('DIN-10c: shows what is left for dinner, carbs marked for low carb', async () => {
++    setUp();
++
++    expect(await screen.findByRole('heading', { level: 1, name: 'Dinner suggestion' })).toBeInTheDocument();
++    const left = screen.getByRole('region', { name: 'Left for dinner' });
++    expect(within(left).getByText('650')).toBeInTheDocument();
++    expect(within(left).getByText('75 g')).toBeInTheDocument();
++    expect(within(left).getByText('25 g')).toBeInTheDocument();
++    expect(within(left).getByText('carbs (low carb)')).toBeInTheDocument();
++    expect(screen.getByText('Best 3 for what is left, most protein first.')).toBeInTheDocument();
++  });
++
++  it('DIN-3, DIN-5, DIN-6: each dinner shows its portion, values, carbs over and top-up', async () => {
++    setUp();
++
++    const [first, , third] = await dinnerCards();
++    expect(within(first as HTMLElement).getByText('1.25 × serving')).toBeInTheDocument();
++    expect(within(first as HTMLElement).getByRole('heading', { name: 'Grilled turkey with vegetables' })).toBeInTheDocument();
++    expect(within(first as HTMLElement).getByText('With 70 g Canned tuna in water: 60 kcal, 14 g protein')).toBeInTheDocument();
++    expect(within(third as HTMLElement).getByText('+43 g carbs')).toBeInTheDocument();
++  });
++
++  it('DIN-6a: Other top-up swaps to the next one and back to the first', async () => {
++    const user = userEvent.setup();
++    setUp();
++
++    const [first] = await dinnerCards();
++    await user.click(within(first as HTMLElement).getByRole('button', { name: 'Other top-up' }));
++    expect(within(first as HTMLElement).getByText('With 60 g Low-fat cottage cheese: 42 kcal, 8 g protein')).toBeInTheDocument();
++    await user.click(within(first as HTMLElement).getByRole('button', { name: 'Other top-up' }));
++    expect(within(first as HTMLElement).getByText('With 70 g Canned tuna in water: 60 kcal, 14 g protein')).toBeInTheDocument();
++  });
++
++  it('DIN-6a: a dinner with one top-up has no Other top-up button', async () => {
++    setUp({ getDinnerSuggestion: vi.fn(async () => dinnerSuggestion({ dinners: [suggestedDinner({ topUps: [topUp()] })] })) });
++
++    const [only] = await dinnerCards();
++    expect(within(only as HTMLElement).queryByRole('button', { name: 'Other top-up' })).not.toBeInTheDocument();
++  });
++
++  it('DIN-9: Add plans the dinner at its portion and the shown top-up in grams, both in the dinner slot', async () => {
++    const user = userEvent.setup();
++    const { api, onAdded } = setUp();
++
++    const [first] = await dinnerCards();
++    await user.click(within(first as HTMLElement).getByRole('button', { name: 'Other top-up' }));
++    await user.click(within(first as HTMLElement).getByRole('button', { name: 'Add Grilled turkey with vegetables to dinner' }));
++
++    expect(api.addFoodEntry).toHaveBeenNthCalledWith(1, '2026-12-01', { mealType: 'DINNER', kind: 'RECIPE', refId: 'grilled-turkey-vegetables', amount: 1.25 });
++    expect(api.addFoodEntry).toHaveBeenNthCalledWith(2, '2026-12-01', { mealType: 'DINNER', kind: 'FOOD', refId: 'cottage-cheese', amount: 60 });
++    expect(await screen.findByText('Dinner planned. You can still change it on Meals.')).toBeInTheDocument();
++    expect(within(first as HTMLElement).getByRole('button', { name: 'Add Grilled turkey with vegetables to dinner' })).toHaveTextContent('Added');
++    expect(onAdded).toHaveBeenCalled();
++  });
++
++  it('DIN-9: a dinner without a top-up is added alone', async () => {
++    const user = userEvent.setup();
++    const { api } = setUp();
++
++    const [, second] = await dinnerCards();
++    await user.click(within(second as HTMLElement).getByRole('button', { name: 'Add Cauliflower, cheese and egg bake to dinner' }));
++
++    expect(api.addFoodEntry).toHaveBeenCalledTimes(1);
++  });
++
++  it('DIN-9: when adding fails, it says so and nothing is marked added', async () => {
++    const user = userEvent.setup();
++    setUp({ addFoodEntry: vi.fn(async () => Promise.reject(new Error('offline'))) });
++
++    const [first] = await dinnerCards();
++    await user.click(within(first as HTMLElement).getByRole('button', { name: 'Add Grilled turkey with vegetables to dinner' }));
++
++    expect(await screen.findByText("Couldn't save that. Try again.")).toBeInTheDocument();
++    expect(screen.queryByText('Dinner planned. You can still change it on Meals.')).not.toBeInTheDocument();
++  });
++
++  it('DIN-e: with a dinner planned it says so and shows the options only on request', async () => {
++    const user = userEvent.setup();
++    setUp({ getDinnerSuggestion: vi.fn(async () => dinnerSuggestion({ dinnerPlanned: true })) });
++
++    expect(await screen.findByText('Dinner planned')).toBeInTheDocument();
++    expect(screen.queryByRole('list', { name: 'Dinners' })).not.toBeInTheDocument();
++    await user.click(screen.getByRole('button', { name: 'Show options anyway' }));
++    expect(await dinnerCards()).toHaveLength(3);
++  });
++
++  it('DIN-7: a light dinner lists top-up foods alone, each added in grams', async () => {
++    const user = userEvent.setup();
++    const light = [topUp({ grams: 210 }), topUp({ foodId: 'greek-yogurt', nameSr: 'Grčki jogurt, posni', nameEn: 'Greek yogurt, nonfat', grams: 280 })];
++    const { api } = setUp({
++      getDinnerSuggestion: vi.fn(async () => dinnerSuggestion({ status: 'LIGHT', left: { kcal: 200, proteinG: 30, carbsG: 40 }, dinners: [], light })),
++    });
++
++    expect(await screen.findByText('Less than 250 kcal left, so here is a light dinner.')).toBeInTheDocument();
++    const cards = await dinnerCards();
++    expect(within(cards[1] as HTMLElement).getByText('280 g')).toBeInTheDocument();
++    await user.click(within(cards[1] as HTMLElement).getByRole('button', { name: 'Add Greek yogurt, nonfat to dinner' }));
++    expect(api.addFoodEntry).toHaveBeenCalledWith('2026-12-01', { mealType: 'DINNER', kind: 'FOOD', refId: 'greek-yogurt', amount: 280 });
++  });
++
++  it('DIN-8: at target it says so and suggests nothing', async () => {
++    setUp({ getDinnerSuggestion: vi.fn(async () => dinnerSuggestion({ status: 'AT_TARGET', left: { kcal: -40, proteinG: 0, carbsG: 0 }, dinners: [] })) });
++
++    expect(await screen.findByText("You have reached today's calories.")).toBeInTheDocument();
++    expect(screen.queryByRole('list', { name: 'Dinners' })).not.toBeInTheDocument();
++  });
++
++  it('DIN-7a: when nothing fits it points to all dinners', async () => {
++    const user = userEvent.setup();
++    const { onSeeAll } = setUp({ getDinnerSuggestion: vi.fn(async () => dinnerSuggestion({ status: 'NOTHING_FITS', dinners: [] })) });
++
++    expect(await screen.findByText('No dinner fits what is left today.')).toBeInTheDocument();
++    await user.click(screen.getByRole('button', { name: 'See all dinners' }));
++    expect(onSeeAll).toHaveBeenCalled();
++  });
++
++  it('DIN-10c: Back leaves the screen', async () => {
++    const user = userEvent.setup();
++    const { onBack } = setUp();
++
++    await user.click(await screen.findByRole('button', { name: 'Back' }));
++    expect(onBack).toHaveBeenCalled();
++  });
++
++  it('DIN-10c: a failed load can be tried again', async () => {
++    const user = userEvent.setup();
++    const load = vi.fn().mockRejectedValueOnce(new Error('down')).mockResolvedValue(dinnerSuggestion());
++    setUp({ getDinnerSuggestion: load });
++
++    await user.click(await screen.findByRole('button', { name: 'Try again' }));
++    expect(await dinnerCards()).toHaveLength(3);
++  });
++
++  it('SKL-06: shows the dinner in Serbian', async () => {
++    setUp({}, 'sr-Latn');
++
++    const [first] = within(await screen.findByRole('list', { name: 'Večere' })).getAllByRole('listitem');
++    expect(within(first as HTMLElement).getByRole('heading', { name: 'Ćuretina sa povrćem sa roštilja' })).toBeInTheDocument();
++    expect(screen.getByRole('heading', { level: 1, name: 'Predlog za večeru' })).toBeInTheDocument();
++  });
++});
++
+diff --git a/web/src/dinner/DinnerSuggestionScreen.tsx b/web/src/dinner/DinnerSuggestionScreen.tsx
+new file mode 100644
+index 0000000..88b7ebe
+--- /dev/null
++++ b/web/src/dinner/DinnerSuggestionScreen.tsx
+@@ -0,0 +1,137 @@
++import { useState } from 'react';
++import { useTranslation } from 'react-i18next';
++import type { DinnerSuggestion, LeftForDinner } from '../api/mealTypes';
++import { LoadedCard } from '../today/LoadedCard';
++import { useLoaded } from '../today/useLoaded';
++import { formatNumber } from '../ui/numbers';
++import { dayLabel } from '../workout/gymText';
++import type { DinnerApi } from './dinnerApi';
++import { DinnerOption, LightOption } from './DinnerOption';
++import { useDinnerAdding, type DinnerAdding } from './useDinnerAdding';
++
++interface DinnerSuggestionScreenProps {
++  api: DinnerApi;
++  date: string;
++  onBack: () => void;
++  /** DIN-10c: See all dinners opens the Meals dinner tab. */
++  onSeeAll: () => void;
++  /** DIN-9: a dinner was planned, so the day's totals change. */
++  onAdded: () => void;
++}
++
++/** DIN-10c: what is left for dinner and up to 3 dinners, as in the approved mock-up "Dinner suggestion". */
++export function DinnerSuggestionScreen({ api, date, onBack, onSeeAll, onAdded }: DinnerSuggestionScreenProps) {
++  const { t, i18n } = useTranslation();
++  const loaded = useLoaded(() => api.getDinnerSuggestion(date), [api, date]);
++  const adding = useDinnerAdding(api, date, onAdded);
++
++  return (
++    <section className="flex flex-col gap-4" aria-labelledby="dinner-title">
++      <div className="flex items-center gap-3">
++        <button type="button" onClick={onBack} aria-label={t('common.back')} className="flex size-11 flex-none items-center justify-center rounded-pill border border-line bg-surface">
++          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
++            <path d="M15 18l-6-6 6-6" />
++          </svg>
++        </button>
++        <div className="flex flex-col">
++          <h1 id="dinner-title" tabIndex={-1} className="font-display text-2xl leading-tight font-bold tracking-tight focus:outline-none">
++            {t('dinner.title')}
++          </h1>
++          <span className="text-[13px] text-muted">{dayLabel(date, i18n.language)}</span>
++        </div>
++      </div>
++      <LoadedCard loaded={loaded.state} onRetry={loaded.retry} skeletonClass="h-72">
++        {(suggestion) => <DinnerBody suggestion={suggestion} adding={adding} />}
++      </LoadedCard>
++      <div aria-live="polite" className="text-center text-sm font-semibold">
++        {adding.addedKey && <p className="text-good">{t('dinner.addedNote')}</p>}
++        {adding.failed && <p className="text-link">{t('dinner.addFailed')}</p>}
++      </div>
++      <button type="button" onClick={onSeeAll} className="min-h-13 rounded-pill border border-line bg-surface text-[15px] font-semibold">
++        {t('dinner.seeAll')}
++      </button>
++    </section>
++  );
++}
++
++function DinnerBody({ suggestion, adding }: { suggestion: DinnerSuggestion; adding: DinnerAdding }) {
++  const { t } = useTranslation();
++  const [showAnyway, setShowAnyway] = useState(false);
++  const hidden = suggestion.dinnerPlanned && !showAnyway && adding.addedKey === undefined;
++  return (
++    <>
++      <LeftBox left={suggestion.left} lowCarb={suggestion.lowCarb} />
++      {hidden ? (
++        <div className="flex flex-wrap items-center justify-between gap-2 rounded-card bg-surface px-4 py-3">
++          <span className="font-semibold">{t('dinner.planned')}</span>
++          <button type="button" onClick={() => setShowAnyway(true)} className="min-h-11 text-sm font-semibold text-link">
++            {t('dinner.showAnyway')}
++          </button>
++        </div>
++      ) : (
++        <Options suggestion={suggestion} adding={adding} />
++      )}
++    </>
++  );
++}
++
++/** DIN-4, DIN-7, DIN-7a, DIN-8. */
++function Options({ suggestion, adding }: { suggestion: DinnerSuggestion; adding: DinnerAdding }) {
++  const { t } = useTranslation();
++  switch (suggestion.status) {
++    case 'AT_TARGET':
++      return <Note text={t('dinner.atTarget')} />;
++    case 'NOTHING_FITS':
++      return <Note text={t('dinner.nothingFits')} />;
++    case 'LIGHT':
++      return (
++        <>
++          <Note text={t('dinner.light')} />
++          <ul aria-label={t('dinner.listLabel')} className="flex flex-col gap-3">
++            {suggestion.light.map((food) => (
++              <LightOption key={food.foodId} food={food} adding={adding} />
++            ))}
++          </ul>
++        </>
++      );
++    case 'SUGGESTIONS':
++      return (
++        <>
++          <p className="text-[13px] text-muted">{t('dinner.bestThree')}</p>
++          <ul aria-label={t('dinner.listLabel')} className="flex flex-col gap-3">
++            {suggestion.dinners.map((dinner) => (
++              <DinnerOption key={dinner.id} dinner={dinner} adding={adding} />
++            ))}
++          </ul>
++        </>
++      );
++  }
++}
++
++function Note({ text }: { text: string }) {
++  return <p className="rounded-card bg-tint px-4 py-3 text-sm font-semibold">{text}</p>;
++}
++
++/** DIN-1: the dark box of the mock-up with kcal, protein and carbs left. */
++function LeftBox({ left, lowCarb }: { left: LeftForDinner; lowCarb: boolean }) {
++  const { t, i18n } = useTranslation();
++  const whole = (value: number) => formatNumber(Math.max(0, value), i18n.language, 0);
++  const values = [
++    { value: whole(left.kcal), label: t('dinner.kcal') },
++    { value: t('dinner.grams', { grams: whole(left.proteinG) }), label: t('dinner.protein') },
++    { value: t('dinner.grams', { grams: whole(left.carbsG) }), label: lowCarb ? t('dinner.carbsLowCarb') : t('dinner.carbs') },
++  ];
++  return (
++    <section aria-label={t('dinner.leftLabel')} className="flex flex-col gap-2.5 rounded-card bg-ink px-4.5 py-4 text-bg">
++      <span className="text-[13px] opacity-80">{t('dinner.leftLabel')}</span>
++      <div className="grid grid-cols-3 gap-2">
++        {values.map(({ value, label }) => (
++          <div key={label} className="flex flex-col">
++            <span className="font-display text-[28px] font-bold">{value}</span>
++            <span className="text-xs opacity-80">{label}</span>
++          </div>
++        ))}
++      </div>
++    </section>
++  );
++}
+diff --git a/web/src/dinner/DinnerTimeSetting.test.tsx b/web/src/dinner/DinnerTimeSetting.test.tsx
+new file mode 100644
+index 0000000..e28aed5
+--- /dev/null
++++ b/web/src/dinner/DinnerTimeSetting.test.tsx
+@@ -0,0 +1,27 @@
++import { screen } from '@testing-library/react';
++import userEvent from '@testing-library/user-event';
++import { renderWithI18n } from '../test/renderWithI18n';
++import { savedCardTime } from './dinnerCardRules';
++import { DinnerTimeSetting } from './DinnerTimeSetting';
++
++describe('DinnerTimeSetting', () => {
++  beforeEach(() => localStorage.clear());
++
++  it('DIN-10b: shows 18:00 by default with the times from 12:00 to 23:00', async () => {
++    await renderWithI18n(<DinnerTimeSetting />);
++
++    const select = screen.getByRole('combobox', { name: 'Dinner suggestion from' });
++    expect(select).toHaveValue('18:00');
++    expect(screen.getAllByRole('option')).toHaveLength(23);
++    expect(screen.getByText('Today shows the Dinner suggestion once lunch is eaten, or from this time. Saved on this phone.')).toBeInTheDocument();
++  });
++
++  it('DIN-10b: a picked time is saved on this phone', async () => {
++    await renderWithI18n(<DinnerTimeSetting />);
++
++    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Dinner suggestion from' }), '16:30');
++
++    expect(savedCardTime()).toBe('16:30');
++    expect(screen.getByRole('combobox', { name: 'Dinner suggestion from' })).toHaveValue('16:30');
++  });
++});
+diff --git a/web/src/dinner/DinnerTimeSetting.tsx b/web/src/dinner/DinnerTimeSetting.tsx
+new file mode 100644
+index 0000000..8ccbf56
+--- /dev/null
++++ b/web/src/dinner/DinnerTimeSetting.tsx
+@@ -0,0 +1,32 @@
++import { useId, useState } from 'react';
++import { useTranslation } from 'react-i18next';
++import { CARD_TIMES, saveCardTime, savedCardTime } from './dinnerCardRules';
++
++/** DIN-10b: Profile, Food: from what time Today shows the Dinner suggestion. Saved on this phone (decision 1). */
++export function DinnerTimeSetting() {
++  const { t } = useTranslation();
++  const id = useId();
++  const [time, setTime] = useState(savedCardTime);
++
++  const pick = (next: string) => {
++    saveCardTime(next);
++    setTime(next);
++  };
++  return (
++    <div className="flex flex-col gap-1">
++      <div className="flex min-h-11 items-center justify-between gap-3">
++        <label htmlFor={id} className="font-semibold">
++          {t('dinner.time.label')}
++        </label>
++        <select id={id} value={time} onChange={(event) => pick(event.target.value)} className="min-h-11 rounded-control border border-line bg-surface px-3 font-semibold">
++          {CARD_TIMES.map((option) => (
++            <option key={option} value={option}>
++              {option}
++            </option>
++          ))}
++        </select>
++      </div>
++      <p className="text-sm text-muted">{t('dinner.time.hint')}</p>
++    </div>
++  );
++}
+diff --git a/web/src/dinner/dinnerApi.ts b/web/src/dinner/dinnerApi.ts
+new file mode 100644
+index 0000000..f8361c8
+--- /dev/null
++++ b/web/src/dinner/dinnerApi.ts
+@@ -0,0 +1,4 @@
++import type { PftApi } from '../api/apiClient';
++
++/** The API calls the Dinner suggestion uses (DIN-9, DIN-10). */
++export type DinnerApi = Pick<PftApi, 'getDinnerSuggestion' | 'addFoodEntry'>;
+diff --git a/web/src/dinner/dinnerCardRules.test.ts b/web/src/dinner/dinnerCardRules.test.ts
+new file mode 100644
+index 0000000..34962fa
+--- /dev/null
++++ b/web/src/dinner/dinnerCardRules.test.ts
+@@ -0,0 +1,58 @@
++import { entry, mealDay } from '../meals/mealsFixtures';
++import { CARD_TIMES, DEFAULT_CARD_TIME, lunchEaten, saveCardTime, savedCardTime, showsDinnerCard } from './dinnerCardRules';
++
++const lunch = (eaten: boolean, id = 'l1') => entry({ id, mealType: 'LUNCH', eaten });
++
++describe('dinner card rules', () => {
++  it('DIN-10a: lunch is eaten when the lunch slot has entries and all of them are eaten', () => {
++    expect(lunchEaten(mealDay())).toBe(false);
++    expect(lunchEaten(mealDay({ entries: [lunch(true), lunch(false, 'l2')] }))).toBe(false);
++    expect(lunchEaten(mealDay({ entries: [lunch(true), lunch(true, 'l2')] }))).toBe(true);
++  });
++
++  it('DIN-h: with lunch only partly eaten the card waits for the card time', () => {
++    const day = mealDay({ entries: [lunch(true), lunch(false, 'l2')] });
++
++    expect(showsDinnerCard(day, '16:30', '18:00')).toBe(false);
++    expect(showsDinnerCard(day, '18:00', '18:00')).toBe(true);
++    expect(showsDinnerCard(mealDay({ entries: [lunch(true), lunch(true, 'l2')] }), '16:30', '18:00')).toBe(true);
++  });
++
++  it('DIN-i: a dinner slot with an entry never shows the card', () => {
++    const day = mealDay({ entries: [lunch(true), entry({ id: 'd1', mealType: 'DINNER' })] });
++
++    expect(showsDinnerCard(day, '21:00', '18:00')).toBe(false);
++  });
++
++  it('DIN-10a: the card is only for today', () => {
++    const tomorrow = mealDay({ date: '2026-12-02', entries: [lunch(true)] });
++
++    expect(showsDinnerCard(tomorrow, '21:00', '18:00')).toBe(false);
++  });
++
++  it('DIN-10b: the card time is 18:00 by default and can be 12:00 to 23:00 in 30-minute steps', () => {
++    expect(DEFAULT_CARD_TIME).toBe('18:00');
++    expect(CARD_TIMES[0]).toBe('12:00');
++    expect(CARD_TIMES.at(-1)).toBe('23:00');
++    expect(CARD_TIMES).toHaveLength(23);
++    expect(CARD_TIMES).toContain('16:30');
++  });
++});
++
++describe('card time on this phone', () => {
++  beforeEach(() => localStorage.clear());
++
++  it('DIN-10b: is 18:00 until I pick another time, and keeps my pick', () => {
++    expect(savedCardTime()).toBe('18:00');
++
++    saveCardTime('16:30');
++
++    expect(savedCardTime()).toBe('16:30');
++  });
++
++  it('DIN-10b: a saved value that is not one of the times falls back to 18:00', () => {
++    localStorage.setItem('pft.dinnerCardTime', '25:00');
++
++    expect(savedCardTime()).toBe('18:00');
++  });
++});
+diff --git a/web/src/dinner/dinnerCardRules.ts b/web/src/dinner/dinnerCardRules.ts
+new file mode 100644
+index 0000000..28409c3
+--- /dev/null
++++ b/web/src/dinner/dinnerCardRules.ts
+@@ -0,0 +1,36 @@
++import type { MealDay } from '../api/mealTypes';
++import { preferences } from '../preferences/preferences';
++
++/** DIN-10b: the latest time the Today card appears, in Belgrade, unless lunch is eaten earlier. */
++export const DEFAULT_CARD_TIME = '18:00';
++
++/** DIN-10b: the times Profile offers, 12:00 to 23:00 in 30-minute steps. */
++export const CARD_TIMES: readonly string[] = Array.from({ length: 23 }, (_, step) => {
++  const minutes = 12 * 60 + step * 30;
++  return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${minutes % 60 === 0 ? '00' : '30'}`;
++});
++
++/** DIN-10a: the lunch slot has at least one entry and all of them are eaten. */
++export function lunchEaten(day: MealDay): boolean {
++  const lunch = day.entries.filter((entry) => entry.mealType === 'LUNCH');
++  return lunch.length > 0 && lunch.every((entry) => entry.eaten);
++}
++
++/**
++ * DIN-10a: on today, while the dinner slot is empty, once lunch is eaten or from the card time.
++ * Times are "HH:MM" in Belgrade, so they compare as text.
++ */
++export function showsDinnerCard(day: MealDay, nowTime: string, cardTime: string): boolean {
++  const dinnerEmpty = day.entries.every((entry) => entry.mealType !== 'DINNER');
++  return day.date === day.today && dinnerEmpty && (lunchEaten(day) || nowTime >= cardTime);
++}
++
++/** DIN-10b: the card time saved on this phone (decision 1), or 18:00. */
++export function savedCardTime(): string {
++  const saved = preferences.savedDinnerCardTime();
++  return saved !== null && CARD_TIMES.includes(saved) ? saved : DEFAULT_CARD_TIME;
++}
++
++export function saveCardTime(time: string): void {
++  preferences.saveDinnerCardTime(time);
++}
+diff --git a/web/src/dinner/dinnerFixtures.ts b/web/src/dinner/dinnerFixtures.ts
+new file mode 100644
+index 0000000..80718a1
+--- /dev/null
++++ b/web/src/dinner/dinnerFixtures.ts
+@@ -0,0 +1,66 @@
++import type { DinnerSuggestion, SuggestedDinner, TopUp } from '../api/mealTypes';
++
++/** DIN-b of docs/specs/dinner-helper.md, with catalogue names: low carb, 650 kcal, 75 g protein and 25 g carbs left. */
++export function topUp(overrides: Partial<TopUp> = {}): TopUp {
++  return {
++    foodId: 'cottage-cheese',
++    nameSr: 'Posni sir',
++    nameEn: 'Low-fat cottage cheese',
++    grams: 60,
++    nutrients: { kcal: 42, proteinG: 7.8, fatG: 0.3, carbsG: 1.8, fiberG: 0 },
++    ...overrides,
++  };
++}
++
++export const TUNA_TOP_UP = topUp({
++  foodId: 'tuna-water',
++  nameSr: 'Tunjevina u vodi (konzerva)',
++  nameEn: 'Canned tuna in water',
++  grams: 70,
++  nutrients: { kcal: 60.2, proteinG: 13.6, fatG: 0.7, carbsG: 0, fiberG: 0 },
++});
++
++export function suggestedDinner(overrides: Partial<SuggestedDinner> = {}): SuggestedDinner {
++  return {
++    kind: 'RECIPE',
++    id: 'grilled-turkey-vegetables',
++    nameSr: 'Ćuretina sa povrćem sa roštilja',
++    nameEn: 'Grilled turkey with vegetables',
++    servings: 1.25,
++    nutrients: { kcal: 487.5, proteinG: 60, fatG: 17.5, carbsG: 22.5, fiberG: 6 },
++    carbsOver: 0,
++    topUps: [TUNA_TOP_UP, topUp()],
++    ...overrides,
++  };
++}
++
++export function dinnerSuggestion(overrides: Partial<DinnerSuggestion> = {}): DinnerSuggestion {
++  return {
++    status: 'SUGGESTIONS',
++    dinnerPlanned: false,
++    lowCarb: true,
++    left: { kcal: 650, proteinG: 75, carbsG: 25 },
++    dinners: [
++      suggestedDinner(),
++      suggestedDinner({
++        id: 'cauliflower-cheese-egg-bake',
++        nameSr: 'Karfiol zapečen sa sirom i jajima',
++        nameEn: 'Cauliflower, cheese and egg bake',
++        servings: 1.5,
++        nutrients: { kcal: 642, proteinG: 45, fatG: 42, carbsG: 21, fiberG: 8 },
++        topUps: [],
++      }),
++      suggestedDinner({
++        id: 'turkey-pasta',
++        nameSr: 'Pasta sa ćuretinom',
++        nameEn: 'Turkey pasta',
++        servings: 1,
++        nutrients: { kcal: 540, proteinG: 40, fatG: 12, carbsG: 68, fiberG: 4 },
++        carbsOver: 43,
++        topUps: [],
++      }),
++    ],
++    light: [],
++    ...overrides,
++  };
++}
+diff --git a/web/src/dinner/useDinnerAdding.ts b/web/src/dinner/useDinnerAdding.ts
+new file mode 100644
+index 0000000..0351be1
+--- /dev/null
++++ b/web/src/dinner/useDinnerAdding.ts
+@@ -0,0 +1,43 @@
++import { useState } from 'react';
++import type { EntryRequest, SuggestedDinner, TopUp } from '../api/mealTypes';
++import type { DinnerApi } from './dinnerApi';
++
++type DinnerEntry = Omit<EntryRequest, 'mealType'>;
++
++/** DIN-9: a dinner at its portion, with the top-up shown as a second entry in grams. */
++export function dinnerEntries(dinner: SuggestedDinner, topUp?: TopUp): DinnerEntry[] {
++  const main: DinnerEntry = { kind: dinner.kind, refId: dinner.id, amount: dinner.servings };
++  return topUp ? [main, topUpEntry(topUp)] : [main];
++}
++
++/** DIN-7: a top-up food alone, in grams. */
++export function topUpEntry(topUp: TopUp): DinnerEntry {
++  return { kind: 'FOOD', refId: topUp.foodId, amount: topUp.grams };
++}
++
++/** DIN-9: plans the entries in the dinner slot, one after the other, and remembers which option was added. */
++export function useDinnerAdding(api: DinnerApi, date: string, onAdded: () => void) {
++  const [addedKey, setAddedKey] = useState<string>();
++  const [failed, setFailed] = useState(false);
++  const [busy, setBusy] = useState(false);
++
++  async function add(key: string, entries: DinnerEntry[]) {
++    setBusy(true);
++    try {
++      for (const entry of entries) {
++        await api.addFoodEntry(date, { mealType: 'DINNER', ...entry });
++      }
++      setAddedKey(key);
++      setFailed(false);
++      onAdded();
++    } catch {
++      setFailed(true);
++    } finally {
++      setBusy(false);
++    }
++  }
++
++  return { addedKey, failed, busy, add: (key: string, entries: DinnerEntry[]) => void add(key, entries) };
++}
++
++export type DinnerAdding = ReturnType<typeof useDinnerAdding>;
+diff --git a/web/src/i18n/locales/en.json b/web/src/i18n/locales/en.json
+index eb159cf..5fac620 100644
+--- a/web/src/i18n/locales/en.json
++++ b/web/src/i18n/locales/en.json
+@@ -925,5 +925,39 @@
+     "confirm": "Delete",
+     "inUse": "Used in {{meals}}. Remove it from that meal first.",
+     "failed": "That did not work. Try again."
++  },
++  "dinner": {
++    "title": "Dinner suggestion",
++    "leftLabel": "Left for dinner",
++    "leftNote": "What your targets leave after the rest of today's meals",
++    "kcal": "kcal",
++    "protein": "protein",
++    "carbs": "carbs",
++    "carbsLowCarb": "carbs (low carb)",
++    "grams": "{{grams}} g",
++    "bestThree": "Best 3 for what is left, most protein first.",
++    "listLabel": "Dinners",
++    "topUp": "With {{grams}} g {{name}}: {{kcal}} kcal, {{protein}} g protein",
++    "otherTopUp": "Other top-up",
++    "carbsOver": "+{{grams}} g carbs",
++    "add": "Add",
++    "added": "Added",
++    "addLabel": "Add {{name}} to dinner",
++    "addedNote": "Dinner planned. You can still change it on Meals.",
++    "addFailed": "Couldn't save that. Try again.",
++    "planned": "Dinner planned",
++    "showAnyway": "Show options anyway",
++    "light": "Less than 250 kcal left, so here is a light dinner.",
++    "atTarget": "You have reached today's calories.",
++    "nothingFits": "No dinner fits what is left today.",
++    "seeAll": "See all dinners",
++    "card": {
++      "left": "{{kcal}} kcal and {{protein}} g protein left",
++      "more": "See more dinners"
++    },
++    "time": {
++      "label": "Dinner suggestion from",
++      "hint": "Today shows the Dinner suggestion once lunch is eaten, or from this time. Saved on this phone."
++    }
+   }
+ }
+diff --git a/web/src/i18n/locales/sr-Latn.json b/web/src/i18n/locales/sr-Latn.json
+index ce54369..725c8bc 100644
+--- a/web/src/i18n/locales/sr-Latn.json
++++ b/web/src/i18n/locales/sr-Latn.json
+@@ -925,5 +925,39 @@
+     "confirm": "Obriši",
+     "inUse": "Koristi se u: {{meals}}. Prvo je ukloni iz tog obroka.",
+     "failed": "Nije uspelo. Pokušaj ponovo."
++  },
++  "dinner": {
++    "title": "Predlog za večeru",
++    "leftLabel": "Ostalo za večeru",
++    "leftNote": "Ono što ciljevi ostavljaju posle ostalih današnjih obroka",
++    "kcal": "kcal",
++    "protein": "proteini",
++    "carbs": "UH",
++    "carbsLowCarb": "UH (malo UH)",
++    "grams": "{{grams}} g",
++    "bestThree": "Najbolje 3 za ono što je ostalo, prvo najviše proteina.",
++    "listLabel": "Večere",
++    "topUp": "Uz {{grams}} g, {{name}}: {{kcal}} kcal, {{protein}} g proteina",
++    "otherTopUp": "Drugi dodatak",
++    "carbsOver": "+{{grams}} g UH",
++    "add": "Dodaj",
++    "added": "Dodato",
++    "addLabel": "Dodaj {{name}} za večeru",
++    "addedNote": "Večera je isplanirana. Možeš je promeniti u Obrocima.",
++    "addFailed": "Nije sačuvano. Pokušaj ponovo.",
++    "planned": "Večera je isplanirana",
++    "showAnyway": "Ipak prikaži predloge",
++    "light": "Ostalo je manje od 250 kcal, pa evo lagane večere.",
++    "atTarget": "Današnje kalorije su dostignute.",
++    "nothingFits": "Nijedna večera ne staje u ono što je danas ostalo.",
++    "seeAll": "Sve večere",
++    "card": {
++      "left": "Ostalo {{kcal}} kcal i {{protein}} g proteina",
++      "more": "Još predloga"
++    },
++    "time": {
++      "label": "Predlog za večeru od",
++      "hint": "Danas prikazuje predlog za večeru kada je ručak pojeden, ili od ovog vremena. Čuva se na ovom telefonu."
++    }
+   }
+ }
+diff --git a/web/src/meals/MealsScreen.test.tsx b/web/src/meals/MealsScreen.test.tsx
+index 59d4a5b..752bd86 100644
+--- a/web/src/meals/MealsScreen.test.tsx
++++ b/web/src/meals/MealsScreen.test.tsx
+@@ -229,4 +229,48 @@ describe('MealsScreen', () => {
+     expect(await screen.findByRole('tab', { name: 'Doručak' })).toBeInTheDocument();
+     expect(await screen.findByText('Salata sa tunjevinom i pasuljem')).toBeInTheDocument();
+   });
++
++  describe('Dinner suggestion', () => {
++    it('DIN-10c: the dinner tab has a Dinner suggestion button that opens the screen for the day shown', async () => {
++      const api = await openMeals();
++
++      expect(screen.queryByRole('button', { name: 'Dinner suggestion' })).not.toBeInTheDocument();
++      await userEvent.click(screen.getByRole('tab', { name: 'Dinner' }));
++      await userEvent.click(screen.getByRole('button', { name: 'Dinner suggestion' }));
++
++      expect(await screen.findByRole('heading', { level: 1, name: 'Dinner suggestion' })).toBeInTheDocument();
++      expect(api.getDinnerSuggestion).toHaveBeenCalledWith(TODAY);
++    });
++
++    it('DIN-10c: See all dinners and Back return to the dinner tab', async () => {
++      await openMeals();
++      await userEvent.click(screen.getByRole('tab', { name: 'Dinner' }));
++      await userEvent.click(screen.getByRole('button', { name: 'Dinner suggestion' }));
++
++      await userEvent.click(await screen.findByRole('button', { name: 'See all dinners' }));
++
++      expect(screen.getByRole('tab', { name: 'Dinner' })).toHaveAttribute('aria-selected', 'true');
++      expect(screen.queryByRole('heading', { level: 1, name: 'Dinner suggestion' })).not.toBeInTheDocument();
++    });
++
++    it('DIN-9: adding a dinner loads the day again', async () => {
++      const api = fakeApi();
++      await openMeals(api);
++      await userEvent.click(screen.getByRole('tab', { name: 'Dinner' }));
++      await userEvent.click(screen.getByRole('button', { name: 'Dinner suggestion' }));
++
++      await userEvent.click(await screen.findByRole('button', { name: 'Add Cauliflower, cheese and egg bake to dinner' }));
++
++      await vi.waitFor(() => expect(api.getMealDay).toHaveBeenCalledTimes(2));
++    });
++
++    it('DIN-10c: opened from Today it starts on the Dinner suggestion, and Back goes back to Today', async () => {
++      const onDinnerBack = vi.fn();
++      await renderWithI18n(<MealsScreen api={fakeApi()} today={TODAY} initialSlot="DINNER" openDinner onDinnerBack={onDinnerBack} />);
++
++      await userEvent.click(await screen.findByRole('button', { name: 'Back' }));
++
++      expect(onDinnerBack).toHaveBeenCalled();
++    });
++  });
+ });
+diff --git a/web/src/meals/MealsScreen.tsx b/web/src/meals/MealsScreen.tsx
+index d7364ef..ed8e5e0 100644
+--- a/web/src/meals/MealsScreen.tsx
++++ b/web/src/meals/MealsScreen.tsx
+@@ -1,5 +1,6 @@
+ import { useEffect, useState } from 'react';
+ import { useTranslation } from 'react-i18next';
++import { DinnerSuggestionScreen } from '../dinner/DinnerSuggestionScreen';
+ import type { EntryChange, EntryRequest, Food, FoodEntry, MealDay, MealSuggestions, MealType, SuggestedMeal } from '../api/mealTypes';
+ import { MyFoodsPanel } from '../scan/MyFoodsPanel';
+ import { foodOf } from '../scan/myFoodText';
+@@ -19,7 +20,7 @@ import { SuggestionList } from './SuggestionList';
+ import { useMealDay } from './useMealDay';
+ 
+ type OpenSheet = { kind: 'meal'; meal: SuggestedMeal } | { kind: 'food' };
+-type View = 'day' | 'myMeals' | 'myFoods' | 'scan';
++type View = 'day' | 'myMeals' | 'myFoods' | 'scan' | 'dinner';
+ 
+ interface MealsScreenProps {
+   api: MealsApi;
+@@ -28,13 +29,21 @@ interface MealsScreenProps {
+   initialSlot?: MealType;
+   /** The phone's camera and readers; tests pass fakes. */
+   scanTools?: ScanTools;
++  /** DIN-10c: opened from the Today card, so the Dinner suggestion shows first. */
++  openDinner?: boolean;
++  /** DIN-10c: Back from a Dinner suggestion opened on Today goes back to Today. */
++  onDinnerBack?: () => void;
+ }
+ 
+-/** UI-6 to UI-8, UI-14: one day of meals, its suggestions, my meals and templates, my foods and Scan a food. */
+-export function MealsScreen({ api, today, initialSlot, scanTools }: MealsScreenProps) {
++/**
++ * UI-6 to UI-8, UI-14, DIN-10c: one day of meals, its suggestions, my meals and templates, my foods, Scan a food and
++ * the Dinner suggestion.
++ */
++export function MealsScreen({ api, today, initialSlot, scanTools, openDinner = false, onDinnerBack }: MealsScreenProps) {
+   const { t } = useTranslation();
+   const [date, setDate] = useState(today);
+-  const [view, setView] = useState<View>('day');
++  const [view, setView] = useState<View>(openDinner ? 'dinner' : 'day');
++  const [dinnerFromToday, setDinnerFromToday] = useState(openDinner);
+   const [scannedFood, setScannedFood] = useState<Food>();
+   const { day, failed, reload } = useMealDay(api.getMealDay, date);
+ 
+@@ -44,8 +53,20 @@ export function MealsScreen({ api, today, initialSlot, scanTools }: MealsScreenP
+   if (view === 'myFoods') {
+     return <MyFoodsPanel api={api} scanTools={scanTools} onBack={() => setView('day')} />;
+   }
++  const leaveDinner = () => {
++    if (dinnerFromToday && onDinnerBack) {
++      onDinnerBack();
++      return;
++    }
++    setView('day');
++  };
++  const seeAllDinners = () => {
++    setDinnerFromToday(false);
++    setView('day');
++  };
+   return (
+     <>
++      {view === 'dinner' && <DinnerSuggestionScreen api={api} date={date} onBack={leaveDinner} onSeeAll={seeAllDinners} onAdded={reload} />}
+       {view === 'scan' && (
+         <ScanScreen
+           api={api}
+@@ -57,8 +78,8 @@ export function MealsScreen({ api, today, initialSlot, scanTools }: MealsScreenP
+           }}
+         />
+       )}
+-      {/* UI-14: the day stays as it was while scanning, so I come back to the same meal type. */}
+-      <section hidden={view === 'scan'} className="flex flex-col gap-4" aria-labelledby="meals-title">
++      {/* UI-14, DIN-10c: the day stays as it was while scanning or on the Dinner suggestion, so I come back to the same meal type. */}
++      <section hidden={view === 'scan' || view === 'dinner'} className="flex flex-col gap-4" aria-labelledby="meals-title">
+         <div className="flex items-center justify-between gap-3">
+           <h1 id="meals-title" className="font-display text-3xl leading-tight font-bold tracking-tight">
+             {t('nav.meals')}
+@@ -83,6 +104,7 @@ export function MealsScreen({ api, today, initialSlot, scanTools }: MealsScreenP
+             onChanged={reload}
+             initialSlot={date === today ? initialSlot : undefined}
+             onScan={() => setView('scan')}
++            onOpenDinner={() => setView('dinner')}
+             scannedFood={scannedFood}
+             onScannedFoodDone={() => setScannedFood(undefined)}
+           />
+@@ -113,12 +135,14 @@ interface MealDayViewProps {
+   onChanged: () => void;
+   initialSlot?: MealType;
+   onScan: () => void;
++  /** DIN-10c: the Dinner suggestion button on the dinner tab. */
++  onOpenDinner: () => void;
+   /** UI-14: a food just scanned, shown chosen in the Log other food sheet. */
+   scannedFood?: Food;
+   onScannedFoodDone: () => void;
+ }
+ 
+-function MealDayView({ day, api, onChanged, initialSlot, onScan, scannedFood, onScannedFoodDone }: MealDayViewProps) {
++function MealDayView({ day, api, onChanged, initialSlot, onScan, onOpenDinner, scannedFood, onScannedFoodDone }: MealDayViewProps) {
+   const { t, i18n } = useTranslation();
+   const [chosen, setChosen] = useState<MealType | undefined>(initialSlot);
+   const [sheet, setSheet] = useState<OpenSheet>();
+@@ -193,6 +217,11 @@ function MealDayView({ day, api, onChanged, initialSlot, onScan, scannedFood, on
+       <FilterLine filters={day.filters} />
+       {problem && <p className="text-sm font-semibold text-link">{t('meals.problem')}</p>}
+       <EntryList entries={day.entries.filter((entry) => entry.mealType === mealType)} canEat={eatable} onChange={change} onRemove={remove} />
++      {mealType === 'DINNER' && (
++        <button type="button" onClick={onOpenDinner} className="min-h-12 rounded-pill bg-ink px-5 text-sm font-semibold text-bg">
++          {t('dinner.title')}
++        </button>
++      )}
+       {suggestions && suggestions.mealType === mealType && (
+         <SuggestionList
+           suggestions={suggestions}
+diff --git a/web/src/meals/mealsApi.ts b/web/src/meals/mealsApi.ts
+index 358341c..7624825 100644
+--- a/web/src/meals/mealsApi.ts
++++ b/web/src/meals/mealsApi.ts
+@@ -8,6 +8,7 @@ export type MealsApi = Pick<
+   | 'getRecipe'
+   | 'getMealDay'
+   | 'getMealSuggestions'
++  | 'getDinnerSuggestion'
+   | 'addFoodEntry'
+   | 'changeFoodEntry'
+   | 'deleteFoodEntry'
+diff --git a/web/src/preferences/preferences.ts b/web/src/preferences/preferences.ts
+index d5e10bb..798a35d 100644
+--- a/web/src/preferences/preferences.ts
++++ b/web/src/preferences/preferences.ts
+@@ -1,5 +1,6 @@
+ const LANGUAGE_KEY = 'pft.language';
+ const THEME_KEY = 'pft.theme';
++const DINNER_CARD_TIME_KEY = 'pft.dinnerCardTime';
+ 
+ function read(key: string): string | null {
+   try {
+@@ -22,4 +23,6 @@ export const preferences = {
+   saveLanguage: (language: string) => write(LANGUAGE_KEY, language),
+   savedTheme: () => read(THEME_KEY),
+   saveTheme: (theme: string) => write(THEME_KEY, theme),
++  savedDinnerCardTime: () => read(DINNER_CARD_TIME_KEY),
++  saveDinnerCardTime: (time: string) => write(DINNER_CARD_TIME_KEY, time),
+ };
+diff --git a/web/src/profile/ProfileScreen.test.tsx b/web/src/profile/ProfileScreen.test.tsx
+index 60f646c..58a80f1 100644
+--- a/web/src/profile/ProfileScreen.test.tsx
++++ b/web/src/profile/ProfileScreen.test.tsx
+@@ -47,6 +47,12 @@ describe('ProfileScreen', () => {
+     expect(screen.getByRole('button', { name: 'Delete my account' })).toBeEnabled();
+   });
+ 
++  it('DIN-10b: the Food section has the Dinner suggestion time', async () => {
++    await renderProfile();
++
++    expect(await screen.findByRole('combobox', { name: 'Dinner suggestion from' })).toHaveValue('18:00');
++  });
++
+   it('PRF-06c: the disclaimer can be read from Profile', async () => {
+     await renderProfile();
+ 
+diff --git a/web/src/profile/ProfileScreen.tsx b/web/src/profile/ProfileScreen.tsx
+index ac7253c..0a78c0e 100644
+--- a/web/src/profile/ProfileScreen.tsx
++++ b/web/src/profile/ProfileScreen.tsx
+@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
+ import { useTranslation } from 'react-i18next';
+ import type { PftApi } from '../api/apiClient';
+ import type { GoalChoice, OnboardingStep, ProfileAnswers, Targets } from '../api/types';
++import { DinnerTimeSetting } from '../dinner/DinnerTimeSetting';
+ import { DisclaimerText } from '../disclaimer/Disclaimer';
+ import { BodyStep } from '../onboarding/steps/BodyStep';
+ import { FoodStep } from '../onboarding/steps/FoodStep';
+@@ -124,6 +125,7 @@ export function ProfileScreen({ api, email, disclaimerVersion, onLogOut, onDelet
+           {editing === section && section === 'TRAINING' && (
+             <TrainingStep initial={answers.training} submitLabel={save} onSave={(value) => saved(api.saveTraining(value))} />
+           )}
++          {section === 'FOOD' && <DinnerTimeSetting />}
+           {editing === section && section === 'FOOD' && (
+             <FoodStep initial={answers.food} submitLabel={save} foods={api} onSave={(value) => saved(api.saveFood(value))} />
+           )}
+diff --git a/web/src/test/fakeApi.ts b/web/src/test/fakeApi.ts
+index 1e5a517..d1fe169 100644
+--- a/web/src/test/fakeApi.ts
++++ b/web/src/test/fakeApi.ts
+@@ -1,5 +1,6 @@
+ import type { PftApi } from '../api/apiClient';
+ import type { Account, BodyData, ProfileAnswers, Targets } from '../api/types';
++import { dinnerSuggestion } from '../dinner/dinnerFixtures';
+ import { entry, food, mealDay, myMeal, recipe, suggestions } from '../meals/mealsFixtures';
+ import { myFood } from '../scan/scanFixtures';
+ import { progress, weekSummary } from '../progress/progressFixtures';
+@@ -80,6 +81,7 @@ export function fakeApi(overrides: Partial<PftApi> = {}): PftApi & Record<keyof
+     getRecipe: vi.fn(async () => recipe()),
+     getMealDay: vi.fn(async (date: string) => mealDay({ date })),
+     getMealSuggestions: vi.fn(async (_date: string, mealType) => suggestions({ mealType })),
++    getDinnerSuggestion: vi.fn(async () => dinnerSuggestion()),
+     addFoodEntry: vi.fn(async (date, request) => entry({ ...request, date, eaten: request.eaten ?? false })),
+     changeFoodEntry: vi.fn(async (id, change) => entry({ id, ...change })),
+     deleteFoodEntry: vi.fn(async () => undefined),
+diff --git a/web/src/today/TodayScreen.test.tsx b/web/src/today/TodayScreen.test.tsx
+index 0b1c309..4f7f9eb 100644
+--- a/web/src/today/TodayScreen.test.tsx
++++ b/web/src/today/TodayScreen.test.tsx
+@@ -1,6 +1,6 @@
+ import { act, screen, within } from '@testing-library/react';
+ import userEvent from '@testing-library/user-event';
+-import { mealDay } from '../meals/mealsFixtures';
++import { entry, mealDay } from '../meals/mealsFixtures';
+ import { checkIn, progress } from '../progress/progressFixtures';
+ import { fakeApi } from '../test/fakeApi';
+ import { renderWithI18n } from '../test/renderWithI18n';
+@@ -21,6 +21,10 @@ function setUp(overrides: Partial<Parameters<typeof TodayScreen>[0]> = {}) {
+     progressApi: fakeApi(),
+     loadMealDay: vi.fn(async (date: string) => mealDay({ date, eaten: { kcal: 640, proteinG: 52, fatG: 20, carbsG: 30 } })),
+     onOpenMeals: vi.fn(),
++    dinnerApi: fakeApi(),
++    onOpenDinner: vi.fn(),
++    /** 09:00 in Belgrade, before the dinner card time. */
++    now: () => new Date('2026-12-01T08:00:00Z'),
+     ...overrides,
+   };
+   const view = renderWithI18n(<TodayScreen {...props} />);
+@@ -159,4 +163,62 @@ describe('TodayScreen', () => {
+ 
+     expect(await screen.findByRole('region', { name: 'Measure your waist this week' })).toBeInTheDocument();
+   });
++
++  describe('Dinner suggestion card', () => {
++    const lunchEaten = mealDay({ entries: [entry({ id: 'l1', mealType: 'LUNCH', eaten: true })] });
++
++    it('DIN-10a: shows once lunch is eaten, between the calories and the workout', async () => {
++      setUp({ loadMealDay: vi.fn(async () => lunchEaten) });
++
++      const card = await screen.findByRole('region', { name: 'Dinner suggestion' });
++      const calories = screen.getByRole('region', { name: 'Calories today' });
++      const workout = await screen.findByText('Upper body');
++      expect(follows(calories, card) && follows(card, workout)).toBe(true);
++    });
++
++    it('DIN-h: before the card time and with lunch not eaten there is no card', async () => {
++      setUp({ loadMealDay: vi.fn(async () => mealDay()) });
++      await screen.findByText('Upper body');
++      expect(screen.queryByRole('region', { name: 'Dinner suggestion' })).not.toBeInTheDocument();
++    });
++
++    it('DIN-10a, DIN-10b: from 18:00 Belgrade time the card shows without lunch eaten', async () => {
++      setUp({ loadMealDay: vi.fn(async () => mealDay()), now: () => new Date('2026-12-01T17:00:00Z') });
++
++      expect(await screen.findByRole('region', { name: 'Dinner suggestion' })).toBeInTheDocument();
++    });
++
++    it('DIN-10b: the card time picked in Profile counts', async () => {
++      localStorage.setItem('pft.dinnerCardTime', '16:30');
++      setUp({ loadMealDay: vi.fn(async () => mealDay()), now: () => new Date('2026-12-01T15:45:00Z') });
++
++      expect(await screen.findByRole('region', { name: 'Dinner suggestion' })).toBeInTheDocument();
++      localStorage.clear();
++    });
++
++    it('DIN-10a: offline, the card is not shown', async () => {
++      setUp({ loadMealDay: vi.fn(async () => lunchEaten), readOnly: true });
++
++      await screen.findByText('Upper body');
++      expect(screen.queryByRole('region', { name: 'Dinner suggestion' })).not.toBeInTheDocument();
++    });
++
++    it('DIN-9: adding from the card loads the meals of today again', async () => {
++      const loadMealDay = vi.fn(async () => lunchEaten);
++      const { dinnerApi } = setUp({ loadMealDay });
++
++      await userEvent.click(await screen.findByRole('button', { name: 'Add Grilled turkey with vegetables to dinner' }));
++
++      expect(dinnerApi.addFoodEntry).toHaveBeenCalled();
++      await vi.waitFor(() => expect(loadMealDay).toHaveBeenCalledTimes(2));
++    });
++
++    it('DIN-10c: See more dinners opens the Dinner suggestion screen', async () => {
++      const { onOpenDinner } = setUp({ loadMealDay: vi.fn(async () => lunchEaten) });
++
++      await userEvent.click(await screen.findByRole('button', { name: 'See more dinners' }));
++
++      expect(onOpenDinner).toHaveBeenCalled();
++    });
++  });
+ });
+diff --git a/web/src/today/TodayScreen.tsx b/web/src/today/TodayScreen.tsx
+index 8f0eb9b..b49e88d 100644
+--- a/web/src/today/TodayScreen.tsx
++++ b/web/src/today/TodayScreen.tsx
+@@ -3,11 +3,14 @@ import { useTranslation } from 'react-i18next';
+ import type { PlanDay, Today, Workout } from '../api/gymTypes';
+ import type { MealDay, MealType } from '../api/mealTypes';
+ import type { Progress } from '../api/progressTypes';
++import type { DinnerApi } from '../dinner/dinnerApi';
++import { savedCardTime, showsDinnerCard } from '../dinner/dinnerCardRules';
++import { DinnerCard } from '../dinner/DinnerCard';
+ import { CheckInCard } from '../progress/CheckInCard';
+ import { LogForm } from '../progress/LogForm';
+ import type { ProgressApi } from '../progress/progressApi';
+ import { WaistCard } from '../progress/WaistCard';
+-import { belgradeToday, dayLabel } from '../workout/gymText';
++import { belgradeTime, belgradeToday, dayLabel } from '../workout/gymText';
+ import { LocalWorkoutList } from '../workout/LocalWorkoutList';
+ import type { LocalWorkout } from '../workout/localWorkouts';
+ import { CaloriesCard } from './CaloriesCard';
+@@ -34,17 +37,27 @@ interface TodayScreenProps {
+   date?: string;
+   /** PWA-5: offline, nothing can be saved except workouts, which wait on this phone. */
+   readOnly?: boolean;
++  /** DIN-10a: the Dinner suggestion card. */
++  dinnerApi: DinnerApi;
++  onOpenDinner: () => void;
++  /** The clock, for the dinner card time; tests pass a fixed one. */
++  now?: () => Date;
+ }
+ 
+ /**
+- * HOME-01: what to do today. The date line, the calories ring, the workout, the meals, the morning weight, then
+- * the check-in, the waist reminder and workouts kept on this phone when they apply. Each card loads on its own.
++ * HOME-01: what to do today. The date line, the calories ring, the Dinner suggestion when it is time (DIN-10a), the
++ * workout, the meals, the morning weight, then the check-in, the waist reminder and workouts kept on this phone when
++ * they apply. Each card loads on its own.
+  */
+ export function TodayScreen(props: TodayScreenProps) {
+   const { loadToday, refreshKey, localWorkouts, onContinue, onDiscard, progressApi, loadMealDay, onOpenMeals, readOnly = false } = props;
++  const { dinnerApi, onOpenDinner, now = () => new Date() } = props;
+   const date = props.date ?? belgradeToday();
+   const today = useLoaded(loadToday, [loadToday, refreshKey]);
+-  const meals = useLoaded(() => loadMealDay(date), [loadMealDay, date]);
++  const [mealsVersion, setMealsVersion] = useState(0);
++  const meals = useLoaded(() => loadMealDay(date), [loadMealDay, date, mealsVersion]);
++  const reloadMeals = useCallback(() => setMealsVersion((current) => current + 1), []);
++  const nowTime = belgradeTime(now().toISOString());
+   const [progressVersion, setProgressVersion] = useState(0);
+   const progress = useLoaded(() => progressApi.getProgress('FOUR_WEEKS'), [progressApi, progressVersion]);
+   const reloadProgress = useCallback(() => setProgressVersion((current) => current + 1), []);
+@@ -55,6 +68,9 @@ export function TodayScreen(props: TodayScreenProps) {
+       <LoadedCard loaded={meals.state} onRetry={meals.retry} skeletonClass="h-44">
+         {(day) => <CaloriesCard day={day} />}
+       </LoadedCard>
++      {!readOnly && meals.state.status === 'ready' && showsDinnerCard(meals.state.value, nowTime, savedCardTime()) && (
++        <DinnerCard api={dinnerApi} date={date} onOpen={onOpenDinner} onAdded={reloadMeals} />
++      )}
+       <LoadedCard loaded={today.state} onRetry={today.retry} skeletonClass="h-40">
+         {(value) => <WorkoutCard today={value} onStart={(day) => props.onStart(day, value.deload)} onLogOwn={props.onLogOwn} onEdit={props.onEdit} />}
+       </LoadedCard>

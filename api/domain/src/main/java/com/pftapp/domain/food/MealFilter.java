@@ -20,6 +20,12 @@ public final class MealFilter {
         return fitsDietAndAllergies(meal) && (meal.isMine() || !hasDislikedFood(meal));
     }
 
+    /** DIN-6b: a top-up food fits the diet and allergies and is not disliked (MEAL-8, MEAL-11, MEAL-12). */
+    public boolean passesFood(Food food) {
+        boolean dietOk = choice.dietType() != DietType.VEGETARIAN || !food.category().isMeatOrFish();
+        return dietOk && !allergenWarning(food.allergens()) && !isDisliked(food);
+    }
+
     /** SUG-6: the meal fits the diet and allergies, and only a dislike left it out. */
     public boolean removedByDislikes(MealOption meal) {
         return fitsDietAndAllergies(meal) && !passes(meal);

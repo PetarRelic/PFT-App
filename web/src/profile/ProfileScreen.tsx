@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PftApi } from '../api/apiClient';
 import type { GoalChoice, OnboardingStep, ProfileAnswers, Targets } from '../api/types';
+import { DinnerTimeSetting } from '../dinner/DinnerTimeSetting';
 import { DisclaimerText } from '../disclaimer/Disclaimer';
 import { BodyStep } from '../onboarding/steps/BodyStep';
 import { FoodStep } from '../onboarding/steps/FoodStep';
@@ -124,6 +125,7 @@ export function ProfileScreen({ api, email, disclaimerVersion, onLogOut, onDelet
           {editing === section && section === 'TRAINING' && (
             <TrainingStep initial={answers.training} submitLabel={save} onSave={(value) => saved(api.saveTraining(value))} />
           )}
+          {section === 'FOOD' && <DinnerTimeSetting />}
           {editing === section && section === 'FOOD' && (
             <FoodStep initial={answers.food} submitLabel={save} foods={api} onSave={(value) => saved(api.saveFood(value))} />
           )}

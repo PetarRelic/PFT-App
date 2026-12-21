@@ -175,3 +175,41 @@ export interface MealTemplate {
   dayKind: DayKind;
   entries: TemplateEntry[];
 }
+
+/** DIN-4, DIN-7, DIN-7a, DIN-8 (docs/specs/dinner-helper.md). */
+export type DinnerStatus = 'SUGGESTIONS' | 'LIGHT' | 'AT_TARGET' | 'NOTHING_FITS';
+
+/** DIN-1: today's targets minus every entry outside the dinner slot, rounded to 0.1. Can be below zero. */
+export interface LeftForDinner {
+  kcal: number;
+  proteinG: number;
+  carbsG: number;
+}
+
+/** DIN-6: a protein top-up food, added with kind FOOD in grams. */
+export interface TopUp extends Named {
+  foodId: string;
+  grams: number;
+  nutrients: Nutrients;
+}
+
+/** DIN-3 to DIN-6a: a dinner at its portion; topUps are the top-up and its alternatives, best first. */
+export interface SuggestedDinner extends Named {
+  kind: 'RECIPE' | 'MY_MEAL';
+  id: string;
+  servings: number;
+  nutrients: Nutrients;
+  carbsOver: number;
+  topUps: TopUp[];
+}
+
+export interface DinnerSuggestion {
+  status: DinnerStatus;
+  /** DIN-9: the dinner slot already has an entry. */
+  dinnerPlanned: boolean;
+  lowCarb: boolean;
+  left: LeftForDinner;
+  dinners: SuggestedDinner[];
+  /** DIN-7: top-up foods alone, when status is LIGHT. */
+  light: TopUp[];
+}

@@ -925,5 +925,39 @@
     "confirm": "Delete",
     "inUse": "Used in {{meals}}. Remove it from that meal first.",
     "failed": "That did not work. Try again."
+  },
+  "dinner": {
+    "title": "Dinner suggestion",
+    "leftLabel": "Left for dinner",
+    "leftNote": "What your targets leave after the rest of today's meals",
+    "kcal": "kcal",
+    "protein": "protein",
+    "carbs": "carbs",
+    "carbsLowCarb": "carbs (low carb)",
+    "grams": "{{grams}} g",
+    "bestThree": "Best 3 for what is left, most protein first.",
+    "listLabel": "Dinners",
+    "topUp": "With {{grams}} g {{name}}: {{kcal}} kcal, {{protein}} g protein",
+    "otherTopUp": "Other top-up",
+    "carbsOver": "+{{grams}} g carbs",
+    "add": "Add",
+    "added": "Added",
+    "addLabel": "Add {{name}} to dinner",
+    "addedNote": "Dinner planned. You can still change it on Meals.",
+    "addFailed": "Couldn't save that. Try again.",
+    "planned": "Dinner planned",
+    "showAnyway": "Show options anyway",
+    "light": "Less than 250 kcal left, so here is a light dinner.",
+    "atTarget": "You have reached today's calories.",
+    "nothingFits": "No dinner fits what is left today.",
+    "seeAll": "See all dinners",
+    "card": {
+      "left": "{{kcal}} kcal and {{protein}} g protein left",
+      "more": "See more dinners"
+    },
+    "time": {
+      "label": "Dinner suggestion from",
+      "hint": "Today shows the Dinner suggestion once lunch is eaten, or from this time. Saved on this phone."
+    }
   }
 }

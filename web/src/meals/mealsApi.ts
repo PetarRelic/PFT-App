@@ -8,6 +8,7 @@ export type MealsApi = Pick<
   | 'getRecipe'
   | 'getMealDay'
   | 'getMealSuggestions'
+  | 'getDinnerSuggestion'
   | 'addFoodEntry'
   | 'changeFoodEntry'
   | 'deleteFoodEntry'

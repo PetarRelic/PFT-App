@@ -3,6 +3,7 @@ package com.pftapp.adapters.rest.meals;
 import com.pftapp.adapters.rest.CurrentUser;
 import com.pftapp.application.meals.LogFood;
 import com.pftapp.application.meals.ShowMealDay;
+import com.pftapp.application.meals.SuggestDinner;
 import com.pftapp.application.meals.SuggestMeals;
 import com.pftapp.domain.food.MealType;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -22,17 +23,19 @@ import org.springframework.web.bind.annotation.RestController;
 import java.time.LocalDate;
 import java.util.UUID;
 
-/** A day of meals, its suggestions and its entries (docs/specs/meals.md, UI-6). */
+/** A day of meals, its suggestions, its dinner suggestion and its entries (docs/specs/meals.md, dinner-helper.md). */
 @RestController
 public class MealsController {
 
     private final ShowMealDay showMealDay;
     private final SuggestMeals suggestMeals;
+    private final SuggestDinner suggestDinner;
     private final LogFood logFood;
 
-    public MealsController(ShowMealDay showMealDay, SuggestMeals suggestMeals, LogFood logFood) {
+    public MealsController(ShowMealDay showMealDay, SuggestMeals suggestMeals, SuggestDinner suggestDinner, LogFood logFood) {
         this.showMealDay = showMealDay;
         this.suggestMeals = suggestMeals;
+        this.suggestDinner = suggestDinner;
         this.logFood = logFood;
     }
 
@@ -47,6 +50,12 @@ public class MealsController {
                                         @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
                                         @RequestParam MealType mealType) {
         return MealSuggestionsResponse.from(mealType, suggestMeals.suggest(CurrentUser.of(accessToken), date, mealType));
+    }
+
+    @GetMapping("/api/meals/days/{date}/dinner-suggestion")
+    DinnerSuggestionResponse dinnerSuggestion(@AuthenticationPrincipal Jwt accessToken,
+                                              @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        return DinnerSuggestionResponse.from(suggestDinner.suggest(CurrentUser.of(accessToken), date));
     }
 
     @PostMapping("/api/meals/days/{date}/entries")

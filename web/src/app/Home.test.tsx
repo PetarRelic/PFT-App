@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ApiError } from '../api/ApiError';
+import { entry, mealDay } from '../meals/mealsFixtures';
 import { fakeApi } from '../test/fakeApi';
 import { renderWithI18n } from '../test/renderWithI18n';
 import { startOwn } from '../workout/draft';
@@ -57,6 +58,27 @@ describe('Home', () => {
     setUp();
 
     await userEvent.click(await screen.findByRole('button', { name: 'Pick Dinner' }));
+
+    expect(await screen.findByRole('tab', { name: 'Dinner' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('DIN-10c: See more dinners on the Today card opens the Dinner suggestion, and Back returns to Today', async () => {
+    const lunchEaten = (date: string) => mealDay({ date, today: date, entries: [entry({ id: 'l1', mealType: 'LUNCH', eaten: true })] });
+    setUp(fakeApi({ getMealDay: vi.fn(async (date: string) => lunchEaten(date)) }));
+
+    await userEvent.click(await screen.findByRole('button', { name: 'See more dinners' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Dinner suggestion' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeInTheDocument();
+  });
+
+  it('DIN-10c: See all dinners goes to the Meals dinner tab', async () => {
+    const lunchEaten = (date: string) => mealDay({ date, today: date, entries: [entry({ id: 'l1', mealType: 'LUNCH', eaten: true })] });
+    setUp(fakeApi({ getMealDay: vi.fn(async (date: string) => lunchEaten(date)) }));
+
+    await userEvent.click(await screen.findByRole('button', { name: 'See more dinners' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'See all dinners' }));
 
     expect(await screen.findByRole('tab', { name: 'Dinner' })).toHaveAttribute('aria-selected', 'true');
   });

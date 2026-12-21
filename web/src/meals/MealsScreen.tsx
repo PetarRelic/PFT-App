@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { DinnerSuggestionScreen } from '../dinner/DinnerSuggestionScreen';
 import type { EntryChange, EntryRequest, Food, FoodEntry, MealDay, MealSuggestions, MealType, SuggestedMeal } from '../api/mealTypes';
 import { MyFoodsPanel } from '../scan/MyFoodsPanel';
 import { foodOf } from '../scan/myFoodText';
@@ -19,7 +20,7 @@ import { SuggestionList } from './SuggestionList';
 import { useMealDay } from './useMealDay';
 
 type OpenSheet = { kind: 'meal'; meal: SuggestedMeal } | { kind: 'food' };
-type View = 'day' | 'myMeals' | 'myFoods' | 'scan';
+type View = 'day' | 'myMeals' | 'myFoods' | 'scan' | 'dinner';
 
 interface MealsScreenProps {
   api: MealsApi;
@@ -28,13 +29,21 @@ interface MealsScreenProps {
   initialSlot?: MealType;
   /** The phone's camera and readers; tests pass fakes. */
   scanTools?: ScanTools;
+  /** DIN-10c: opened from the Today card, so the Dinner suggestion shows first. */
+  openDinner?: boolean;
+  /** DIN-10c: Back from a Dinner suggestion opened on Today goes back to Today. */
+  onDinnerBack?: () => void;
 }
 
-/** UI-6 to UI-8, UI-14: one day of meals, its suggestions, my meals and templates, my foods and Scan a food. */
-export function MealsScreen({ api, today, initialSlot, scanTools }: MealsScreenProps) {
+/**
+ * UI-6 to UI-8, UI-14, DIN-10c: one day of meals, its suggestions, my meals and templates, my foods, Scan a food and
+ * the Dinner suggestion.
+ */
+export function MealsScreen({ api, today, initialSlot, scanTools, openDinner = false, onDinnerBack }: MealsScreenProps) {
   const { t } = useTranslation();
   const [date, setDate] = useState(today);
-  const [view, setView] = useState<View>('day');
+  const [view, setView] = useState<View>(openDinner ? 'dinner' : 'day');
+  const [dinnerFromToday, setDinnerFromToday] = useState(openDinner);
   const [scannedFood, setScannedFood] = useState<Food>();
   const { day, failed, reload } = useMealDay(api.getMealDay, date);
 
@@ -44,8 +53,20 @@ export function MealsScreen({ api, today, initialSlot, scanTools }: MealsScreenP
   if (view === 'myFoods') {
     return <MyFoodsPanel api={api} scanTools={scanTools} onBack={() => setView('day')} />;
   }
+  const leaveDinner = () => {
+    if (dinnerFromToday && onDinnerBack) {
+      onDinnerBack();
+      return;
+    }
+    setView('day');
+  };
+  const seeAllDinners = () => {
+    setDinnerFromToday(false);
+    setView('day');
+  };
   return (
     <>
+      {view === 'dinner' && <DinnerSuggestionScreen api={api} date={date} onBack={leaveDinner} onSeeAll={seeAllDinners} onAdded={reload} />}
       {view === 'scan' && (
         <ScanScreen
           api={api}
@@ -57,8 +78,8 @@ export function MealsScreen({ api, today, initialSlot, scanTools }: MealsScreenP
           }}
         />
       )}
-      {/* UI-14: the day stays as it was while scanning, so I come back to the same meal type. */}
-      <section hidden={view === 'scan'} className="flex flex-col gap-4" aria-labelledby="meals-title">
+      {/* UI-14, DIN-10c: the day stays as it was while scanning or on the Dinner suggestion, so I come back to the same meal type. */}
+      <section hidden={view === 'scan' || view === 'dinner'} className="flex flex-col gap-4" aria-labelledby="meals-title">
         <div className="flex items-center justify-between gap-3">
           <h1 id="meals-title" className="font-display text-3xl leading-tight font-bold tracking-tight">
             {t('nav.meals')}
@@ -83,6 +104,7 @@ export function MealsScreen({ api, today, initialSlot, scanTools }: MealsScreenP
             onChanged={reload}
             initialSlot={date === today ? initialSlot : undefined}
             onScan={() => setView('scan')}
+            onOpenDinner={() => setView('dinner')}
             scannedFood={scannedFood}
             onScannedFoodDone={() => setScannedFood(undefined)}
           />
@@ -113,12 +135,14 @@ interface MealDayViewProps {
   onChanged: () => void;
   initialSlot?: MealType;
   onScan: () => void;
+  /** DIN-10c: the Dinner suggestion button on the dinner tab. */
+  onOpenDinner: () => void;
   /** UI-14: a food just scanned, shown chosen in the Log other food sheet. */
   scannedFood?: Food;
   onScannedFoodDone: () => void;
 }
 
-function MealDayView({ day, api, onChanged, initialSlot, onScan, scannedFood, onScannedFoodDone }: MealDayViewProps) {
+function MealDayView({ day, api, onChanged, initialSlot, onScan, onOpenDinner, scannedFood, onScannedFoodDone }: MealDayViewProps) {
   const { t, i18n } = useTranslation();
   const [chosen, setChosen] = useState<MealType | undefined>(initialSlot);
   const [sheet, setSheet] = useState<OpenSheet>();
@@ -193,6 +217,11 @@ function MealDayView({ day, api, onChanged, initialSlot, onScan, scannedFood, on
       <FilterLine filters={day.filters} />
       {problem && <p className="text-sm font-semibold text-link">{t('meals.problem')}</p>}
       <EntryList entries={day.entries.filter((entry) => entry.mealType === mealType)} canEat={eatable} onChange={change} onRemove={remove} />
+      {mealType === 'DINNER' && (
+        <button type="button" onClick={onOpenDinner} className="min-h-12 rounded-pill bg-ink px-5 text-sm font-semibold text-bg">
+          {t('dinner.title')}
+        </button>
+      )}
       {suggestions && suggestions.mealType === mealType && (
         <SuggestionList
           suggestions={suggestions}

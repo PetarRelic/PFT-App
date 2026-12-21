@@ -229,4 +229,48 @@ describe('MealsScreen', () => {
     expect(await screen.findByRole('tab', { name: 'Doručak' })).toBeInTheDocument();
     expect(await screen.findByText('Salata sa tunjevinom i pasuljem')).toBeInTheDocument();
   });
+
+  describe('Dinner suggestion', () => {
+    it('DIN-10c: the dinner tab has a Dinner suggestion button that opens the screen for the day shown', async () => {
+      const api = await openMeals();
+
+      expect(screen.queryByRole('button', { name: 'Dinner suggestion' })).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole('tab', { name: 'Dinner' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Dinner suggestion' }));
+
+      expect(await screen.findByRole('heading', { level: 1, name: 'Dinner suggestion' })).toBeInTheDocument();
+      expect(api.getDinnerSuggestion).toHaveBeenCalledWith(TODAY);
+    });
+
+    it('DIN-10c: See all dinners and Back return to the dinner tab', async () => {
+      await openMeals();
+      await userEvent.click(screen.getByRole('tab', { name: 'Dinner' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Dinner suggestion' }));
+
+      await userEvent.click(await screen.findByRole('button', { name: 'See all dinners' }));
+
+      expect(screen.getByRole('tab', { name: 'Dinner' })).toHaveAttribute('aria-selected', 'true');
+      expect(screen.queryByRole('heading', { level: 1, name: 'Dinner suggestion' })).not.toBeInTheDocument();
+    });
+
+    it('DIN-9: adding a dinner loads the day again', async () => {
+      const api = fakeApi();
+      await openMeals(api);
+      await userEvent.click(screen.getByRole('tab', { name: 'Dinner' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Dinner suggestion' }));
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Add Cauliflower, cheese and egg bake to dinner' }));
+
+      await vi.waitFor(() => expect(api.getMealDay).toHaveBeenCalledTimes(2));
+    });
+
+    it('DIN-10c: opened from Today it starts on the Dinner suggestion, and Back goes back to Today', async () => {
+      const onDinnerBack = vi.fn();
+      await renderWithI18n(<MealsScreen api={fakeApi()} today={TODAY} initialSlot="DINNER" openDinner onDinnerBack={onDinnerBack} />);
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Back' }));
+
+      expect(onDinnerBack).toHaveBeenCalled();
+    });
+  });
 });

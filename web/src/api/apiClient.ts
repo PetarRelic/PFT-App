@@ -11,6 +11,7 @@ import type {
 } from './gymTypes';
 import type {
   DayKind,
+  DinnerSuggestion,
   EntryChange,
   EntryRequest,
   Food,
@@ -83,6 +84,7 @@ export interface PftApi {
   getRecipe(recipeId: string): Promise<Recipe>;
   getMealDay(date: string): Promise<MealDay>;
   getMealSuggestions(date: string, mealType: MealType): Promise<MealSuggestions>;
+  getDinnerSuggestion(date: string): Promise<DinnerSuggestion>;
   addFoodEntry(date: string, entry: EntryRequest): Promise<FoodEntry>;
   changeFoodEntry(entryId: string, change: EntryChange): Promise<FoodEntry>;
   deleteFoodEntry(entryId: string): Promise<void>;
@@ -245,6 +247,7 @@ export function createApiClient(fetcher: typeof fetch = fetch.bind(globalThis)):
     getRecipe: (recipeId) => send('GET', `/api/recipes/${encodeURIComponent(recipeId)}`),
     getMealDay: (date) => send('GET', `/api/meals/days/${date}`),
     getMealSuggestions: (date, mealType) => send('GET', withQuery(`/api/meals/days/${date}/suggestions`, { mealType })),
+    getDinnerSuggestion: (date) => send('GET', `/api/meals/days/${date}/dinner-suggestion`),
     addFoodEntry: (date, entry) => send('POST', `/api/meals/days/${date}/entries`, entry),
     changeFoodEntry: (entryId, change) => send('PUT', `/api/meals/entries/${entryId}`, change),
     deleteFoodEntry: (entryId) => send('DELETE', `/api/meals/entries/${entryId}`),

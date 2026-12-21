@@ -1,5 +1,6 @@
 import type { PftApi } from '../api/apiClient';
 import type { Account, BodyData, ProfileAnswers, Targets } from '../api/types';
+import { dinnerSuggestion } from '../dinner/dinnerFixtures';
 import { entry, food, mealDay, myMeal, recipe, suggestions } from '../meals/mealsFixtures';
 import { myFood } from '../scan/scanFixtures';
 import { progress, weekSummary } from '../progress/progressFixtures';
@@ -80,6 +81,7 @@ export function fakeApi(overrides: Partial<PftApi> = {}): PftApi & Record<keyof 
     getRecipe: vi.fn(async () => recipe()),
     getMealDay: vi.fn(async (date: string) => mealDay({ date })),
     getMealSuggestions: vi.fn(async (_date: string, mealType) => suggestions({ mealType })),
+    getDinnerSuggestion: vi.fn(async () => dinnerSuggestion()),
     addFoodEntry: vi.fn(async (date, request) => entry({ ...request, date, eaten: request.eaten ?? false })),
     changeFoodEntry: vi.fn(async (id, change) => entry({ id, ...change })),
     deleteFoodEntry: vi.fn(async () => undefined),

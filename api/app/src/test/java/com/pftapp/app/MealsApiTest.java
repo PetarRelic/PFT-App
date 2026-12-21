@@ -120,6 +120,39 @@ class MealsApiTest extends ApiTest {
     }
 
     @Test
+    @DisplayName("DIN-1 to DIN-9: the dinner suggestion is worked out from what is left, and Add plans the dinner and its top-up")
+    void dinnerSuggestion() throws JSONException {
+        add("2026-12-01", """
+                {"mealType":"BREAKFAST","kind":"RECIPE","refId":"protein-tortilla-eggs","amount":1,"eaten":true}""");
+
+        JSONObject suggestion = day(TODAY_PATH + "/dinner-suggestion");
+
+        assertEquals("{\"status\":\"SUGGESTIONS\",\"dinnerPlanned\":false,\"lowCarb\":true,\"light\":[]}",
+                suggestion.toString(), false);
+        assertThat(suggestion.getJSONObject("left").getDouble("kcal")).isPositive();
+        JSONArray dinners = suggestion.getJSONArray("dinners");
+        assertThat(dinners.length()).isBetween(1, 3);
+        JSONObject first = dinners.getJSONObject(0);
+        assertThat(first.getString("kind")).isEqualTo("RECIPE");
+        assertThat(first.getDouble("servings")).isBetween(0.5, 1.5);
+        for (int i = 0; i < dinners.length(); i++) {
+            JSONArray topUps = dinners.getJSONObject(i).getJSONArray("topUps");
+            for (int j = 0; j < topUps.length(); j++) {
+                assertThat(topUps.getJSONObject(j).getString("foodId"))
+                        .as("DIN-6b: lactose allergy leaves posni sir and yogurt out").isIn("turkey-ham", "tuna-water", "egg");
+            }
+        }
+
+        add("2026-12-01", "{\"mealType\":\"DINNER\",\"kind\":\"RECIPE\",\"refId\":\"" + first.getString("id")
+                + "\",\"amount\":" + first.getDouble("servings") + "}");
+        JSONObject planned = day(TODAY_PATH + "/dinner-suggestion");
+
+        assertThat(planned.getBoolean("dinnerPlanned")).isTrue();
+        assertEquals(suggestion.getJSONArray("dinners"), planned.getJSONArray("dinners"), true);
+        assertThat(api.get("/api/meals/days/2026-11-20/dinner-suggestion").statusCode()).isEqualTo(422);
+    }
+
+    @Test
     @DisplayName("MEAL-02b, MEAL-03, DAY-4: entries are added, eaten, scaled and removed, and the day adds them up")
     void entries() throws JSONException {
         JSONObject salad = add("2026-12-01", """

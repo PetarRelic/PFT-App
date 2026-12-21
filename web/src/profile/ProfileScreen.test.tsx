@@ -47,6 +47,12 @@ describe('ProfileScreen', () => {
     expect(screen.getByRole('button', { name: 'Delete my account' })).toBeEnabled();
   });
 
+  it('DIN-10b: the Food section has the Dinner suggestion time', async () => {
+    await renderProfile();
+
+    expect(await screen.findByRole('combobox', { name: 'Dinner suggestion from' })).toHaveValue('18:00');
+  });
+
   it('PRF-06c: the disclaimer can be read from Profile', async () => {
     await renderProfile();
 

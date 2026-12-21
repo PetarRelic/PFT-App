@@ -24,6 +24,7 @@ import com.pftapp.application.meals.MyFoods;
 import com.pftapp.application.meals.MyMealStore;
 import com.pftapp.application.meals.MyMeals;
 import com.pftapp.application.meals.ShowMealDay;
+import com.pftapp.application.meals.SuggestDinner;
 import com.pftapp.application.meals.SuggestMeals;
 import com.pftapp.application.meals.UserFoods;
 import com.pftapp.application.onboarding.AnswersStore;
@@ -31,6 +32,7 @@ import com.pftapp.application.onboarding.ShowTargets;
 import com.pftapp.application.progress.FoodLog;
 import com.pftapp.domain.food.FoodCatalogue;
 import com.pftapp.domain.food.RecipeBook;
+import com.pftapp.domain.food.TopUpList;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -107,6 +109,11 @@ class MealsConfiguration {
     }
 
     @Bean
+    SuggestDinner suggestDinner(MealData data, FoodEntryStore entries, FoodCatalogue catalogue) {
+        return new SuggestDinner(data, entries, TopUpList.standard(catalogue));
+    }
+
+    @Bean
     LogFood logFood(MealData data, FoodEntryStore entries, FoodDayStore days) {
         return new LogFood(data, entries, days);
     }
@@ -137,8 +144,9 @@ class MealsConfiguration {
     }
 
     @Bean
-    MealsController mealsController(ShowMealDay showMealDay, SuggestMeals suggestMeals, LogFood logFood) {
-        return new MealsController(showMealDay, suggestMeals, logFood);
+    MealsController mealsController(ShowMealDay showMealDay, SuggestMeals suggestMeals, SuggestDinner suggestDinner,
+                                    LogFood logFood) {
+        return new MealsController(showMealDay, suggestMeals, suggestDinner, logFood);
     }
 
     @Bean

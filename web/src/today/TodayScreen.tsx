@@ -3,11 +3,14 @@ import { useTranslation } from 'react-i18next';
 import type { PlanDay, Today, Workout } from '../api/gymTypes';
 import type { MealDay, MealType } from '../api/mealTypes';
 import type { Progress } from '../api/progressTypes';
+import type { DinnerApi } from '../dinner/dinnerApi';
+import { savedCardTime, showsDinnerCard } from '../dinner/dinnerCardRules';
+import { DinnerCard } from '../dinner/DinnerCard';
 import { CheckInCard } from '../progress/CheckInCard';
 import { LogForm } from '../progress/LogForm';
 import type { ProgressApi } from '../progress/progressApi';
 import { WaistCard } from '../progress/WaistCard';
-import { belgradeToday, dayLabel } from '../workout/gymText';
+import { belgradeTime, belgradeToday, dayLabel } from '../workout/gymText';
 import { LocalWorkoutList } from '../workout/LocalWorkoutList';
 import type { LocalWorkout } from '../workout/localWorkouts';
 import { CaloriesCard } from './CaloriesCard';
@@ -34,17 +37,27 @@ interface TodayScreenProps {
   date?: string;
   /** PWA-5: offline, nothing can be saved except workouts, which wait on this phone. */
   readOnly?: boolean;
+  /** DIN-10a: the Dinner suggestion card. */
+  dinnerApi: DinnerApi;
+  onOpenDinner: () => void;
+  /** The clock, for the dinner card time; tests pass a fixed one. */
+  now?: () => Date;
 }
 
 /**
- * HOME-01: what to do today. The date line, the calories ring, the workout, the meals, the morning weight, then
- * the check-in, the waist reminder and workouts kept on this phone when they apply. Each card loads on its own.
+ * HOME-01: what to do today. The date line, the calories ring, the Dinner suggestion when it is time (DIN-10a), the
+ * workout, the meals, the morning weight, then the check-in, the waist reminder and workouts kept on this phone when
+ * they apply. Each card loads on its own.
  */
 export function TodayScreen(props: TodayScreenProps) {
   const { loadToday, refreshKey, localWorkouts, onContinue, onDiscard, progressApi, loadMealDay, onOpenMeals, readOnly = false } = props;
+  const { dinnerApi, onOpenDinner, now = () => new Date() } = props;
   const date = props.date ?? belgradeToday();
   const today = useLoaded(loadToday, [loadToday, refreshKey]);
-  const meals = useLoaded(() => loadMealDay(date), [loadMealDay, date]);
+  const [mealsVersion, setMealsVersion] = useState(0);
+  const meals = useLoaded(() => loadMealDay(date), [loadMealDay, date, mealsVersion]);
+  const reloadMeals = useCallback(() => setMealsVersion((current) => current + 1), []);
+  const nowTime = belgradeTime(now().toISOString());
   const [progressVersion, setProgressVersion] = useState(0);
   const progress = useLoaded(() => progressApi.getProgress('FOUR_WEEKS'), [progressApi, progressVersion]);
   const reloadProgress = useCallback(() => setProgressVersion((current) => current + 1), []);
@@ -55,6 +68,9 @@ export function TodayScreen(props: TodayScreenProps) {
       <LoadedCard loaded={meals.state} onRetry={meals.retry} skeletonClass="h-44">
         {(day) => <CaloriesCard day={day} />}
       </LoadedCard>
+      {!readOnly && meals.state.status === 'ready' && showsDinnerCard(meals.state.value, nowTime, savedCardTime()) && (
+        <DinnerCard api={dinnerApi} date={date} onOpen={onOpenDinner} onAdded={reloadMeals} />
+      )}
       <LoadedCard loaded={today.state} onRetry={today.retry} skeletonClass="h-40">
         {(value) => <WorkoutCard today={value} onStart={(day) => props.onStart(day, value.deload)} onLogOwn={props.onLogOwn} onEdit={props.onEdit} />}
       </LoadedCard>

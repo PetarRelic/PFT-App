@@ -22,6 +22,7 @@ import com.pftapp.application.scan.ParseLabel;
 import com.pftapp.application.meals.MyMeals;
 import com.pftapp.application.meals.UserFoods;
 import com.pftapp.application.meals.ShowMealDay;
+import com.pftapp.application.meals.SuggestDinner;
 import com.pftapp.application.meals.SuggestMeals;
 import com.pftapp.application.onboarding.CompleteOnboarding;
 import com.pftapp.application.onboarding.SaveAnswers;
@@ -43,6 +44,7 @@ import com.pftapp.application.stepsync.ManageStepSyncKey;
 import com.pftapp.application.stepsync.SyncSteps;
 import com.pftapp.domain.food.FoodCatalogue;
 import com.pftapp.domain.food.RecipeBook;
+import com.pftapp.domain.food.TopUpList;
 import com.pftapp.domain.gym.ExerciseCatalogue;
 
 import java.time.Instant;
@@ -99,6 +101,7 @@ public class TestApplication {
             myMealStore, userFoods, clock);
     public final ShowMealDay showMealDay = new ShowMealDay(mealData, foodEntries, mealTemplateStore, foodDays);
     public final SuggestMeals suggestMeals = new SuggestMeals(mealData, foodEntries);
+    public final SuggestDinner suggestDinner = new SuggestDinner(mealData, foodEntries, TopUpList.standard(foodCatalogue));
     public final LogFood logFood = new LogFood(mealData, foodEntries, foodDays);
     public final MyMeals myMeals = new MyMeals(mealData, myMealStore);
     public final MyFoods myFoods = new MyFoods(mealData, myFoodStore, myMealStore);

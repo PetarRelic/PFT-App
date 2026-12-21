@@ -57,6 +57,11 @@ for (const theme of THEMES) {
     await expect(page.getByRole('dialog', { name: 'Log other food' })).toBeVisible();
     await expectNoViolations(page, 'Meals with a sheet open');
     await page.keyboard.press('Escape');
+    await page.getByRole('tab', { name: 'Dinner' }).click();
+    await page.getByRole('button', { name: 'Dinner suggestion' }).click();
+    await expect(page.getByRole('region', { name: 'Left for dinner' })).toBeVisible();
+    await expectNoViolations(page, 'Dinner suggestion');
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
 
     await openTab(page, 'Progress');
     await expectNoViolations(page, 'Progress');

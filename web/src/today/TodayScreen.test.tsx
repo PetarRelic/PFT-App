@@ -1,6 +1,6 @@
 import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { mealDay } from '../meals/mealsFixtures';
+import { entry, mealDay } from '../meals/mealsFixtures';
 import { checkIn, progress } from '../progress/progressFixtures';
 import { fakeApi } from '../test/fakeApi';
 import { renderWithI18n } from '../test/renderWithI18n';
@@ -21,6 +21,10 @@ function setUp(overrides: Partial<Parameters<typeof TodayScreen>[0]> = {}) {
     progressApi: fakeApi(),
     loadMealDay: vi.fn(async (date: string) => mealDay({ date, eaten: { kcal: 640, proteinG: 52, fatG: 20, carbsG: 30 } })),
     onOpenMeals: vi.fn(),
+    dinnerApi: fakeApi(),
+    onOpenDinner: vi.fn(),
+    /** 09:00 in Belgrade, before the dinner card time. */
+    now: () => new Date('2026-12-01T08:00:00Z'),
     ...overrides,
   };
   const view = renderWithI18n(<TodayScreen {...props} />);
@@ -158,5 +162,63 @@ describe('TodayScreen', () => {
     setUp({ progressApi: fakeApi({ getProgress: vi.fn(async () => progress({ waistDue: true })) }) });
 
     expect(await screen.findByRole('region', { name: 'Measure your waist this week' })).toBeInTheDocument();
+  });
+
+  describe('Dinner suggestion card', () => {
+    const lunchEaten = mealDay({ entries: [entry({ id: 'l1', mealType: 'LUNCH', eaten: true })] });
+
+    it('DIN-10a: shows once lunch is eaten, between the calories and the workout', async () => {
+      setUp({ loadMealDay: vi.fn(async () => lunchEaten) });
+
+      const card = await screen.findByRole('region', { name: 'Dinner suggestion' });
+      const calories = screen.getByRole('region', { name: 'Calories today' });
+      const workout = await screen.findByText('Upper body');
+      expect(follows(calories, card) && follows(card, workout)).toBe(true);
+    });
+
+    it('DIN-h: before the card time and with lunch not eaten there is no card', async () => {
+      setUp({ loadMealDay: vi.fn(async () => mealDay()) });
+      await screen.findByText('Upper body');
+      expect(screen.queryByRole('region', { name: 'Dinner suggestion' })).not.toBeInTheDocument();
+    });
+
+    it('DIN-10a, DIN-10b: from 18:00 Belgrade time the card shows without lunch eaten', async () => {
+      setUp({ loadMealDay: vi.fn(async () => mealDay()), now: () => new Date('2026-12-01T17:00:00Z') });
+
+      expect(await screen.findByRole('region', { name: 'Dinner suggestion' })).toBeInTheDocument();
+    });
+
+    it('DIN-10b: the card time picked in Profile counts', async () => {
+      localStorage.setItem('pft.dinnerCardTime', '16:30');
+      setUp({ loadMealDay: vi.fn(async () => mealDay()), now: () => new Date('2026-12-01T15:45:00Z') });
+
+      expect(await screen.findByRole('region', { name: 'Dinner suggestion' })).toBeInTheDocument();
+      localStorage.clear();
+    });
+
+    it('DIN-10a: offline, the card is not shown', async () => {
+      setUp({ loadMealDay: vi.fn(async () => lunchEaten), readOnly: true });
+
+      await screen.findByText('Upper body');
+      expect(screen.queryByRole('region', { name: 'Dinner suggestion' })).not.toBeInTheDocument();
+    });
+
+    it('DIN-9: adding from the card loads the meals of today again', async () => {
+      const loadMealDay = vi.fn(async () => lunchEaten);
+      const { dinnerApi } = setUp({ loadMealDay });
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Add Grilled turkey with vegetables to dinner' }));
+
+      expect(dinnerApi.addFoodEntry).toHaveBeenCalled();
+      await vi.waitFor(() => expect(loadMealDay).toHaveBeenCalledTimes(2));
+    });
+
+    it('DIN-10c: See more dinners opens the Dinner suggestion screen', async () => {
+      const { onOpenDinner } = setUp({ loadMealDay: vi.fn(async () => lunchEaten) });
+
+      await userEvent.click(await screen.findByRole('button', { name: 'See more dinners' }));
+
+      expect(onOpenDinner).toHaveBeenCalled();
+    });
   });
 });

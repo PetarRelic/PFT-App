@@ -925,5 +925,39 @@
     "confirm": "Obriši",
     "inUse": "Koristi se u: {{meals}}. Prvo je ukloni iz tog obroka.",
     "failed": "Nije uspelo. Pokušaj ponovo."
+  },
+  "dinner": {
+    "title": "Predlog za večeru",
+    "leftLabel": "Ostalo za večeru",
+    "leftNote": "Ono što ciljevi ostavljaju posle ostalih današnjih obroka",
+    "kcal": "kcal",
+    "protein": "proteini",
+    "carbs": "UH",
+    "carbsLowCarb": "UH (malo UH)",
+    "grams": "{{grams}} g",
+    "bestThree": "Najbolje 3 za ono što je ostalo, prvo najviše proteina.",
+    "listLabel": "Večere",
+    "topUp": "Uz {{grams}} g, {{name}}: {{kcal}} kcal, {{protein}} g proteina",
+    "otherTopUp": "Drugi dodatak",
+    "carbsOver": "+{{grams}} g UH",
+    "add": "Dodaj",
+    "added": "Dodato",
+    "addLabel": "Dodaj {{name}} za večeru",
+    "addedNote": "Večera je isplanirana. Možeš je promeniti u Obrocima.",
+    "addFailed": "Nije sačuvano. Pokušaj ponovo.",
+    "planned": "Večera je isplanirana",
+    "showAnyway": "Ipak prikaži predloge",
+    "light": "Ostalo je manje od 250 kcal, pa evo lagane večere.",
+    "atTarget": "Današnje kalorije su dostignute.",
+    "nothingFits": "Nijedna večera ne staje u ono što je danas ostalo.",
+    "seeAll": "Sve večere",
+    "card": {
+      "left": "Ostalo {{kcal}} kcal i {{protein}} g proteina",
+      "more": "Još predloga"
+    },
+    "time": {
+      "label": "Predlog za večeru od",
+      "hint": "Danas prikazuje predlog za večeru kada je ručak pojeden, ili od ovog vremena. Čuva se na ovom telefonu."
+    }
   }
 }

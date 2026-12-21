@@ -30,11 +30,13 @@ describe('API-2: meals calls follow the contract paths', () => {
     await api.getRecipe('tuna-bean-salad');
     await api.getMealDay('2026-12-01');
     await api.getMealSuggestions('2026-12-01', 'LUNCH');
+    await api.getDinnerSuggestion('2026-12-01');
 
     expect(calls.map((call) => call.path)).toEqual([
       '/api/recipes/tuna-bean-salad',
       '/api/meals/days/2026-12-01',
       '/api/meals/days/2026-12-01/suggestions?mealType=LUNCH',
+      '/api/meals/days/2026-12-01/dinner-suggestion',
     ]);
   });
 

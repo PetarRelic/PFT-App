@@ -1,0 +1,19 @@
+Add the Dinner suggestion: dinners sized to what is left today (M9)
+
+- Domain (DIN-1 to DIN-8): DinnerHelper works out what is left outside the
+  dinner slot, sizes each dinner from 0.5 to 1.5 servings to the kcal (and, for
+  low carb, the carbs) left, orders by protein covered, and adds a protein top-up
+  with up to 2 alternatives when more than 10 g protein and 50 kcal are left.
+  Light dinner under 250 kcal, AT_TARGET, NOTHING_FITS.
+- Top-up foods in catalogue/top-ups.csv: posni sir, zrnasti sir 1%, Greek yogurt,
+  turkey ham, canned tuna in water, egg; filtered like recipes.
+- API: GET /api/meals/days/{date}/dinner-suggestion (contract first). Add reuses
+  POST /api/meals/days/{date}/entries. No migration: V8 stays with M13.
+- Web: Dinner suggestion card on Today (once lunch is eaten, or from 18:00),
+  Dinner suggestion screen per the mock-up with Other top-up, a button on the
+  Meals dinner tab, and "Dinner suggestion from" in Profile, Food (saved on
+  this phone). English and Serbian.
+- Tests: domain, application and API tests, web unit tests, E2E-19, and the
+  Dinner suggestion screen in the WCAG checks (E2E-14).
+
+Spec: docs/specs/dinner-helper.md

@@ -1,5 +1,6 @@
 const LANGUAGE_KEY = 'pft.language';
 const THEME_KEY = 'pft.theme';
+const DINNER_CARD_TIME_KEY = 'pft.dinnerCardTime';
 
 function read(key: string): string | null {
   try {
@@ -22,4 +23,6 @@ export const preferences = {
   saveLanguage: (language: string) => write(LANGUAGE_KEY, language),
   savedTheme: () => read(THEME_KEY),
   saveTheme: (theme: string) => write(THEME_KEY, theme),
+  savedDinnerCardTime: () => read(DINNER_CARD_TIME_KEY),
+  saveDinnerCardTime: (time: string) => write(DINNER_CARD_TIME_KEY, time),
 };
