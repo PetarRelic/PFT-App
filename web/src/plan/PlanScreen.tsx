@@ -5,6 +5,7 @@ import type { PlanDay, WeekPlan, Workout } from '../api/gymTypes';
 import type { Weekday } from '../api/types';
 import { Button } from '../ui/Button';
 import { exerciseLine } from '../workout/exerciseLine';
+import { HowToButton } from '../howto/HowToButton';
 import { dayLabel, exerciseName, isStillOpen } from '../workout/gymText';
 import { MoveDays } from './MoveDays';
 
@@ -131,9 +132,12 @@ function DayRow({ day, plan, today, onStart, onEdit }: DayRowProps) {
               </summary>
               <ul className="flex flex-col gap-1 pb-1">
                 {session.exercises.map((exercise) => (
-                  <li key={exercise.position} className="flex justify-between gap-3">
+                  <li key={exercise.position} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                     <span className="font-semibold">{exerciseName(exercise, i18n.language)}</span>
-                    <span className="text-muted">{exerciseLine(exercise, t, i18n.language)}</span>
+                    <span className="flex items-center gap-2">
+                      <span className="text-muted">{exerciseLine(exercise, t, i18n.language)}</span>
+                      <HowToButton exercise={exercise} />
+                    </span>
                   </li>
                 ))}
               </ul>

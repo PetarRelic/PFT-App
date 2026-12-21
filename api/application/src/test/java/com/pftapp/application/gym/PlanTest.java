@@ -6,6 +6,7 @@ import com.pftapp.application.onboarding.StepMissingException;
 import com.pftapp.application.testing.TestApplication;
 import com.pftapp.domain.account.EmailAddress;
 import com.pftapp.domain.calories.Pace;
+import com.pftapp.domain.gym.MuscleGroup;
 import com.pftapp.domain.gym.ScheduleConflict;
 import com.pftapp.domain.gym.SessionType;
 import com.pftapp.domain.gym.SuggestionReason;
@@ -63,6 +64,8 @@ class PlanTest {
         ExerciseView first = session.exercises().getFirst();
         assertThat(first.exerciseId()).isEqualTo("barbell-back-squat");
         assertThat(first.nameSr()).isEqualTo("Čučanj sa šipkom");
+        assertThat(first.primaryMuscle()).isEqualTo(MuscleGroup.QUADS);
+        assertThat(first.secondaryMuscles()).containsExactly(MuscleGroup.HAMSTRINGS_GLUTES, MuscleGroup.CORE);
         assertThat(first.suggestion().reason()).isEqualTo(SuggestionReason.FIRST_TIME);
         assertThat(first.suggestion().targetReps()).hasSize(first.prescription().sets());
         assertThat(first.lastResult()).isEmpty();

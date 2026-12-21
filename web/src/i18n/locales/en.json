@@ -440,6 +440,31 @@
       "leaveTitle": "Leave this workout?",
       "keepForLater": "Keep for later",
       "leaveDiscard": "Discard"
+    },
+    "rest": {
+      "label": "Rest timer",
+      "rest": "Rest",
+      "started": "Rest {{time}}",
+      "nextSet": "Next: set {{number}} of {{of}}",
+      "nextExercise": "Next: {{name}}",
+      "load": "{{kg}} kg × {{reps}}",
+      "reps": "{{reps}} reps",
+      "less": "−15 s",
+      "more": "+15 s",
+      "lessLabel": "−15 s, take off 15 seconds",
+      "moreLabel": "+15 s, add 15 seconds",
+      "skip": "Skip",
+      "close": "Close",
+      "goSet": "Go: set {{number}} of {{of}}",
+      "goExercise": "Go: next exercise, {{name}}",
+      "overAgo": "Rest over {{time}} ago",
+      "screenOn": "Screen stays on",
+      "settings": {
+        "sound": "Sound at end of rest",
+        "screen": "Keep screen on during workouts",
+        "reset": "Reset rest times",
+        "resetDone": "Rest times are back to the plan."
+      }
     }
   },
   "progress": {
@@ -802,7 +827,12 @@
       "barcode": "Reads barcodes where the browser cannot.",
       "zxing": "The barcode reading engine (ZXing C++, Apache 2.0) built for the web."
     },
-    "licence": "Licence: {{licence}}"
+    "licence": "Licence: {{licence}}",
+    "pictures": {
+      "title": "Exercise pictures",
+      "intro": "The exercise drawings are by Everkinetic (everkinetic.com), found through wger.de and the Everkinetic open data project. We made the background white, trimmed and resized them; they are shared under the same licence (CC BY-SA). The how-to tips are written for this app.",
+      "source": "Source {{number}}"
+    }
   },
   "scan": {
     "title": "Scan a food",
@@ -959,5 +989,15 @@
       "label": "Dinner suggestion from",
       "hint": "Today shows the Dinner suggestion once lunch is eaten, or from this time. Saved on this phone."
     }
+  },
+  "howTo": {
+    "button": "How to",
+    "open": "How to: {{name}}",
+    "title": "How to: {{name}}",
+    "steps": "Steps",
+    "works": "Works",
+    "main": "(main)",
+    "pictureAlt": "{{name}}, picture {{number}} of {{count}}",
+    "credit": "Pictures: {{authors}}, {{licences}}, via {{sources}}. We made the background white, trimmed and resized them."
   }
 }

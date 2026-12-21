@@ -1,7 +1,8 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PftApi } from '../api/apiClient';
 import type { ExerciseItem, Workout } from '../api/gymTypes';
+import { prefetchPictures } from '../howto/picturePrefetch';
 import { Sheet } from '../meals/Sheet';
 import { Button } from '../ui/Button';
 import { CopyPicker } from './CopyPicker';
@@ -24,6 +25,9 @@ import { ExerciseCard, type ExerciseActions } from './ExerciseCard';
 import { ExercisePicker } from './ExercisePicker';
 import { belgradeToday, dayLabel, exerciseName, loggableDays } from './gymText';
 import { problemText } from './problemText';
+import { RestTimerBar } from './restTimer/RestTimerBar';
+import { BROWSER_REST_TIMER, useRestTimer, type RestTimerDeps } from './restTimer/useRestTimer';
+import { useWakeLock } from './restTimer/useWakeLock';
 import { SyncMark } from './SyncMark';
 import { useSyncSnapshot } from './useSync';
 import type { WorkoutSync } from './workoutSync';
@@ -36,7 +40,12 @@ interface WorkoutScreenProps {
   api: WorkoutApi;
   onClose: () => void;
   now?: () => Date;
+  /** MED-5: loads the exercise pictures for offline How to. */
+  prefetch?: (exerciseIds: string[]) => void;
+  restTimer?: RestTimerDeps;
 }
+
+const systemNow = () => new Date();
 
 type Panel = 'none' | 'add' | 'copy';
 
@@ -44,7 +53,7 @@ type Panel = 'none' | 'add' | 'copy';
  * UI-3: logs a planned session (GYM-03) or an own workout (GYM-07), one exercise at a time. Every change is kept
  * on the phone (WRK-2); Finish hands the workout to the sync (WRK-3 to WRK-5).
  */
-export function WorkoutScreen({ initial, sync, api, onClose, now = () => new Date() }: WorkoutScreenProps) {
+export function WorkoutScreen({ initial, sync, api, onClose, now = systemNow, prefetch = prefetchPictures, restTimer = BROWSER_REST_TIMER }: WorkoutScreenProps) {
   const { t, i18n } = useTranslation();
   const [draft, setDraft] = useState(initial);
   const [current, setCurrent] = useState(0);
@@ -57,6 +66,12 @@ export function WorkoutScreen({ initial, sync, api, onClose, now = () => new Dat
   const own = draft.sessionType === undefined;
   const problems = checked ? draftProblems(draft) : [];
   const exercise = draft.exercises[current];
+  const rest = useRestTimer(draft.id, now, restTimer);
+  const screenOn = useWakeLock(restTimer.store.keepScreenOn());
+
+  useEffect(() => {
+    prefetch(initial.exercises.map((planned) => planned.exerciseId));
+  }, [initial, prefetch]);
 
   function change(next: WorkoutDraft) {
     setDraft(next);
@@ -114,6 +129,7 @@ export function WorkoutScreen({ initial, sync, api, onClose, now = () => new Dat
           {t('gym.workout.finishedTitle')}
         </h1>
         <div>
+          {screenOn && <span className="rounded-pill bg-surface-2 px-2.5 py-1.5 text-xs font-semibold text-muted">{t('gym.rest.screenOn')}</span>}
           <SyncMark status={status} />
         </div>
         {refused?.problem && <p className="rounded-control bg-tint px-4 py-3 text-sm font-semibold">{problemText(refused.problem, t)}</p>}
@@ -134,7 +150,13 @@ export function WorkoutScreen({ initial, sync, api, onClose, now = () => new Dat
   const actions = (index: number): ExerciseActions => {
     const position = draft.exercises[index]?.position;
     return {
-      onSetChange: (setIndex, setChange) => change(updateSet(draft, index, setIndex, setChange)),
+      onSetChange: (setIndex, setChange) => {
+        const next = updateSet(draft, index, setIndex, setChange);
+        change(next);
+        if (setChange.done && !draft.exercises[index]?.sets[setIndex]?.done) {
+          rest.start(next, index);
+        }
+      },
       onAddSet: () => change(addSet(draft, index)),
       onRemoveSet: (setIndex) => change(removeSet(draft, index, setIndex)),
       onRirChange: (rir) => change(setRir(draft, index, rir)),
@@ -227,6 +249,7 @@ export function WorkoutScreen({ initial, sync, api, onClose, now = () => new Dat
           </>
         )}
       </WorkoutScrollArea>
+      {panel === 'none' && exercise && <RestTimerBar controls={rest} />}
       {panel === 'none' && exercise && (
         <StepBar
           own={own}

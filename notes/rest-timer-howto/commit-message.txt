@@ -1,0 +1,27 @@
+Add the rest timer and exercise how-tos with licensed pictures (M10)
+
+- Rest timer (TMR-1 to TMR-10): ticking a set done starts a rest at the bottom
+  of the planned range (1:30 without a plan), shown in a dark bar with the next
+  set, -15 s / +15 s (remembered per exercise on this phone), Skip, and a Go
+  state with vibration and an optional beep. Survives a reload, keeps the
+  screen on (Wake Lock) with a "Screen stays on" chip. Profile, Training: sound,
+  keep screen on, Reset rest times.
+- How to (HOW-1 to HOW-4): a How to button on the exercise card, the Plan screen
+  and the Swap list opens a sheet with pictures, 4 numbered cues in English and
+  Serbian, and the main and other muscles. Cues are bundled with the app and
+  load with the Plan and Workout screens, not at start.
+- API: planned exercises and the exercise list now include primaryMuscle and
+  secondaryMuscles (contract first). No migration.
+- Pictures (MED-1 to MED-8): 92 Everkinetic drawings for 46 of 56 exercises
+  (CC BY-SA 3.0 via wger.de, CC BY-SA 4.0 via github.com/everkinetic/data),
+  white background, trimmed, WebP, at most 600 px and 120 KB, listed in
+  exercise-media.csv and credited on the Sources and licences page. Not
+  precached: the service worker keeps them in pft-media-v1, and opening a
+  workout online loads its pictures in the background.
+- Build checks: every cue and picture row matches the exercise catalogue,
+  licences are allowed, files exist and fit the size limits.
+- Tests: domain, application and API tests, web unit tests, E2E-20 (rest timer
+  and How to offline) and the rest timer and How to sheet in the WCAG checks
+  (E2E-14).
+
+Spec: docs/specs/rest-timer-howto.md

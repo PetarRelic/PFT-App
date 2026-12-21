@@ -1938,8 +1938,8 @@ components:
             $ref: "#/components/schemas/PlannedExercise"
     PlannedExercise:
       type: object
-      required: [position, exerciseId, nameEn, nameSr, bodyweight, sets, repsMin, repsMax, rirMin, rirMax,
-                 restMinSeconds, restMaxSeconds, suggestion]
+      required: [position, exerciseId, nameEn, nameSr, bodyweight, primaryMuscle, secondaryMuscles, sets, repsMin,
+                 repsMax, rirMin, rirMax, restMinSeconds, restMaxSeconds, suggestion]
       properties:
         position:
           type: integer
@@ -1952,6 +1952,14 @@ components:
           type: string
         bodyweight:
           type: boolean
+        primaryMuscle:
+          $ref: "#/components/schemas/MuscleGroup"
+          description: HOW-2a, the main muscle (exercises.csv).
+        secondaryMuscles:
+          type: array
+          description: HOW-2a, in the order of MuscleGroup.
+          items:
+            $ref: "#/components/schemas/MuscleGroup"
         sets:
           type: integer
         repsMin:
@@ -2058,7 +2066,7 @@ components:
           type: boolean
     ExerciseItem:
       type: object
-      required: [id, nameEn, nameSr, bodyweight, own]
+      required: [id, nameEn, nameSr, bodyweight, own, secondaryMuscles]
       properties:
         id:
           type: string
@@ -2071,6 +2079,14 @@ components:
           type: boolean
         own:
           type: boolean
+        primaryMuscle:
+          $ref: "#/components/schemas/MuscleGroup"
+          description: HOW-2a, missing for own exercises.
+        secondaryMuscles:
+          type: array
+          description: HOW-2a, empty for own exercises.
+          items:
+            $ref: "#/components/schemas/MuscleGroup"
     OwnExerciseRequest:
       type: object
       required: [name, bodyweight]

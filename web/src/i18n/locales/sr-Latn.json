@@ -440,6 +440,31 @@
       "leaveTitle": "Napustiti trening?",
       "keepForLater": "Sačuvaj za kasnije",
       "leaveDiscard": "Odbaci"
+    },
+    "rest": {
+      "label": "Tajmer odmora",
+      "rest": "Odmor",
+      "started": "Odmor {{time}}",
+      "nextSet": "Sledeće: serija {{number}} od {{of}}",
+      "nextExercise": "Sledeće: {{name}}",
+      "load": "{{kg}} kg × {{reps}}",
+      "reps": "{{reps}} ponavljanja",
+      "less": "−15 s",
+      "more": "+15 s",
+      "lessLabel": "−15 s, skini 15 sekundi",
+      "moreLabel": "+15 s, dodaj 15 sekundi",
+      "skip": "Preskoči",
+      "close": "Zatvori",
+      "goSet": "Kreni: serija {{number}} od {{of}}",
+      "goExercise": "Kreni: sledeća vežba, {{name}}",
+      "overAgo": "Odmor je završen pre {{time}}",
+      "screenOn": "Ekran ostaje upaljen",
+      "settings": {
+        "sound": "Zvuk na kraju odmora",
+        "screen": "Ekran ostaje upaljen tokom treninga",
+        "reset": "Vrati vremena odmora",
+        "resetDone": "Vremena odmora su vraćena na plan."
+      }
     }
   },
   "progress": {
@@ -802,7 +827,12 @@
       "barcode": "Čita bar-kodove kad pregledač to ne ume.",
       "zxing": "Mašina za čitanje bar-kodova (ZXing C++, Apache 2.0) napravljena za veb."
     },
-    "licence": "Licenca: {{licence}}"
+    "licence": "Licenca: {{licence}}",
+    "pictures": {
+      "title": "Slike vežbi",
+      "intro": "Crteže vežbi je napravio Everkinetic (everkinetic.com), a preuzeti su preko wger.de i Everkinetic projekta otvorenih podataka. Pozadinu smo izbelili, slike opsekli i smanjili; deljene su pod istom licencom (CC BY-SA). Saveti za izvođenje su pisani za ovu aplikaciju.",
+      "source": "Izvor {{number}}"
+    }
   },
   "scan": {
     "title": "Skeniraj namirnicu",
@@ -959,5 +989,15 @@
       "label": "Predlog za večeru od",
       "hint": "Danas prikazuje predlog za večeru kada je ručak pojeden, ili od ovog vremena. Čuva se na ovom telefonu."
     }
+  },
+  "howTo": {
+    "button": "Kako se radi",
+    "open": "Kako se radi: {{name}}",
+    "title": "Kako se radi: {{name}}",
+    "steps": "Koraci",
+    "works": "Radi",
+    "main": "(glavni)",
+    "pictureAlt": "{{name}}, slika {{number}} od {{count}}",
+    "credit": "Slike: {{authors}}, {{licences}}, preko {{sources}}. Pozadinu smo izbelili, slike opsekli i smanjili."
   }
 }

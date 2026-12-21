@@ -20,7 +20,13 @@ export default defineConfig({
       output: {
         entryFileNames: (chunk) => (chunk.name === SERVICE_WORKER_ENTRY ? 'sw.js' : 'assets/[name]-[hash].js'),
         // PERF-1: code shared by the start and the lazy screens goes in one file, not a dozen small ones.
-        codeSplitting: { groups: [{ name: 'shared', minShareCount: 2 }] },
+        // HOW-1: the how-to cues and picture list load with the Plan and Workout screens, not at start.
+        codeSplitting: {
+          groups: [
+            { name: 'howto', test: /[\\/]src[\\/]howto[\\/](howtoCatalogue\.ts|catalogue[\\/])/, priority: 2 },
+            { name: 'shared', minShareCount: 2, priority: 1 },
+          ],
+        },
       },
     },
   },

@@ -2,7 +2,7 @@ const LANGUAGE_KEY = 'pft.language';
 const THEME_KEY = 'pft.theme';
 const DINNER_CARD_TIME_KEY = 'pft.dinnerCardTime';
 
-function read(key: string): string | null {
+export function read(key: string): string | null {
   try {
     return localStorage.getItem(key);
   } catch {
@@ -10,7 +10,7 @@ function read(key: string): string | null {
   }
 }
 
-function write(key: string, value: string): void {
+export function write(key: string, value: string): void {
   try {
     localStorage.setItem(key, value);
   } catch {
@@ -26,3 +26,11 @@ export const preferences = {
   savedDinnerCardTime: () => read(DINNER_CARD_TIME_KEY),
   saveDinnerCardTime: (time: string) => write(DINNER_CARD_TIME_KEY, time),
 };
+
+export function remove(key: string): void {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    // Nothing to remove when storage is blocked.
+  }
+}

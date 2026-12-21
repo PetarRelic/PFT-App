@@ -47,6 +47,16 @@ describe('PlanScreen', () => {
     expect(within(dayItem(/Monday/)).getByText('3 × 6 · 82.5 kg')).toBeVisible();
   });
 
+  it('HOW-2: each exercise of a planned session has How to', async () => {
+    setUp();
+    await screen.findByText('Week 1');
+
+    await userEvent.click(within(dayItem(/Monday/)).getByText('Planned · Exercises: 1'));
+    await userEvent.click(within(dayItem(/Monday/)).getByRole('button', { name: 'How to: Bench press' }));
+
+    expect(screen.getByRole('dialog', { name: 'How to: Bench press' })).toBeInTheDocument();
+  });
+
   it('GYM-03g: a planned session can be logged today or the day after', async () => {
     const { onStart } = setUp(undefined, { today: '2026-12-01' });
     await screen.findByText('Week 1');
@@ -54,7 +64,7 @@ describe('PlanScreen', () => {
     await userEvent.click(within(dayItem(/Monday/)).getByRole('button', { name: 'Log it' }));
 
     expect(onStart).toHaveBeenCalledWith(expect.objectContaining({ date: '2026-11-30' }), false);
-    expect(within(dayItem(/Wednesday/)).queryByRole('button')).not.toBeInTheDocument();
+    expect(within(dayItem(/Wednesday/)).queryByRole('button', { name: 'Log it' })).not.toBeInTheDocument();
   });
 
   it('GYM-03i: a missed session from the last 7 days can still be logged', async () => {

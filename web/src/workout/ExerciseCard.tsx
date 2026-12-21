@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PlannedExercise } from '../api/gymTypes';
+import { HowToButton } from '../howto/HowToButton';
 import { CheckIcon } from '../shell/icons';
 import { formatNumber } from '../ui/numbers';
 import type { DraftExercise, DraftProblem, DraftSet } from './draft';
@@ -25,7 +26,7 @@ interface ExerciseCardProps extends ExerciseActions {
   problems: DraftProblem[];
 }
 
-/** UI-3: one exercise with its sets as rows (weight, reps, done tick), notes, Swap and the optional RIR. */
+/** UI-3: one exercise with its sets as rows (weight, reps, done tick), notes, How to (HOW-2), Swap and the optional RIR. */
 export function ExerciseCard({ exercise, problems, ...actions }: ExerciseCardProps) {
   const { t, i18n } = useTranslation();
   const name = exerciseName(exercise, i18n.language);
@@ -39,7 +40,10 @@ export function ExerciseCard({ exercise, problems, ...actions }: ExerciseCardPro
           </h2>
           <PrescriptionLine exercise={exercise} />
         </div>
-        <ExerciseButtons actions={actions} />
+        <div className="flex flex-wrap justify-end gap-1">
+          <HowToButton exercise={exercise} />
+          <ExerciseButtons actions={actions} />
+        </div>
       </div>
       {actions.loadSwapOptions && <SwapPanel load={actions.loadSwapOptions} name={name} onSwap={actions.onSwap} />}
       <ExerciseNotes exercise={exercise} />
@@ -232,17 +236,19 @@ function SwapPanel({ load, name, onSwap }: { load: () => Promise<PlannedExercise
           {failed && <p className="text-sm text-link">{t('common.networkError')}</p>}
           {!options && !failed && <p className="text-sm text-muted">{t('common.loading')}</p>}
           {options?.map((option) => (
-            <button
-              key={option.exerciseId}
-              type="button"
-              onClick={() => {
-                setOpen(false);
-                onSwap(option);
-              }}
-              className="min-h-11 rounded-control bg-surface px-3 text-left text-sm font-semibold"
-            >
-              {exerciseName(option, i18n.language)}
-            </button>
+            <div key={option.exerciseId} className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  onSwap(option);
+                }}
+                className="min-h-11 flex-1 rounded-control bg-surface px-3 text-left text-sm font-semibold"
+              >
+                {exerciseName(option, i18n.language)}
+              </button>
+              <HowToButton exercise={option} className="bg-surface" />
+            </div>
           ))}
         </div>
       )}

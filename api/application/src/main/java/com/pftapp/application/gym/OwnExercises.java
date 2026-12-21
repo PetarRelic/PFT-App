@@ -31,7 +31,7 @@ public class OwnExercises {
     public List<ExerciseItem> list(UserId userId) {
         data.requireAccount(userId);
         Stream<ExerciseItem> catalogue = data.catalogue().all().stream()
-                .map(exercise -> new ExerciseItem(exercise.id(), exercise.nameEn(), exercise.nameSr(), exercise.isBodyweight(), false));
+                .map(ExerciseItem::of);
         Stream<ExerciseItem> own = store.all(userId).stream().map(OwnExercises::item);
         return Stream.concat(catalogue, own).toList();
     }
@@ -61,6 +61,6 @@ public class OwnExercises {
     }
 
     private static ExerciseItem item(OwnExercise own) {
-        return new ExerciseItem(own.exerciseId(), own.name(), own.name(), own.bodyweight(), true);
+        return ExerciseItem.own(own.exerciseId(), own.name(), own.bodyweight());
     }
 }

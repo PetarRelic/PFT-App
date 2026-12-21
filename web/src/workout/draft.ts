@@ -2,6 +2,7 @@ import type {
   ExerciseItem,
   ExerciseResult,
   LoggedExercise,
+  MuscleGroup,
   PlannedExercise,
   PlannedSession,
   SessionType,
@@ -33,6 +34,9 @@ export interface DraftExercise {
   nameEn: string;
   nameSr: string;
   bodyweight: boolean;
+  /** HOW-2a: missing for own exercises and for drafts kept before milestone 10. */
+  primaryMuscle?: MuscleGroup;
+  secondaryMuscles?: MuscleGroup[];
   /** The planned exercise's position, which the swap options are asked by (GYM-05a). */
   position?: number;
   plannedExerciseId?: string;
@@ -254,6 +258,8 @@ function fromPlanned(planned: PlannedExercise, language: string): DraftExercise 
     nameEn: planned.nameEn,
     nameSr: planned.nameSr,
     bodyweight: planned.bodyweight,
+    primaryMuscle: planned.primaryMuscle,
+    secondaryMuscles: planned.secondaryMuscles,
     position: planned.position,
     prescription: {
       sets: planned.sets,
@@ -273,7 +279,16 @@ function fromPlanned(planned: PlannedExercise, language: string): DraftExercise 
 }
 
 function fromItem(item: ExerciseItem): DraftExercise {
-  return { exerciseId: item.id, ...namesOf(item), bodyweight: item.bodyweight, skipped: false, rir: '', sets: [emptySet()] };
+  return {
+    exerciseId: item.id,
+    ...namesOf(item),
+    bodyweight: item.bodyweight,
+    primaryMuscle: item.primaryMuscle,
+    secondaryMuscles: item.secondaryMuscles,
+    skipped: false,
+    rir: '',
+    sets: [emptySet()],
+  };
 }
 
 function namesOf(item: ExerciseItem) {
@@ -283,7 +298,7 @@ function namesOf(item: ExerciseItem) {
 /** An exercise missing from the list (for example an own exercise of another device) keeps its id as name. */
 function itemFor(exerciseId: string, catalogue: ExerciseItem[]): ExerciseItem {
   return (
-    catalogue.find((item) => item.id === exerciseId) ?? { id: exerciseId, nameEn: exerciseId, nameSr: exerciseId, bodyweight: false, own: true }
+    catalogue.find((item) => item.id === exerciseId) ?? { id: exerciseId, nameEn: exerciseId, nameSr: exerciseId, bodyweight: false, own: true, secondaryMuscles: [] }
   );
 }
 

@@ -55,6 +55,7 @@ class GymApiTest extends ApiTest {
         assertEquals("""
                 {"position":1,"exerciseId":"barbell-back-squat","nameEn":"Barbell back squat","nameSr":"Čučanj sa šipkom",
                  "bodyweight":false,"repsMin":8,"repsMax":12,"rirMin":2,"rirMax":3,"restMinSeconds":120,"restMaxSeconds":180,
+                 "primaryMuscle":"QUADS","secondaryMuscles":["HAMSTRINGS_GLUTES","CORE"],
                  "suggestion":{"targetReps":[12,12],"reason":"FIRST_TIME"}}""", squat.toString(), false);
         assertThat(squat.getJSONObject("suggestion").has("loadKg")).isFalse();
         assertThat(squat.has("lastResult")).isFalse();
@@ -186,6 +187,21 @@ class GymApiTest extends ApiTest {
         assertThat(options.length()).isEqualTo(2);
         assertThat(options.getJSONObject(0).getString("exerciseId")).isEqualTo("goblet-squat");
         assertThat(api.get("/api/plan/sessions/2026-12-02/exercises/1/alternatives").statusCode()).isEqualTo(400);
+    }
+
+    @Test
+    @DisplayName("HOW-2a: catalogue exercises in the list carry their main and secondary muscles; own exercises have none")
+    void exerciseMuscles() throws JSONException {
+        api.post("/api/exercises", "{\"name\":\"Sled push\",\"bodyweight\":false}");
+
+        JSONArray all = new JSONArray(api.get("/api/exercises").body());
+
+        assertEquals("""
+                {"id":"barbell-back-squat","primaryMuscle":"QUADS","secondaryMuscles":["HAMSTRINGS_GLUTES","CORE"]}""",
+                all.getJSONObject(0).toString(), false);
+        JSONObject own = all.getJSONObject(all.length() - 1);
+        assertThat(own.has("primaryMuscle")).isFalse();
+        assertThat(own.getJSONArray("secondaryMuscles").length()).isZero();
     }
 
     @Test

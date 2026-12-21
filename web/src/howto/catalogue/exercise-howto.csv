@@ -1,0 +1,227 @@
+# HOW-1: how-to cues, 3 to 5 per catalogue exercise, in English and Serbian (Latin), each at most 90 characters.
+# HOW-4: written by Claude, reviewed by Petar. Ours, so no credit. One row per cue, in the order shown.
+exercise_id;cue_en;cue_sr
+barbell-back-squat;Bar on your upper back, feet shoulder-width, toes slightly out.;Šipka na gornjem delu leđa, stopala u širini ramena, prsti blago napolje.
+barbell-back-squat;Brace your belly and keep your chest up.;Zategni stomak i drži grudi gore.
+barbell-back-squat;Sit down between your heels until thighs are at least parallel.;Spuštaj se između peta dok butine ne budu bar paralelne sa podom.
+barbell-back-squat;Knees follow your toes. Push the floor away to stand up.;Kolena prate prste. Odgurni pod da bi ustao.
+leg-press;Back and hips flat on the pad, feet shoulder-width on the platform.;Leđa i kukovi priljubljeni uz sedište, stopala u širini ramena na platformi.
+leg-press;Lower until knees are near your chest without your hips rolling up.;Spuštaj dok kolena ne priđu grudima, a da se karlica ne podigne.
+leg-press;Push through your whole foot.;Guraj celim stopalom.
+leg-press;Stop just short of locking your knees.;Stani malo pre nego što zaključaš kolena.
+goblet-squat;Hold one dumbbell upright at your chest, elbows down.;Drži jednu bučicu uspravno uz grudi, laktovi nadole.
+goblet-squat;Feet a bit wider than hips, toes slightly out.;Stopala malo šire od kukova, prsti blago napolje.
+goblet-squat;Sit down between your heels, elbows inside your knees.;Spuštaj se između peta, laktovi unutar kolena.
+goblet-squat;Chest up, push through your whole foot to stand.;Grudi gore, ustani gurajući celim stopalom.
+bodyweight-squat;Feet shoulder-width, toes slightly out, arms forward for balance.;Stopala u širini ramena, prsti blago napolje, ruke ispred radi ravnoteže.
+bodyweight-squat;Sit back and down as if onto a low chair.;Spuštaj se unazad i dole kao da sedaš na nisku stolicu.
+bodyweight-squat;Keep heels on the floor and chest up.;Pete ostaju na podu, grudi gore.
+bodyweight-squat;Stand up by pushing the floor away.;Ustani odgurujući pod.
+romanian-deadlift;Stand tall with the bar at your thighs, soft knees.;Stani uspravno sa šipkom uz butine, kolena blago savijena.
+romanian-deadlift;Push your hips back and slide the bar down your legs.;Guraj kukove unazad i spuštaj šipku niz noge.
+romanian-deadlift;Keep your back flat. Stop when you feel a strong stretch in the hamstrings.;Leđa ostaju ravna. Stani kad osetiš jako istezanje zadnje lože.
+romanian-deadlift;Squeeze your glutes to come back up.;Stegni zadnjicu da se vratiš gore.
+dumbbell-romanian-deadlift;Dumbbells in front of your thighs, soft knees.;Bučice ispred butina, kolena blago savijena.
+dumbbell-romanian-deadlift;Push your hips back and keep the dumbbells close to your legs.;Guraj kukove unazad, bučice drži blizu nogu.
+dumbbell-romanian-deadlift;Back flat. Lower until you feel the hamstrings stretch.;Leđa ravna. Spuštaj dok ne osetiš istezanje zadnje lože.
+dumbbell-romanian-deadlift;Drive your hips forward to stand tall.;Izbaci kukove napred i uspravi se.
+barbell-hip-thrust;Upper back on a bench, bar padded over your hips.;Gornji deo leđa na klupi, šipka sa podlogom preko kukova.
+barbell-hip-thrust;Feet flat, shins vertical at the top.;Stopala ravno na podu, potkolenice uspravne u gornjem položaju.
+barbell-hip-thrust;Drive your hips up until your body is straight from shoulders to knees.;Podigni kukove dok telo ne bude pravo od ramena do kolena.
+barbell-hip-thrust;Squeeze your glutes at the top. Chin slightly tucked.;Stegni zadnjicu gore. Brada blago uvučena.
+glute-bridge;Lie on your back, knees bent, feet flat near your hips.;Lezi na leđa, kolena savijena, stopala ravno blizu zadnjice.
+glute-bridge;Press through your heels and lift your hips.;Pritisni petama i podigni kukove.
+glute-bridge;Stop when shoulders, hips and knees are in a line.;Stani kad su ramena, kukovi i kolena u liniji.
+glute-bridge;Squeeze your glutes, then lower slowly.;Stegni zadnjicu, pa se polako spusti.
+barbell-bench-press;Eyes under the bar, feet flat on the floor.;Oči ispod šipke, stopala ravno na podu.
+barbell-bench-press;Grip a little wider than your shoulders, shoulder blades squeezed together.;Hvat malo širi od ramena, lopatice skupljene.
+barbell-bench-press;Lower the bar to mid-chest with control.;Spusti šipku kontrolisano do sredine grudi.
+barbell-bench-press;Press up and slightly back until your arms are straight.;Potisni gore i blago unazad dok ruke ne budu ispružene.
+dumbbell-bench-press;Lie on the bench with dumbbells over your chest, feet flat.;Lezi na klupu sa bučicama iznad grudi, stopala ravno na podu.
+dumbbell-bench-press;Shoulder blades squeezed together and down.;Lopatice skupljene i spuštene.
+dumbbell-bench-press;Lower the dumbbells to the sides of your chest, elbows about 45° from your body.;Spusti bučice sa strane grudi, laktovi oko 45° od tela.
+dumbbell-bench-press;Press up until your arms are straight.;Potisni gore dok ruke ne budu ispružene.
+machine-chest-press;Set the seat so the handles are at mid-chest.;Podesi sedište tako da su ručke u visini sredine grudi.
+machine-chest-press;Back on the pad, shoulder blades together.;Leđa uz naslon, lopatice skupljene.
+machine-chest-press;Press forward until your arms are almost straight.;Guraj napred dok ruke ne budu skoro ispružene.
+machine-chest-press;Return slowly until you feel a stretch in your chest.;Vraćaj polako dok ne osetiš istezanje u grudima.
+push-up;Hands a bit wider than shoulders, body straight from head to heels.;Šake malo šire od ramena, telo pravo od glave do peta.
+push-up;Brace your belly and squeeze your glutes.;Zategni stomak i stegni zadnjicu.
+push-up;Lower your chest close to the floor, elbows about 45° from your body.;Spusti grudi blizu poda, laktovi oko 45° od tela.
+push-up;Push the floor away until your arms are straight.;Odgurni pod dok ruke ne budu ispružene.
+barbell-row;Hinge forward with a flat back, bar hanging below your shoulders.;Nagni se napred ravnih leđa, šipka visi ispod ramena.
+barbell-row;Soft knees, brace your belly.;Kolena blago savijena, stomak zategnut.
+barbell-row;Pull the bar to your lower ribs, elbows close to your body.;Povuci šipku ka donjim rebrima, laktovi blizu tela.
+barbell-row;Lower with control without standing up.;Spuštaj kontrolisano, bez uspravljanja.
+one-arm-dumbbell-row;One hand and knee on a bench, back flat.;Jedna šaka i koleno na klupi, leđa ravna.
+one-arm-dumbbell-row;Let the dumbbell hang straight below your shoulder.;Bučica visi pravo ispod ramena.
+one-arm-dumbbell-row;Pull it to your hip, elbow close to your body.;Povuci je ka kuku, lakat blizu tela.
+one-arm-dumbbell-row;Don't twist. Lower slowly to a full stretch.;Ne uvrći telo. Spuštaj polako do punog istezanja.
+seated-cable-row;Sit tall, feet on the plate, knees slightly bent.;Sedi uspravno, stopala na osloncu, kolena blago savijena.
+seated-cable-row;Pull the handle to your belly, elbows close to your body.;Povuci ručku ka stomaku, laktovi blizu tela.
+seated-cable-row;Squeeze your shoulder blades together at the end.;Na kraju skupi lopatice.
+seated-cable-row;Let your arms go long without rounding your back.;Pusti ruke napred bez krivljenja leđa.
+inverted-row;Hang under a bar set at waist height, body straight, heels on the floor.;Visi ispod šipke u visini struka, telo pravo, pete na podu.
+inverted-row;Grip a little wider than your shoulders.;Hvat malo širi od ramena.
+inverted-row;Pull your chest to the bar and squeeze your shoulder blades.;Povuci grudi do šipke i skupi lopatice.
+inverted-row;Lower with control. Bend your knees to make it easier.;Spuštaj kontrolisano. Savij kolena da bi bilo lakše.
+overhead-press;Stand with the bar on your front shoulders, grip just outside them.;Stani sa šipkom na prednjem delu ramena, hvat malo šire od ramena.
+overhead-press;Squeeze your glutes and brace your belly. Don't lean back.;Stegni zadnjicu i stomak. Ne zabacuj se unazad.
+overhead-press;Press straight up, moving your head back out of the way.;Potisni pravo gore, glavu malo skloni unazad.
+overhead-press;Finish with the bar over the middle of your feet, arms straight.;Završi sa šipkom iznad sredine stopala, ruke ispružene.
+dumbbell-shoulder-press;Sit or stand tall, dumbbells at shoulder height, palms forward.;Sedi ili stani uspravno, bučice u visini ramena, dlanovi napred.
+dumbbell-shoulder-press;Brace your belly. Keep your lower back still.;Zategni stomak. Donji deo leđa miruje.
+dumbbell-shoulder-press;Press up until your arms are straight above your head.;Potisni gore dok ruke ne budu ispružene iznad glave.
+dumbbell-shoulder-press;Lower slowly back to your shoulders.;Spuštaj polako do ramena.
+machine-shoulder-press;Set the seat so the handles start at shoulder height.;Podesi sedište tako da ručke kreću iz visine ramena.
+machine-shoulder-press;Back flat against the pad.;Leđa priljubljena uz naslon.
+machine-shoulder-press;Press up until your arms are almost straight.;Potisni gore dok ruke ne budu skoro ispružene.
+machine-shoulder-press;Lower slowly to shoulder height.;Spuštaj polako do visine ramena.
+pike-push-up;Start in a push-up, then walk your feet in so your hips point up.;Kreni iz skleka, pa primakni stopala da kukovi budu gore.
+pike-push-up;Hands shoulder-width, head between your arms.;Šake u širini ramena, glava između ruku.
+pike-push-up;Bend your elbows and lower the top of your head toward the floor.;Savij laktove i spusti teme glave ka podu.
+pike-push-up;Push back up until your arms are straight.;Odgurni se nazad dok ruke ne budu ispružene.
+lat-pulldown;Thighs under the pad, grip a bit wider than your shoulders.;Butine ispod jastuka, hvat malo širi od ramena.
+lat-pulldown;Lean back slightly, chest up.;Blago se zakloni, grudi gore.
+lat-pulldown;Pull the bar to your upper chest, elbows down and back.;Povuci šipku do gornjeg dela grudi, laktovi dole i unazad.
+lat-pulldown;Let it rise slowly until your arms are straight.;Pusti je polako gore dok ruke ne budu ispružene.
+pull-up;Hang from the bar, hands a bit wider than shoulders.;Visi na šipci, šake malo šire od ramena.
+pull-up;Pull your shoulders down first, then your elbows.;Prvo spusti ramena, pa vuci laktove nadole.
+pull-up;Pull until your chin is over the bar, no swinging.;Vuci dok brada ne pređe šipku, bez ljuljanja.
+pull-up;Lower all the way down with control.;Spusti se kontrolisano do kraja.
+dumbbell-pullover;Lie on a bench, one dumbbell held over your chest with both hands.;Lezi na klupu, jednu bučicu drži obema rukama iznad grudi.
+dumbbell-pullover;Keep a slight bend in your elbows the whole time.;Laktovi su sve vreme blago savijeni.
+dumbbell-pullover;Lower it behind your head until you feel a stretch.;Spuštaj je iza glave dok ne osetiš istezanje.
+dumbbell-pullover;Pull it back over your chest. Keep your ribs down.;Vrati je iznad grudi. Rebra drži dole.
+incline-dumbbell-press;Bench at 30 to 45°, dumbbells over your upper chest.;Klupa na 30 do 45°, bučice iznad gornjeg dela grudi.
+incline-dumbbell-press;Shoulder blades squeezed together, feet flat.;Lopatice skupljene, stopala ravno na podu.
+incline-dumbbell-press;Lower to the sides of your upper chest.;Spusti ih sa strane gornjeg dela grudi.
+incline-dumbbell-press;Press up until your arms are straight.;Potisni gore dok ruke ne budu ispružene.
+incline-barbell-press;Bench at 30 to 45°, eyes under the bar.;Klupa na 30 do 45°, oči ispod šipke.
+incline-barbell-press;Grip a little wider than shoulders, shoulder blades together.;Hvat malo širi od ramena, lopatice skupljene.
+incline-barbell-press;Lower the bar to your upper chest with control.;Spusti šipku kontrolisano do gornjeg dela grudi.
+incline-barbell-press;Press straight up until your arms are straight.;Potisni pravo gore dok ruke ne budu ispružene.
+decline-push-up;Feet on a bench or step, hands on the floor a bit wider than shoulders.;Stopala na klupi ili stepeniku, šake na podu malo šire od ramena.
+decline-push-up;Body straight from head to heels. Don't let your hips sag.;Telo pravo od glave do peta. Ne puštaj kukove da padnu.
+decline-push-up;Lower your chest close to the floor.;Spusti grudi blizu poda.
+decline-push-up;Push back up until your arms are straight.;Odgurni se dok ruke ne budu ispružene.
+dumbbell-lateral-raise;Stand tall, dumbbells at your sides, slight bend in the elbows.;Stani uspravno, bučice uz telo, laktovi blago savijeni.
+dumbbell-lateral-raise;Raise your arms out to the sides up to shoulder height.;Podiži ruke u stranu do visine ramena.
+dumbbell-lateral-raise;Lead with your elbows. Don't shrug.;Vode laktovi. Ne podiži ramena ka ušima.
+dumbbell-lateral-raise;Lower slowly. No swinging.;Spuštaj polako. Bez zamaha.
+cable-lateral-raise;Stand side-on to a low pulley, handle in the far hand.;Stani bočno uz donju sajlu, ručka u daljoj ruci.
+cable-lateral-raise;Raise your arm out to the side up to shoulder height.;Podigni ruku u stranu do visine ramena.
+cable-lateral-raise;Keep a slight bend in the elbow. Don't lean away much.;Lakat blago savijen. Ne naginji se mnogo u stranu.
+cable-lateral-raise;Lower slowly. Then switch sides.;Spuštaj polako. Zatim zameni stranu.
+reverse-dumbbell-fly;Hinge forward with a flat back, dumbbells hanging below your chest.;Nagni se napred ravnih leđa, bučice vise ispod grudi.
+reverse-dumbbell-fly;Slight bend in the elbows, palms facing each other.;Laktovi blago savijeni, dlanovi okrenuti jedan ka drugom.
+reverse-dumbbell-fly;Raise your arms out to the sides up to shoulder height.;Podiži ruke u stranu do visine ramena.
+reverse-dumbbell-fly;Lower slowly. Don't swing your body.;Spuštaj polako. Ne njiši telo.
+face-pull;Rope at upper-chest height or higher, thumbs toward you.;Konopac u visini gornjeg dela grudi ili više, palčevi ka tebi.
+face-pull;Pull the rope to your face, hands ending beside your ears.;Povuci konopac ka licu, šake završavaju pored ušiju.
+face-pull;Elbows high and out. Squeeze your shoulder blades.;Laktovi visoko i u stranu. Skupi lopatice.
+face-pull;Return slowly until your arms are straight.;Vraćaj polako dok ruke ne budu ispružene.
+dumbbell-curl;Stand tall, dumbbells at your sides, palms forward.;Stani uspravno, bučice uz telo, dlanovi napred.
+dumbbell-curl;Keep your elbows by your sides.;Laktovi ostaju uz telo.
+dumbbell-curl;Curl up to your shoulders without swinging.;Savij ruke do ramena bez zamaha.
+dumbbell-curl;Lower slowly until your arms are straight.;Spuštaj polako dok ruke ne budu ispružene.
+barbell-curl;Stand tall, bar in front of your thighs, palms forward, shoulder-width grip.;Stani uspravno, šipka ispred butina, dlanovi napred, hvat u širini ramena.
+barbell-curl;Elbows stay by your sides.;Laktovi ostaju uz telo.
+barbell-curl;Curl the bar up to your chest without leaning back.;Savij šipku do grudi bez zabacivanja tela.
+barbell-curl;Lower slowly all the way down.;Spuštaj polako do kraja.
+cable-curl;Stand facing a low pulley, bar or rope in both hands.;Stani okrenut ka donjoj sajli, šipka ili konopac u obe ruke.
+cable-curl;Elbows by your sides, a small step back for tension.;Laktovi uz telo, mali korak unazad za zategnutost.
+cable-curl;Curl up to your shoulders.;Savij ruke do ramena.
+cable-curl;Lower slowly until your arms are straight.;Spuštaj polako dok ruke ne budu ispružene.
+hammer-curl;Stand tall, dumbbells at your sides, palms facing in.;Stani uspravno, bučice uz telo, dlanovi okrenuti ka telu.
+hammer-curl;Keep the palms facing in the whole time.;Dlanovi sve vreme ostaju okrenuti ka telu.
+hammer-curl;Curl up to your shoulders, elbows still.;Savij ruke do ramena, laktovi miruju.
+hammer-curl;Lower slowly, no swinging.;Spuštaj polako, bez zamaha.
+cable-triceps-pushdown;Face a high pulley, elbows tucked at your sides.;Stani ispred gornje sajle, laktovi priljubljeni uz telo.
+cable-triceps-pushdown;Push the bar or rope down until your arms are straight.;Guraj šipku ili konopac nadole dok ruke ne budu ispružene.
+cable-triceps-pushdown;Only your forearms move.;Pomeraju se samo podlaktice.
+cable-triceps-pushdown;Let it rise slowly to about chest height.;Pusti je polako gore do visine grudi.
+overhead-dumbbell-triceps-extension;Sit or stand tall, one dumbbell held over your head with both hands.;Sedi ili stani uspravno, jednu bučicu drži obema rukama iznad glave.
+overhead-dumbbell-triceps-extension;Elbows point forward and stay close to your head.;Laktovi gledaju napred i ostaju blizu glave.
+overhead-dumbbell-triceps-extension;Lower the dumbbell behind your head.;Spuštaj bučicu iza glave.
+overhead-dumbbell-triceps-extension;Straighten your arms without arching your back.;Ispruži ruke bez izvijanja leđa.
+skull-crusher;Lie on a bench, bar or EZ bar held over your chest, narrow grip.;Lezi na klupu, šipka ili EZ šipka iznad grudi, uzak hvat.
+skull-crusher;Keep your upper arms still and slightly tilted back.;Nadlaktice miruju, blago nagnute unazad.
+skull-crusher;Bend your elbows and lower the bar to your forehead.;Savij laktove i spusti šipku do čela.
+skull-crusher;Straighten your arms to lift it back.;Ispruži ruke da je vratiš gore.
+bench-dip;Hands on the edge of a bench behind you, fingers forward.;Šake na ivici klupe iza tebe, prsti napred.
+bench-dip;Legs out in front. Bend your knees to make it easier.;Noge ispred. Savij kolena da bi bilo lakše.
+bench-dip;Lower until your elbows are bent about 90°, back close to the bench.;Spuštaj se dok laktovi ne budu savijeni oko 90°, leđa blizu klupe.
+bench-dip;Push up until your arms are straight.;Odgurni se dok ruke ne budu ispružene.
+bulgarian-split-squat;Back foot on a bench, front foot about a big step ahead.;Zadnje stopalo na klupi, prednje oko velikog koraka ispred.
+bulgarian-split-squat;Dumbbells at your sides, torso tall.;Bučice uz telo, trup uspravan.
+bulgarian-split-squat;Lower straight down until your back knee nearly touches the floor.;Spuštaj se pravo dole dok zadnje koleno skoro ne dodirne pod.
+bulgarian-split-squat;Push through your front foot to stand. Finish all reps, then switch.;Ustani gurajući prednjim stopalom. Završi sva ponavljanja, pa zameni nogu.
+dumbbell-lunge;Stand tall with dumbbells at your sides.;Stani uspravno sa bučicama uz telo.
+dumbbell-lunge;Take a long step forward and lower both knees to about 90°.;Napravi dug korak napred i spusti oba kolena do oko 90°.
+dumbbell-lunge;Front knee follows the toes. Torso stays tall.;Prednje koleno prati prste. Trup ostaje uspravan.
+dumbbell-lunge;Push off the front foot and step through or back.;Odgurni se prednjim stopalom i iskorači dalje ili nazad.
+dumbbell-step-up;Stand facing a knee-high box, dumbbells at your sides.;Stani ispred kutije u visini kolena, bučice uz telo.
+dumbbell-step-up;Put your whole foot on the box.;Stavi celo stopalo na kutiju.
+dumbbell-step-up;Push through that foot to stand up on the box. Don't bounce off the back foot.;Gurni tim stopalom i stani na kutiju. Ne odrazuj se zadnjom nogom.
+dumbbell-step-up;Step down slowly. Finish all reps, then switch.;Siđi polako. Završi sva ponavljanja, pa zameni nogu.
+bodyweight-lunge;Stand tall, hands on your hips.;Stani uspravno, šake na kukovima.
+bodyweight-lunge;Step forward and lower both knees to about 90°.;Iskorači napred i spusti oba kolena do oko 90°.
+bodyweight-lunge;Keep your front heel down and torso upright.;Prednja peta ostaje na podu, trup uspravan.
+bodyweight-lunge;Push back to the start and switch legs.;Odgurni se nazad u početni položaj i zameni nogu.
+lying-leg-curl;Lie face down, pad just above your heels, knees just off the bench.;Lezi na stomak, jastuk iznad peta, kolena malo iza ivice klupe.
+lying-leg-curl;Hips stay pressed into the bench.;Kukovi ostaju priljubljeni uz klupu.
+lying-leg-curl;Curl your heels toward your glutes.;Privlači pete ka zadnjici.
+lying-leg-curl;Lower slowly until your legs are almost straight.;Spuštaj polako dok noge ne budu skoro ispružene.
+seated-leg-curl;Knees lined up with the machine's pivot, pad above your heels.;Kolena u liniji sa osom mašine, jastuk iznad peta.
+seated-leg-curl;Lock the thigh pad down firmly.;Čvrsto spusti jastuk preko butina.
+seated-leg-curl;Pull your heels down and back as far as you can.;Povuci pete dole i unazad koliko možeš.
+seated-leg-curl;Return slowly until your legs are almost straight.;Vraćaj polako dok noge ne budu skoro ispružene.
+dumbbell-leg-curl;Lie face down on a bench, one dumbbell held between your feet.;Lezi na stomak na klupu, jedna bučica stisnuta između stopala.
+dumbbell-leg-curl;Start light. Squeeze the dumbbell firmly with your feet.;Počni sa lakšom. Čvrsto stegni bučicu stopalima.
+dumbbell-leg-curl;Curl your heels toward your glutes, hips pressed into the bench.;Privlači pete ka zadnjici, kukovi priljubljeni uz klupu.
+dumbbell-leg-curl;Lower slowly. Stop before the dumbbell can slip.;Spuštaj polako. Stani pre nego što bučica može da isklizne.
+standing-calf-raise;Shoulders under the pads, balls of your feet on the edge.;Ramena ispod jastuka, prednji deo stopala na ivici.
+standing-calf-raise;Lower your heels slowly for a full stretch.;Spuštaj pete polako do punog istezanja.
+standing-calf-raise;Rise as high as you can onto your toes.;Podigni se na prste što više možeš.
+standing-calf-raise;Pause at the top. Knees stay straight but not locked.;Zastani gore. Kolena ispružena, ali ne zaključana.
+dumbbell-calf-raise;Dumbbells at your sides, balls of your feet on a step.;Bučice uz telo, prednji deo stopala na stepeniku.
+dumbbell-calf-raise;Lower your heels below the step for a stretch.;Spusti pete ispod stepenika radi istezanja.
+dumbbell-calf-raise;Rise as high as you can and pause.;Podigni se što više možeš i zastani.
+dumbbell-calf-raise;Hold a wall or rail with one hand if you need balance.;Pridrži se rukom za zid ili ogradu ako ti treba ravnoteža.
+bodyweight-calf-raise;Balls of your feet on a step, hold a wall for balance.;Prednji deo stopala na stepeniku, pridrži se za zid.
+bodyweight-calf-raise;Lower your heels slowly below the step.;Polako spusti pete ispod stepenika.
+bodyweight-calf-raise;Rise as high as you can onto your toes.;Podigni se na prste što više možeš.
+bodyweight-calf-raise;Pause at the top. For more work do one leg at a time.;Zastani gore. Za teže, radi jednu po jednu nogu.
+leg-extension;Knees lined up with the machine's pivot, pad on your lower shins.;Kolena u liniji sa osom mašine, jastuk na donjem delu potkolenica.
+leg-extension;Hold the handles and keep your hips on the seat.;Drži ručke, kukovi ostaju na sedištu.
+leg-extension;Straighten your legs and squeeze your thighs at the top.;Ispruži noge i stegni butine gore.
+leg-extension;Lower slowly. Don't let the weight drop.;Spuštaj polako. Ne puštaj teg da padne.
+sissy-squat;Hold a rail or wall with one hand, feet hip-width.;Drži se jednom rukom za ogradu ili zid, stopala u širini kukova.
+sissy-squat;Rise onto your toes and lean back as your knees move forward.;Podigni se na prste i zaklanjaj se dok kolena idu napred.
+sissy-squat;Keep a straight line from knees to shoulders. Go only as low as is comfortable.;Telo pravo od kolena do ramena. Spuštaj se samo koliko ti prija.
+sissy-squat;Push through the front of your feet to come back up.;Vrati se gore gurajući prednjim delom stopala.
+back-extension;Hips on the pad, ankles hooked, body in a straight line.;Kukovi na jastuku, članci zakačeni, telo u pravoj liniji.
+back-extension;Hinge at your hips and lower your upper body.;Pregni se u kukovima i spusti gornji deo tela.
+back-extension;Rise until your body is straight again, not past it.;Podiži se dok telo ne bude ponovo pravo, ne više.
+back-extension;Squeeze your glutes. Hold a plate at your chest to make it harder.;Stegni zadnjicu. Drži teg uz grudi da bi bilo teže.
+dumbbell-good-morning;Hold one dumbbell at your chest, feet hip-width, soft knees.;Drži jednu bučicu uz grudi, stopala u širini kukova, kolena blago savijena.
+dumbbell-good-morning;Push your hips back and bow forward with a flat back.;Guraj kukove unazad i nagni se napred ravnih leđa.
+dumbbell-good-morning;Stop when your upper body is nearly level or you feel a strong stretch.;Stani kad je gornji deo tela skoro vodoravan ili osetiš jako istezanje.
+dumbbell-good-morning;Drive your hips forward to stand tall.;Izbaci kukove napred i uspravi se.
+superman;Lie face down, arms stretched out in front.;Lezi na stomak, ruke ispružene ispred.
+superman;Lift your arms, chest and legs a few centimetres off the floor.;Podigni ruke, grudi i noge nekoliko centimetara od poda.
+superman;Look at the floor to keep your neck long.;Gledaj u pod da vrat ostane opušten i izdužen.
+superman;Hold for a moment, then lower slowly.;Zadrži trenutak, pa se polako spusti.
+hanging-knee-raise;Hang from a bar with straight arms, shoulders pulled down.;Visi na šipci ispruženih ruku, ramena povučena nadole.
+hanging-knee-raise;Raise your knees toward your chest by curling your hips up.;Podiži kolena ka grudima podvijajući karlicu.
+hanging-knee-raise;Don't swing. Pause at the top.;Bez ljuljanja. Zastani gore.
+hanging-knee-raise;Lower your legs slowly.;Polako spusti noge.
+cable-crunch;Kneel facing a high pulley, rope held beside your head.;Klekni ispred gornje sajle, konopac drži pored glave.
+cable-crunch;Keep your hips still over your knees.;Kukovi miruju iznad kolena.
+cable-crunch;Curl your chest toward your knees by tightening your belly.;Savij grudi ka kolenima zatežući stomak.
+cable-crunch;Return slowly. Your arms don't pull.;Vraćaj polako. Ruke ne vuku.
+dead-bug;Lie on your back, arms up, knees bent at 90° over your hips.;Lezi na leđa, ruke gore, kolena savijena pod 90° iznad kukova.
+dead-bug;Press your lower back into the floor.;Pritisni donji deo leđa u pod.
+dead-bug;Slowly lower the opposite arm and leg toward the floor.;Polako spusti suprotnu ruku i nogu ka podu.
+dead-bug;Return and switch sides. Breathe out as you lower.;Vrati se i zameni stranu. Izdiši dok spuštaš.

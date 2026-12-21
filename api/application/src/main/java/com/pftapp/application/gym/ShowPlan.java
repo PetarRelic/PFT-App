@@ -116,7 +116,7 @@ public class ShowPlan {
                 ? progression.deload(exercise, prescription, history)
                 : progression.next(exercise, gym.training().experience(), prescription, history);
         return new ExerciseView(planned.position(), exercise.id(), exercise.nameEn(), exercise.nameSr(), exercise.isBodyweight(),
-                prescription, suggestion, gym.history().lastResult(exercise.id()));
+                exercise.primary(), exercise.secondaryInOrder(), prescription, suggestion, gym.history().lastResult(exercise.id()));
     }
 
     private Optional<NextSession> nextSession(UserGym gym, LocalDate today) {

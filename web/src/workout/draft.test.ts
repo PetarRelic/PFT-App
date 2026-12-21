@@ -226,3 +226,15 @@ describe('GYM-03h: correcting a finished workout', () => {
     expect(startOwn(ID, '2026-12-01').correction).toBeUndefined();
   });
 });
+
+describe('HOW-2a: the draft keeps each exercise muscles for the how-to sheet', () => {
+  it('HOW-2a: planned, added and swapped exercises carry their main and secondary muscles', () => {
+    const planned = startPlanned({ id: 'w1', date: '2026-12-01', session: UPPER, deload: false }, 'en');
+    const added = addExercise(startOwn('w2', '2026-12-01'), SQUAT_ITEM, undefined, 'en');
+    const swapped = swapExercise(planned, 0, plannedExercise({ exerciseId: 'push-up', primaryMuscle: 'CHEST', secondaryMuscles: ['TRICEPS'] }), 'en');
+
+    expect(planned.exercises[1]).toMatchObject({ primaryMuscle: 'BACK', secondaryMuscles: ['BICEPS'] });
+    expect(added.exercises[0]).toMatchObject({ primaryMuscle: 'QUADS', secondaryMuscles: ['HAMSTRINGS_GLUTES', 'CORE'] });
+    expect(swapped.exercises[0]).toMatchObject({ primaryMuscle: 'CHEST', secondaryMuscles: ['TRICEPS'] });
+  });
+});

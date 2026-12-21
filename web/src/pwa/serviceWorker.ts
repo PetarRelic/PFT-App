@@ -1,9 +1,9 @@
 /**
  * PWA-3, PWA-4: the service worker. It keeps the app shell (start page, built files, fonts, icons) so the app opens
- * without a network, and never touches /api. A new version waits until the app asks it to take over (PWA-4).
+ * without a network, keeps each exercise picture once shown (MED-5), and never touches /api. A new version waits until the app asks it to take over (PWA-4).
  * The build puts the list of files and the cache name in place of the two placeholders (vite/precachePlugin.ts).
  */
-import { cacheKeyFor, isAppShellRequest, isShellCache } from './precache';
+import { cacheKeyFor, isAppShellRequest, isMediaRequest, isShellCache, MEDIA_CACHE } from './precache';
 
 declare const PRECACHE_FILES: string[];
 declare const PRECACHE_NAME: string;
@@ -50,11 +50,27 @@ worker.addEventListener('message', (event) => {
 
 worker.addEventListener('fetch', (event) => {
   const { request } = event;
-  if (!isAppShellRequest(request.method, new URL(request.url), worker.location.origin)) {
-    return;
+  const url = new URL(request.url);
+  if (isMediaRequest(request.method, url, worker.location.origin)) {
+    event.respondWith(fromMediaCache(request));
+  } else if (isAppShellRequest(request.method, url, worker.location.origin)) {
+    event.respondWith(fromShell(request));
   }
-  event.respondWith(fromShell(request));
 });
+
+/** MED-5: a picture comes from its cache; the first time it is fetched and kept, so how-to works offline later. */
+async function fromMediaCache(request: Request): Promise<Response> {
+  const cache = await caches.open(MEDIA_CACHE);
+  const cached = await cache.match(request);
+  if (cached) {
+    return cached;
+  }
+  const response = await fetch(request);
+  if (response.ok) {
+    await cache.put(request, response.clone());
+  }
+  return response;
+}
 
 /** Pages are the start page from the cache (the app routes itself); other files come from the cache first. */
 async function fromShell(request: Request): Promise<Response> {

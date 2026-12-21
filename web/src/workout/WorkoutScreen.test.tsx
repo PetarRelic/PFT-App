@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ApiError } from '../api/ApiError';
 import type { Workout, WorkoutRequest } from '../api/gymTypes';
@@ -8,6 +8,9 @@ import { EXERCISES, PULL_UP, UPPER, plannedExercise, workout } from './gymFixtur
 import { memoryStore } from './localWorkouts';
 import { WorkoutScreen, type WorkoutApi } from './WorkoutScreen';
 import { WorkoutSync } from './workoutSync';
+import type { RestTimer } from './restTimer/restRules';
+import { restStore } from './restTimer/restStore';
+import type { RestTimerDeps } from './restTimer/useRestTimer';
 
 const OWNER = 'petar@mail.com';
 const NOW = new Date('2026-12-01T18:30:00.000Z');
@@ -26,7 +29,7 @@ function setUp(initial: WorkoutDraft, answer: Answer = 'saves', apiOverrides: Pa
   const api: WorkoutApi = {
     getSwapOptions: vi.fn(async () => [plannedExercise({ exerciseId: 'dumbbell-bench-press', nameEn: 'Dumbbell bench press', suggestion: { loadKg: 30, targetReps: [8, 8, 8], reason: 'ADD_REPS' } })]),
     listExercises: vi.fn(async () => EXERCISES),
-    createOwnExercise: vi.fn(async ({ name, bodyweight }) => ({ id: 'own:new', nameEn: name, nameSr: name, bodyweight, own: true })),
+    createOwnExercise: vi.fn(async ({ name, bodyweight }) => ({ id: 'own:new', nameEn: name, nameSr: name, bodyweight, own: true, secondaryMuscles: [] })),
     getLastResult: vi.fn(async () => undefined),
     listWorkouts: vi.fn(async () => [workout()]),
     ...apiOverrides,
@@ -128,10 +131,37 @@ describe('WorkoutScreen: a planned session', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Swap' }));
     expect(api.getSwapOptions).toHaveBeenCalledWith('2026-12-01', 1);
-    await userEvent.click(await screen.findByRole('button', { name: /Dumbbell bench press/ }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Dumbbell bench press' }));
 
     expect(screen.getByRole('heading', { name: 'Dumbbell bench press' })).toBeInTheDocument();
     expect(weightOf(1)).toHaveValue('30');
+  });
+
+  it('HOW-2: the exercise card and each swap option have How to', async () => {
+    setUp(planned);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'How to: Bench press' }));
+    expect(screen.getByRole('dialog', { name: 'How to: Bench press' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Swap' }));
+
+    expect(await screen.findByRole('button', { name: 'How to: Dumbbell bench press' })).toBeInTheDocument();
+  });
+
+  it('MED-5: opening the workout loads its exercises pictures in the background', async () => {
+    const prefetch = vi.fn();
+    renderWithI18n(<WorkoutScreen initial={planned} sync={new WorkoutSync(memoryStore(), vi.fn(), OWNER)} api={{} as WorkoutApi} onClose={vi.fn()} prefetch={prefetch} />);
+
+    await screen.findByRole('heading', { name: 'Bench press' });
+    expect(prefetch).toHaveBeenCalledTimes(1);
+    expect(prefetch).toHaveBeenCalledWith(['barbell-bench-press', 'pull-up']);
+  });
+
+  it('HOW-3: an own exercise has no How to', async () => {
+    setUp({ ...startOwn('w-2', '2026-12-01'), exercises: [{ exerciseId: 'own:sled', nameEn: 'Sled push', nameSr: 'Sled push', bodyweight: false, skipped: false, rir: '', sets: [{ kg: '', reps: '', done: false }] }] });
+
+    expect(await screen.findByRole('heading', { name: /Sled push/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /How to/ })).not.toBeInTheDocument();
   });
 
   it('GYM-03f: Finish stops at the first problem and says what to fix', async () => {
@@ -327,5 +357,105 @@ describe('WorkoutScreen: leaving with Back (WRK-7)', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.getByRole('heading', { name: 'Own workout' })).toBeInTheDocument();
+  });
+});
+
+describe('WorkoutScreen: the rest timer (TMR)', () => {
+  let clock: number;
+  let alert: ReturnType<typeof vi.fn<(soundOn: boolean) => void>>;
+
+  beforeEach(() => {
+    localStorage.clear();
+    clock = NOW.getTime();
+    alert = vi.fn<(soundOn: boolean) => void>();
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+  });
+  afterEach(() => vi.useRealTimers());
+
+  function openTimed(initial: WorkoutDraft = planned) {
+    const deps: RestTimerDeps = { store: restStore, alert, prepareSound: vi.fn(), tickMs: 500 };
+    const sync = new WorkoutSync(memoryStore(), vi.fn(), OWNER);
+    renderWithI18n(<WorkoutScreen initial={initial} sync={sync} api={{} as WorkoutApi} onClose={vi.fn()} now={() => new Date(clock)} prefetch={vi.fn()} restTimer={deps} />);
+  }
+
+  function passSeconds(seconds: number) {
+    act(() => {
+      clock += seconds * 1000;
+      vi.advanceTimersByTime(500);
+    });
+  }
+
+  const bar = () => screen.getByRole('region', { name: 'Rest timer' });
+
+  it('TMR-a, TMR-1, TMR-2: ticking set 1 starts a 2:00 rest that shows the next set', async () => {
+    openTimed();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Mark set 1 done' }));
+
+    expect(within(bar()).getByText('2:00')).toBeInTheDocument();
+    expect(within(bar()).getByText(/Next: set 2 of 3/)).toHaveTextContent('82.5 kg × 6');
+    passSeconds(30);
+    expect(within(bar()).getByText('1:30')).toBeInTheDocument();
+  });
+
+  it('TMR-a, TMR-3: at zero says Go once, with one alert', async () => {
+    openTimed();
+    await userEvent.click(await screen.findByRole('button', { name: 'Mark set 1 done' }));
+
+    passSeconds(120);
+    passSeconds(1);
+
+    expect(within(bar()).getAllByText('Go: set 2 of 3').length).toBeGreaterThan(0);
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect(alert).toHaveBeenCalledWith(true);
+  });
+
+  it('TMR-b, TMR-2a: +15 s twice makes 2:30, remembered for the next rest', async () => {
+    openTimed();
+    await userEvent.click(await screen.findByRole('button', { name: 'Mark set 1 done' }));
+
+    await userEvent.click(within(bar()).getByRole('button', { name: '+15 s, add 15 seconds' }));
+    await userEvent.click(within(bar()).getByRole('button', { name: '+15 s, add 15 seconds' }));
+
+    expect(within(bar()).getByText('2:30')).toBeInTheDocument();
+    await userEvent.click(within(bar()).getByRole('button', { name: 'Skip' }));
+    expect(screen.queryByRole('region', { name: 'Rest timer' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Mark set 2 done' }));
+    expect(within(bar()).getByText('2:30')).toBeInTheDocument();
+  });
+
+  it('TMR-2: -15 s takes 15 seconds off', async () => {
+    openTimed();
+    await userEvent.click(await screen.findByRole('button', { name: 'Mark set 1 done' }));
+
+    await userEvent.click(within(bar()).getByRole('button', { name: '−15 s, take off 15 seconds' }));
+
+    expect(within(bar()).getByText('1:45')).toBeInTheDocument();
+  });
+
+  it('TMR-d, TMR-6: no timer after the last set of the workout', async () => {
+    const draft = { ...planned, exercises: planned.exercises.slice(0, 1).map((exercise) => ({ ...exercise, sets: [{ kg: '80', reps: '8', done: false }] })) };
+    openTimed(draft);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Mark set 1 done' }));
+
+    expect(screen.queryByRole('region', { name: 'Rest timer' })).not.toBeInTheDocument();
+  });
+
+  it('TMR-c, TMR-4: reopening after the rest ended shows how long ago, with no alert', async () => {
+    const ended: RestTimer = {
+      workoutId: planned.id,
+      exerciseId: 'barbell-bench-press',
+      startedAt: clock - 155_000,
+      endsAt: clock - 35_000,
+      seconds: 120,
+      next: { kind: 'set', number: 2, of: 3, kg: '82.5', reps: '6' },
+    };
+    restStore.saveTimer(ended);
+
+    openTimed();
+
+    expect(await screen.findByText('Rest over 0:35 ago')).toBeInTheDocument();
+    expect(alert).not.toHaveBeenCalled();
   });
 });

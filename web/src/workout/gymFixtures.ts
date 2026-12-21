@@ -8,6 +8,8 @@ export function plannedExercise(overrides: Partial<PlannedExercise> = {}): Plann
     nameEn: 'Bench press',
     nameSr: 'Bench pres',
     bodyweight: false,
+    primaryMuscle: 'CHEST',
+    secondaryMuscles: ['SHOULDERS', 'TRICEPS'],
     sets: 3,
     repsMin: 6,
     repsMax: 8,
@@ -26,6 +28,8 @@ export const PULL_UP = plannedExercise({
   nameEn: 'Pull-up',
   nameSr: 'Zgibovi',
   bodyweight: true,
+  primaryMuscle: 'BACK',
+  secondaryMuscles: ['BICEPS'],
   repsMin: 6,
   repsMax: 10,
   suggestion: { targetReps: [10, 10, 10], reason: 'FIRST_TIME' },
@@ -49,14 +53,14 @@ export function workout(overrides: Partial<Workout> = {}): Workout {
   };
 }
 
-export const BENCH_ITEM: ExerciseItem = { id: 'barbell-bench-press', nameEn: 'Bench press', nameSr: 'Bench pres', bodyweight: false, own: false };
-export const PULL_UP_ITEM: ExerciseItem = { id: 'pull-up', nameEn: 'Pull-up', nameSr: 'Zgibovi', bodyweight: true, own: false };
-export const SQUAT_ITEM: ExerciseItem = { id: 'barbell-back-squat', nameEn: 'Back squat', nameSr: 'Čučanj sa šipkom', bodyweight: false, own: false };
+export const BENCH_ITEM: ExerciseItem = { id: 'barbell-bench-press', nameEn: 'Bench press', nameSr: 'Bench pres', bodyweight: false, own: false, primaryMuscle: 'CHEST', secondaryMuscles: ['SHOULDERS', 'TRICEPS'] };
+export const PULL_UP_ITEM: ExerciseItem = { id: 'pull-up', nameEn: 'Pull-up', nameSr: 'Zgibovi', bodyweight: true, own: false, primaryMuscle: 'BACK', secondaryMuscles: ['BICEPS'] };
+export const SQUAT_ITEM: ExerciseItem = { id: 'barbell-back-squat', nameEn: 'Back squat', nameSr: 'Čučanj sa šipkom', bodyweight: false, own: false, primaryMuscle: 'QUADS', secondaryMuscles: ['HAMSTRINGS_GLUTES', 'CORE'] };
 export const EXERCISES: ExerciseItem[] = [
   BENCH_ITEM,
   PULL_UP_ITEM,
   SQUAT_ITEM,
-  { id: 'own:sled', nameEn: 'Sled push', nameSr: 'Sled push', bodyweight: false, own: true },
+  { id: 'own:sled', nameEn: 'Sled push', nameSr: 'Sled push', bodyweight: false, own: true, secondaryMuscles: [] },
 ];
 
 export function today(overrides: Partial<Today> = {}): Today {

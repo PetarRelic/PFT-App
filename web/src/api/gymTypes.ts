@@ -39,6 +39,9 @@ export interface PlannedExercise {
   nameEn: string;
   nameSr: string;
   bodyweight: boolean;
+  /** HOW-2a: the main and secondary muscles, from the exercise catalogue. */
+  primaryMuscle: MuscleGroup;
+  secondaryMuscles: MuscleGroup[];
   sets: number;
   repsMin: number;
   repsMax: number;
@@ -116,6 +119,9 @@ export interface ExerciseItem {
   nameSr: string;
   bodyweight: boolean;
   own: boolean;
+  /** HOW-2a: missing for own exercises. */
+  primaryMuscle?: MuscleGroup;
+  secondaryMuscles: MuscleGroup[];
 }
 
 export interface OwnExerciseRequest {

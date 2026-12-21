@@ -4,7 +4,6 @@ import com.pftapp.adapters.rest.CurrentUser;
 import com.pftapp.application.account.InputProblem;
 import com.pftapp.application.account.InvalidInputException;
 import com.pftapp.application.account.UserId;
-import com.pftapp.application.gym.ExerciseItem;
 import com.pftapp.application.gym.FollowPlan;
 import com.pftapp.application.gym.GetWorkouts;
 import com.pftapp.application.gym.LogWorkout;
@@ -90,14 +89,14 @@ public class GymController {
     }
 
     @GetMapping("/api/exercises")
-    List<ExerciseItem> exercises(@AuthenticationPrincipal Jwt accessToken) {
-        return ownExercises.list(CurrentUser.of(accessToken));
+    List<ExerciseItemResponse> exercises(@AuthenticationPrincipal Jwt accessToken) {
+        return ownExercises.list(CurrentUser.of(accessToken)).stream().map(ExerciseItemResponse::from).toList();
     }
 
     @PostMapping("/api/exercises")
-    ExerciseItem createOwnExercise(@AuthenticationPrincipal Jwt accessToken, @RequestBody OwnExerciseRequest request) {
+    ExerciseItemResponse createOwnExercise(@AuthenticationPrincipal Jwt accessToken, @RequestBody OwnExerciseRequest request) {
         request.checkRequired();
-        return ownExercises.createOwn(CurrentUser.of(accessToken), request.name(), request.bodyweight());
+        return ExerciseItemResponse.from(ownExercises.createOwn(CurrentUser.of(accessToken), request.name(), request.bodyweight()));
     }
 
     @GetMapping("/api/exercises/{exerciseId}/last-result")

@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { cacheKeyFor, cacheNameFor, isAppShellRequest, precacheList } from './precache';
+import { cacheKeyFor, cacheNameFor, isAppShellRequest, isMediaRequest, isShellCache, MEDIA_CACHE, precacheList } from './precache';
 
 const ORIGIN = 'https://pft-web.onrender.com';
 
@@ -14,6 +14,19 @@ describe('PWA-3: what the service worker keeps', () => {
     const list = precacheList(['assets/index-a1b2.js', 'scan/worker.min.js', 'scan/lang/eng.traineddata.gz'], ['favicon.svg']);
 
     expect(list).toEqual(['/', '/assets/index-a1b2.js', '/favicon.svg']);
+  });
+
+  it('MED-5: the exercise pictures are not cached at install; each is kept after it is first shown', () => {
+    const list = precacheList(['assets/index-a1b2.js'], ['favicon.svg', 'exercise-media/push-up-1.webp']);
+
+    expect(list).toEqual(['/', '/assets/index-a1b2.js', '/favicon.svg']);
+    expect(isMediaRequest('GET', new URL(`${ORIGIN}/exercise-media/push-up-1.webp`), ORIGIN)).toBe(true);
+    expect(isMediaRequest('GET', new URL(`${ORIGIN}/assets/index-a1b2.js`), ORIGIN)).toBe(false);
+    expect(isMediaRequest('POST', new URL(`${ORIGIN}/exercise-media/push-up-1.webp`), ORIGIN)).toBe(false);
+  });
+
+  it('MED-5: the picture cache survives app updates, which only clear old shell caches', () => {
+    expect(isShellCache(MEDIA_CACHE)).toBe(false);
   });
 
   it('PWA-3: every page is answered with the start page the worker cached, other files with themselves', () => {

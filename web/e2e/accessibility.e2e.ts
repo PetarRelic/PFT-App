@@ -49,7 +49,18 @@ for (const theme of THEMES) {
     await page.getByRole('button', { name: 'Start' }).click();
     await expect(page.getByRole('button', { name: 'Finish' }).or(page.getByRole('button', { name: 'Next exercise' }))).toBeVisible();
     await expectNoViolations(page, 'Workout');
+    await page.getByRole('textbox', { name: 'Set 1 weight in kg' }).fill('40');
+    await page.getByRole('button', { name: 'Mark set 1 done' }).click();
+    await expect(page.getByRole('region', { name: 'Rest timer' })).toBeVisible();
+    await expectNoViolations(page, 'Workout with the rest timer');
+    await page.getByRole('button', { name: /^How to: / }).first().click();
+    const howTo = page.getByRole('dialog', { name: /^How to: / });
+    await expect(howTo).toBeVisible();
+    await expectNoViolations(page, 'How to');
+    await howTo.getByRole('button', { name: 'Close' }).click();
+    await expect(howTo).toBeHidden();
     await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Leave this workout?' }).getByRole('button', { name: 'Discard' }).click();
 
     await openTab(page, 'Meals');
     await expectNoViolations(page, 'Meals');

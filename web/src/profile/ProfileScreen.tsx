@@ -15,6 +15,7 @@ import { TargetsCard } from '../today/TargetsCard';
 import { Button } from '../ui/Button';
 import { formatNumber } from '../ui/numbers';
 import { DeleteAccount } from './DeleteAccount';
+import { WorkoutSettings } from '../workout/restTimer/WorkoutSettings';
 import { FollowPlanSwitch } from './FollowPlanSwitch';
 import { YourData } from './YourData';
 
@@ -122,6 +123,7 @@ export function ProfileScreen({ api, email, disclaimerVersion, onLogOut, onDelet
             />
           )}
           {section === 'TRAINING' && <FollowPlanSwitch loadWeek={loadWeek} setFollowPlan={api.setFollowPlan} />}
+          {section === 'TRAINING' && <WorkoutSettings />}
           {editing === section && section === 'TRAINING' && (
             <TrainingStep initial={answers.training} submitLabel={save} onSave={(value) => saved(api.saveTraining(value))} />
           )}

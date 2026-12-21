@@ -1,7 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import { DATA_CREDITS, SOFTWARE_CREDITS, type Credit } from './credits';
+import { ExercisePictureCredits } from './ExercisePictureCredits';
 
-/** SRC-1, SRC-2: where the food data and the scanning software come from, with licences. Opens without login. */
+/** SRC-1, SRC-2, MED-4: where the food data, the scanning software and the exercise pictures come from. Opens without login. */
 export function SourcesPage() {
   const { t } = useTranslation();
   return (
@@ -22,6 +23,7 @@ export function SourcesPage() {
         <p className="text-[15px]">{t('sources.software.intro')}</p>
         <CreditList credits={SOFTWARE_CREDITS} group="software" showLicence />
       </section>
+      <ExercisePictureCredits />
     </article>
   );
 }

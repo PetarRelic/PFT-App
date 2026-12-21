@@ -3,6 +3,7 @@ package com.pftapp.domain.gym;
 import com.pftapp.domain.onboarding.Equipment;
 import com.pftapp.domain.profile.Experience;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
@@ -30,6 +31,11 @@ public record Exercise(
 
     public boolean isBodyweight() {
         return load == LoadType.BODYWEIGHT;
+    }
+
+    /** HOW-2a: the secondary muscles in a fixed order (the order of {@link MuscleGroup}), so answers never change. */
+    public List<MuscleGroup> secondaryInOrder() {
+        return secondary.stream().sorted().toList();
     }
 
     public boolean isAvailableWith(Set<Equipment> available) {
