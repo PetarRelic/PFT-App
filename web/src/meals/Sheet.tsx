@@ -1,26 +1,51 @@
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useDialogFocus } from '../ui/useDialogFocus';
+
+/** sheet: slides up from the bottom on a phone. popup: a card in the middle of the screen, closed by a tap beside it. */
+export type SheetLayout = 'sheet' | 'popup';
 
 interface SheetProps {
   title: string;
   onClose: () => void;
+  layout?: SheetLayout;
   children: ReactNode;
 }
 
-/** UI-7: a panel that slides up over the Meals screen, closed with its close button or Escape (A11Y-4, MOT-2). */
-export function Sheet({ title, onClose, children }: SheetProps) {
+const LAYOUTS: Record<SheetLayout, { backdrop: string; panel: string }> = {
+  sheet: { backdrop: 'items-end sm:items-center', panel: 'motion-sheet max-h-[92dvh] rounded-t-card sm:rounded-card' },
+  popup: { backdrop: 'items-center p-4', panel: 'motion-popup max-h-[88dvh] rounded-card' },
+};
+
+/**
+ * UI-7: a panel over the whole page (placed at the end of the page, so no bar of the screen below shows above it),
+ * closed with its close button or Escape (A11Y-4, MOT-2). HOW-2: a popup also closes with a tap beside it.
+ */
+export function Sheet({ title, onClose, layout = 'sheet', children }: SheetProps) {
   const { t } = useTranslation();
   const { ref, onKeyDown } = useDialogFocus(onClose);
-  return (
-    <div className="motion-backdrop fixed inset-0 z-20 flex items-end justify-center bg-black/45 sm:items-center">
+  const look = LAYOUTS[layout];
+
+  function closeOnTapBeside(event: MouseEvent<HTMLDivElement>) {
+    if (layout === 'popup' && event.target === event.currentTarget) {
+      onClose();
+    }
+  }
+
+  return createPortal(
+    <div
+      data-testid="sheet-backdrop"
+      onClick={closeOnTapBeside}
+      className={`motion-backdrop fixed inset-0 z-20 flex justify-center bg-black/45 ${look.backdrop}`}
+    >
       <div
         ref={ref}
         role="dialog"
         aria-modal="true"
         aria-label={title}
         onKeyDown={onKeyDown}
-        className="motion-sheet flex max-h-[92dvh] w-full max-w-xl flex-col gap-4 overflow-y-auto rounded-t-card bg-bg p-5 shadow-xl sm:rounded-card"
+        className={`flex w-full max-w-xl flex-col gap-4 overflow-y-auto bg-bg p-5 shadow-xl ${look.panel}`}
       >
         <div className="flex items-start justify-between gap-3">
           <h2 className="font-display text-xl leading-tight font-bold">{title}</h2>
@@ -30,6 +55,7 @@ export function Sheet({ title, onClose, children }: SheetProps) {
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

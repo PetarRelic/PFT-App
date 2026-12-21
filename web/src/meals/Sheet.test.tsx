@@ -62,4 +62,56 @@ describe('Sheet', () => {
 
     expect(screen.getByRole('button', { name: 'Open' })).toHaveFocus();
   });
+
+  it('UI-7: the sheet is placed over the whole page, so no bar of the screen below shows above it', async () => {
+    const { container } = await renderWithI18n(<Opener />);
+    await userEvent.click(screen.getByRole('button', { name: 'Open' }));
+
+    expect(container).not.toContainElement(screen.getByRole('dialog', { name: 'Dinner' }));
+  });
+
+  it('UI-7: a tap beside the sheet leaves it open', async () => {
+    await openSheet();
+
+    await userEvent.click(screen.getByTestId('sheet-backdrop'));
+
+    expect(screen.getByRole('dialog', { name: 'Dinner' })).toBeInTheDocument();
+  });
+});
+
+describe('Popup', () => {
+  function PopupOpener() {
+    const [open, setOpen] = useState(false);
+    return (
+      <>
+        <button type="button" onClick={() => setOpen(true)}>
+          Open
+        </button>
+        {open && (
+          <Sheet title="How to" layout="popup" onClose={() => setOpen(false)}>
+            <p>Steps</p>
+          </Sheet>
+        )}
+      </>
+    );
+  }
+
+  it('HOW-2: a tap beside the popup closes it and focus returns to the button that opened it', async () => {
+    await renderWithI18n(<PopupOpener />);
+    await userEvent.click(screen.getByRole('button', { name: 'Open' }));
+
+    await userEvent.click(screen.getByTestId('sheet-backdrop'));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Open' })).toHaveFocus();
+  });
+
+  it('HOW-2: a tap inside the popup leaves it open', async () => {
+    await renderWithI18n(<PopupOpener />);
+    await userEvent.click(screen.getByRole('button', { name: 'Open' }));
+
+    await userEvent.click(screen.getByText('Steps'));
+
+    expect(screen.getByRole('dialog', { name: 'How to' })).toBeInTheDocument();
+  });
 });

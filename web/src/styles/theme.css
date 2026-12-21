@@ -138,6 +138,11 @@
     animation: motion-slide-up var(--motion-enter) var(--motion-ease-out) both;
   }
 
+  /* MOT-2: a popup grows from the middle. */
+  .motion-popup {
+    animation: motion-zoom var(--motion-enter) var(--motion-ease-out) both;
+  }
+
   /* MOT-2: a saved set gets a short tick. */
   .motion-tick {
     animation: motion-pop var(--motion-enter) var(--motion-ease-out) both;
@@ -165,6 +170,13 @@
 @keyframes motion-slide-up {
   from {
     transform: translateY(24px);
+    opacity: 0;
+  }
+}
+
+@keyframes motion-zoom {
+  from {
+    transform: scale(0.94);
     opacity: 0;
   }
 }

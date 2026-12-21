@@ -27,7 +27,7 @@ export function HowToSheet({ exercise, onClose }: HowToSheetProps) {
   const name = exerciseName(exercise, i18n.language);
   const pictures = picturesFor(exercise.exerciseId);
   return (
-    <Sheet title={t('howTo.title', { name })} onClose={onClose}>
+    <Sheet title={t('howTo.title', { name })} layout="popup" onClose={onClose}>
       {pictures.length > 0 && <Pictures pictures={pictures} name={name} />}
       <Cues cues={cuesFor(exercise.exerciseId)} />
       <Muscles exercise={exercise} />
