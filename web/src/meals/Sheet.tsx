@@ -14,8 +14,8 @@ interface SheetProps {
 }
 
 const LAYOUTS: Record<SheetLayout, { backdrop: string; panel: string }> = {
-  sheet: { backdrop: 'items-end sm:items-center', panel: 'motion-sheet max-h-[92dvh] rounded-t-card sm:rounded-card' },
-  popup: { backdrop: 'items-center p-4', panel: 'motion-popup max-h-[88dvh] rounded-card' },
+  sheet: { backdrop: 'items-end sm:items-center', panel: 'motion-sheet max-h-[92dvh] pb-[max(env(safe-area-inset-bottom),20px)] rounded-t-card sm:rounded-card' },
+  popup: { backdrop: 'items-center p-4', panel: 'motion-popup max-h-[88dvh] pb-5 rounded-card' },
 };
 
 /**
@@ -45,7 +45,7 @@ export function Sheet({ title, onClose, layout = 'sheet', children }: SheetProps
         aria-modal="true"
         aria-label={title}
         onKeyDown={onKeyDown}
-        className={`flex w-full max-w-xl flex-col gap-4 overflow-y-auto bg-bg p-5 shadow-xl ${look.panel}`}
+        className={`flex w-full max-w-xl flex-col gap-4 overflow-y-auto bg-bg px-5 pt-5 shadow-xl ${look.panel}`}
       >
         <div className="flex items-start justify-between gap-3">
           <h2 className="font-display text-xl leading-tight font-bold">{title}</h2>

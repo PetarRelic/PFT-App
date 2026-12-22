@@ -65,6 +65,12 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
   }
+
+  /* A11Y-6: with its native look, iPhone Safari adds the padding outside the width, so a date field ran off the screen. */
+  input[type='date'] {
+    appearance: none;
+    min-width: 0;
+  }
 }
 
 /* MOT-1: motion tokens from design/tokens.json. Motion explains a change and never moves layout (MOT-4). */

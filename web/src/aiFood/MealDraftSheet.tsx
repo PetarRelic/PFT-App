@@ -101,14 +101,37 @@ function MealSelect({ slots, value, onChange }: { slots: MealType[]; value: Meal
       <label htmlFor={id} className="text-sm font-semibold">
         {t('aiFood.meal')}
       </label>
-      <select id={id} value={value} onChange={(event) => onChange(event.target.value as MealType)} className={CONTROL}>
-        {slots.map((slot) => (
-          <option key={slot} value={slot}>
-            {t(`meals.types.${slot}`)}
-          </option>
-        ))}
-      </select>
+      <div className="relative">
+        <select id={id} value={value} onChange={(event) => onChange(event.target.value as MealType)} className={`${CONTROL} appearance-none pr-9`}>
+          {slots.map((slot) => (
+            <option key={slot} value={slot}>
+              {t(`meals.types.${slot}`)}
+            </option>
+          ))}
+        </select>
+        <SelectArrow />
+      </div>
     </div>
+  );
+}
+
+/** Replaces the arrow that a select loses with its native look (A11Y-6: that look is only 28 px high on an iPhone). */
+function SelectArrow() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2"
+    >
+      <path d="M6 9l6 6 6-6" />
+    </svg>
   );
 }
 

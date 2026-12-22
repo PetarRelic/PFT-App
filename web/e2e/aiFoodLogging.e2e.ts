@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { expectNoViolations } from './accessibility';
 import { onboardBeginner, uniqueEmail } from './journey';
 import { allowAiFoodLogging } from './support/entitlements';
@@ -15,6 +15,16 @@ async function openLogOtherFood(page: Page) {
   await expect(page.getByRole('region', { name: 'Calories left' })).toBeVisible();
   await page.getByRole('button', { name: 'Log other food' }).click();
   return page.getByRole('dialog', { name: 'Log other food' });
+}
+
+/**
+ * A11Y-6: iPhone Safari gives a native select or date field its own size (padding outside the width, 28 px high),
+ * so the date ran off the screen. Only a field without the native look keeps ours. Chromium can't show the overflow.
+ */
+async function expectOwnFieldSize(field: Locator) {
+  await expect(field).toHaveCSS('appearance', 'none');
+  const height = (await field.boundingBox())?.height ?? 0;
+  expect(height).toBeGreaterThanOrEqual(44);
 }
 
 test('E2E-28: a meal in words becomes a draft, is edited, confirmed, counted today and saved as my meal', async ({ page }) => {
@@ -38,6 +48,8 @@ test('E2E-28: a meal in words becomes a draft, is edited, confirmed, counted tod
   const draft = page.getByRole('dialog', { name: 'Check your meal' });
   await expect(draft.getByRole('listitem', { name: 'Jaja' }).getByText('AI estimate')).toBeVisible();
   await expect(draft.getByRole('combobox', { name: 'Meal' })).toHaveValue('BREAKFAST');
+  await expectOwnFieldSize(draft.getByRole('combobox', { name: 'Meal' }));
+  await expectOwnFieldSize(draft.getByLabel('Day'));
   await expectNoViolations(page, 'meal draft');
   await draft.getByLabel('Grams of Jaja').fill('200');
   await expect(draft.getByRole('region', { name: 'Total' }).getByText('366 kcal')).toBeVisible();
