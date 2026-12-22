@@ -19,7 +19,7 @@ export function ProgressScreen({ api }: { api: ProgressApi }) {
   const { t } = useTranslation();
   const [range, setRange] = useState<ChartRange>('FOUR_WEEKS');
   const [logging, setLogging] = useState(false);
-  const { progress, reload } = useProgress(api, range);
+  const { progress, version, reload } = useProgress(api, range);
   const checkIn = progress?.checkIn;
 
   async function answer(weekStart: string, accept: boolean) {
@@ -61,7 +61,7 @@ export function ProgressScreen({ api }: { api: ProgressApi }) {
           {checkIn && <CheckInCard checkIn={checkIn} targetKcal={progress.targetKcal} onAnswer={(accept) => void answer(checkIn.weekStart, accept)} />}
           {progress.waistDue && !logging && <WaistCard onLog={() => setLogging(true)} />}
           {progress.firstWeek && progress.lastFinishedWeek && (
-            <WeekSummaryCard key={progress.lastFinishedWeek} firstWeek={progress.firstWeek} lastFinishedWeek={progress.lastFinishedWeek} loadWeek={api.getWeekSummary} />
+            <WeekSummaryCard key={progress.lastFinishedWeek} firstWeek={progress.firstWeek} lastFinishedWeek={progress.lastFinishedWeek} loadWeek={api.getWeekSummary} version={version} />
           )}
         </>
       )}

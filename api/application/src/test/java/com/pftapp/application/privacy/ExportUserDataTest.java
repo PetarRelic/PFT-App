@@ -35,6 +35,7 @@ import com.pftapp.domain.profile.ActivityLevel;
 import com.pftapp.domain.profile.Experience;
 import com.pftapp.domain.profile.Sex;
 import com.pftapp.domain.progress.DayLog;
+import com.pftapp.domain.progress.Sleep;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -65,7 +66,8 @@ class ExportUserDataTest {
         app.exercises.createOwn(user, "Sled push", false);
         app.followPlan.set(user, false);
         Workout workout = app.logWorkout.save(user, ownWorkout());
-        app.logDay.save(user, new DayLog(TODAY, OptionalDouble.of(94.2), OptionalDouble.of(101), OptionalInt.of(9000)));
+        app.logDay.save(user, new DayLog(TODAY, OptionalDouble.of(94.2), OptionalDouble.of(101), OptionalInt.of(9000),
+                Sleep.of(7.5, 4)));
         app.logFood.add(user, TODAY, new EntryRequest(MealType.BREAKFAST, EntryKind.FOOD, "egg", 120, true));
         app.myMeals.add(user, new MyMealRequest("Tortilla breakfast", Set.of(MealType.BREAKFAST),
                 List.of(new IngredientRequest("egg", 120))));
@@ -82,6 +84,7 @@ class ExportUserDataTest {
         assertThat(export.ownExercises()).extracting("name").containsExactly("Sled push");
         assertThat(export.workouts()).containsExactly(workout);
         assertThat(export.dailyLogs()).extracting(DayLog::date).contains(TODAY);
+        assertThat(export.dailyLogs()).extracting(DayLog::sleep).contains(Sleep.of(7.5, 4));
         assertThat(export.foodEntries()).extracting("refId").containsExactly("egg");
         assertThat(export.myMeals()).singleElement().satisfies(meal -> {
             assertThat(meal.name()).isEqualTo("Tortilla breakfast");

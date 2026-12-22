@@ -8,7 +8,7 @@ import { QuickWeight } from './QuickWeight';
 async function renderRow(overrides: Partial<Parameters<typeof QuickWeight>[0]> = {}) {
   const props = {
     progress: progress({ days: [] }),
-    save: vi.fn(async (date: string, log: { weightKg?: number }) => ({ date, ...log })),
+    change: vi.fn(async (date: string, log: { weightKg?: number }) => ({ date, ...log })),
     onSaved: vi.fn(),
     onMore: vi.fn(),
     ...overrides,
@@ -18,13 +18,13 @@ async function renderRow(overrides: Partial<Parameters<typeof QuickWeight>[0]> =
 }
 
 describe('QuickWeight', () => {
-  it("HOME-01f: saves today's weight only, so waist and steps stay", async () => {
-    const { save, onSaved } = await renderRow();
+  it("HOME-01f, LOG-6: saves today's weight only, so waist, steps and sleep stay", async () => {
+    const { change, onSaved } = await renderRow();
 
     await userEvent.type(screen.getByLabelText('Morning weight'), '94,6');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
 
-    expect(save).toHaveBeenCalledWith('2026-12-01', { weightKg: 94.6 });
+    expect(change).toHaveBeenCalledWith('2026-12-01', { weightKg: 94.6 });
     expect(await screen.findByRole('status')).toHaveTextContent('Saved');
     expect(onSaved).toHaveBeenCalled();
   });
@@ -44,10 +44,10 @@ describe('QuickWeight', () => {
   });
 
   it('HOME-01f, PROG-01d: a weight out of range shows the allowed range', async () => {
-    const save = vi.fn(async () => {
+    const change = vi.fn(async () => {
       throw new ApiError(400, 'INVALID_INPUT', [{ field: 'weightKg', rule: 'OUT_OF_RANGE', min: 35, max: 300 }]);
     });
-    await renderRow({ save });
+    await renderRow({ change });
 
     await userEvent.type(screen.getByLabelText('Morning weight'), '20');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -56,10 +56,10 @@ describe('QuickWeight', () => {
     expect(screen.getByLabelText('Morning weight')).toHaveAttribute('aria-invalid', 'true');
   });
 
-  it('HOME-01f: Steps and waist opens the full log form', async () => {
+  it('HOME-01f, SLP-02b: Steps, waist and sleep opens the full log form', async () => {
     const { onMore } = await renderRow();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Steps and waist' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Steps, waist and sleep' }));
 
     expect(onMore).toHaveBeenCalled();
   });

@@ -20,6 +20,10 @@ public final class Rounding {
         return Math.round(value * 10) / 10.0;
     }
 
+    public static double toQuarters(double value) {
+        return Math.round(value * 4) / 4.0;
+    }
+
     public static double toHundredths(double value) {
         return Math.round(value * 100) / 100.0;
     }

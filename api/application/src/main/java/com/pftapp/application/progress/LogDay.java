@@ -5,6 +5,7 @@ import com.pftapp.application.onboarding.AnswersStore;
 import com.pftapp.domain.onboarding.BodyData;
 import com.pftapp.domain.progress.DayLog;
 import com.pftapp.domain.progress.DayLogCheck;
+import com.pftapp.domain.progress.LogHistory;
 import com.pftapp.domain.progress.LogProblem;
 import com.pftapp.domain.progress.NewWeightRule;
 import com.pftapp.domain.progress.Weeks;
@@ -13,7 +14,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.OptionalDouble;
 
-/** Saves or deletes one day's log (PROG-01, PROG-05a, LOG-1, LOG-2), then applies a new profile weight (CHK-7). */
+/** Saves or deletes one day's log (PROG-01, PROG-05a, LOG-1, LOG-2, LOG-6, SLP-01), then applies a new profile weight (CHK-7). */
 public class LogDay {
 
     private final ProgressData data;
@@ -33,16 +34,35 @@ public class LogDay {
     /** Creates or replaces the day; values left out are removed (LOG-1). */
     public DayLog save(UserId userId, DayLog log) {
         data.load(userId);
+        DayLog checked = checked(log);
+        store(userId, checked, checked);
+        return checked;
+    }
+
+    /** LOG-6: changes the values given and keeps the day's others. */
+    public DayLog change(UserId userId, DayLog change) {
+        LogHistory history = data.load(userId).history();
+        DayLog checked = checked(change);
+        DayLog changed = history.on(change.date()).orElseGet(() -> DayLog.emptyOn(change.date())).changedBy(checked);
+        store(userId, changed, checked);
+        return changed;
+    }
+
+    private DayLog checked(DayLog log) {
         DayLog rounded = log.rounded();
         List<LogProblem> problems = check.problems(rounded, data.today());
         if (!problems.isEmpty()) {
             throw new LogInvalidException(problems);
         }
-        logs.save(userId, rounded);
-        if (rounded.weightKg().isPresent()) {
+        return rounded;
+    }
+
+    /** A weight among the values the user sent may move the profile weight (CHK-7). */
+    private void store(UserId userId, DayLog day, DayLog sent) {
+        logs.save(userId, day);
+        if (sent.weightKg().isPresent()) {
             applyNewWeight(userId);
         }
-        return rounded;
     }
 
     /** PROG-01c. */

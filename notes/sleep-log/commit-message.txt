@@ -1,0 +1,16 @@
+Add the sleep log (M14)
+
+- Log hours slept (0 to 16, in quarters) and quality from 1 to 5 with the day's
+  weight, waist and steps (SLP-01).
+- A "Last night's sleep" card on Today from 04:00 to 12:00 until sleep is
+  logged; the weekly summary shows average hours, quality and nights (SLP-02).
+- Fix: saving the morning weight on Today removed the waist and steps already
+  logged that day. PATCH /api/progress/days/{date} changes only the values sent
+  (LOG-6).
+- Fix: the weekly summary loads again after a day is saved (SLP-02d).
+- Sleep is in the data export and on the privacy page.
+- Migration V9: daily_log gets sleep_hours and sleep_quality.
+- Plans renumbered: kettlebell takes V10; trainer invites and consent are M15,
+  trainer comments M16, with V11.
+
+Spec: docs/specs/sleep-log.md

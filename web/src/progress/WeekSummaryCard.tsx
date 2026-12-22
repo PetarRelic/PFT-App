@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { WeekSummary } from '../api/progressTypes';
@@ -9,10 +10,12 @@ interface WeekSummaryCardProps {
   firstWeek: string;
   lastFinishedWeek: string;
   loadWeek: (weekStart: string) => Promise<WeekSummary>;
+  /** Changes when a day was saved, so the week is loaded again (SLP-02d). */
+  version: number;
 }
 
 /** PROG-03: the summary of the last finished week, with earlier weeks one at a time. Key it by the last finished week. */
-export function WeekSummaryCard({ firstWeek, lastFinishedWeek, loadWeek }: WeekSummaryCardProps) {
+export function WeekSummaryCard({ firstWeek, lastFinishedWeek, loadWeek, version }: WeekSummaryCardProps) {
   const { t, i18n } = useTranslation();
   const [weekStart, setWeekStart] = useState(lastFinishedWeek);
   const [week, setWeek] = useState<WeekSummary>();
@@ -25,7 +28,7 @@ export function WeekSummaryCard({ firstWeek, lastFinishedWeek, loadWeek }: WeekS
     return () => {
       active = false;
     };
-  }, [loadWeek, weekStart]);
+  }, [loadWeek, weekStart, version]);
 
   const title = t('progress.week.title', { from: shortDate(weekStart, i18n.language), to: shortDate(weekEnd(weekStart), i18n.language) });
   const number = (value: number) => formatNumber(value, i18n.language);
@@ -58,6 +61,7 @@ export function WeekSummaryCard({ firstWeek, lastFinishedWeek, loadWeek }: WeekS
           <Row label={t('progress.week.steps')}>
             {week.stepsAverage === undefined ? t('progress.week.noSteps') : t('progress.week.stepsValue', { steps: number(week.stepsAverage), days: week.stepDays })}
           </Row>
+          <Row label={t('progress.week.sleep')}>{sleepText(week, t, number)}</Row>
           {week.waistCm !== undefined && (
             <Row label={t('progress.week.waist')}>
               {`${number(week.waistCm)} ${t('common.cm')}`}
@@ -81,6 +85,18 @@ export function WeekSummaryCard({ firstWeek, lastFinishedWeek, loadWeek }: WeekS
       )}
     </section>
   );
+}
+
+/** SLP-02c: "7.1 h a night, quality 3.8 (6 of 7 nights)", with only the values that were logged. */
+function sleepText(week: WeekSummary, t: TFunction, number: (value: number) => string): string {
+  if (week.sleepNights === 0) {
+    return t('progress.week.noSleep');
+  }
+  const averages = [
+    week.sleepHoursAverage !== undefined && t('progress.week.sleepHours', { hours: number(week.sleepHoursAverage) }),
+    week.sleepQualityAverage !== undefined && t('progress.week.sleepQuality', { quality: number(week.sleepQualityAverage) }),
+  ];
+  return `${averages.filter(Boolean).join(', ')} ${t('progress.week.sleepNights', { nights: week.sleepNights })}`;
 }
 
 function Row({ label, children }: { label: string; children: ReactNode }) {

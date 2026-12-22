@@ -54,4 +54,12 @@ describe('API-1: progress calls follow the contract paths', () => {
 
     expect(calls[0]).toEqual({ path: '/api/progress/check-in', method: 'PUT', body: { weekStart: '2026-11-23', accept: true } });
   });
+
+  it('LOG-6: changes some values of one day', async () => {
+    const { api, calls } = recordingFetch();
+
+    await api.changeDayLog('2026-12-01', { sleepHours: 7.5 });
+
+    expect(calls[0]).toEqual({ path: '/api/progress/days/2026-12-01', method: 'PATCH', body: { sleepHours: 7.5 } });
+  });
 });

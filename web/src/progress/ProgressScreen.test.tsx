@@ -1,5 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { WeekSummary } from '../api/progressTypes';
 import { fakeApi } from '../test/fakeApi';
 import { renderWithI18n } from '../test/renderWithI18n';
 import { ProgressScreen } from './ProgressScreen';
@@ -96,6 +97,18 @@ describe('ProgressScreen', () => {
     expect(api.getWeekSummary).toHaveBeenLastCalledWith('2026-11-16');
   });
 
+  it('SLP-02d: a saved day loads the weekly summary again, on the week shown', async () => {
+    const api = fakeApi();
+    await renderWithI18n(<ProgressScreen api={api} />);
+    await userEvent.click(within(await screen.findByRole('region', { name: /Week of/ })).getByRole('button', { name: 'Previous week' }));
+    api.getWeekSummary.mockClear();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Log' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await vi.waitFor(() => expect(api.getWeekSummary).toHaveBeenCalledWith('2026-11-16'));
+  });
+
   it('PROG-03e: shows the days on target out of 7 with the food-logged days', async () => {
     const api = fakeApi({ getWeekSummary: vi.fn(async (weekStart: string) => weekSummary({ weekStart, foodLoggedDays: 6, daysWithinTarget: 4 })) });
     renderWithI18n(<ProgressScreen api={api} />);
@@ -112,5 +125,32 @@ describe('ProgressScreen', () => {
     await screen.findByText('95.2');
     expect(screen.queryByRole('region', { name: /Week of/ })).not.toBeInTheDocument();
     expect(api.getWeekSummary).not.toHaveBeenCalled();
+  });
+
+  describe('SLP-02c: sleep in the weekly summary', () => {
+    async function sleepRow(sleep: Partial<WeekSummary>) {
+      const api = fakeApi({ getWeekSummary: vi.fn(async (weekStart: string) => weekSummary({ weekStart, ...sleep })) });
+      await renderWithI18n(<ProgressScreen api={api} />);
+      const week = await screen.findByRole('region', { name: /Week of/ });
+      return (await within(week).findByText('Sleep')).nextElementSibling;
+    }
+
+    it('shows the average hours, the quality and the nights', async () => {
+      expect(await sleepRow({ sleepHoursAverage: 7.1, sleepQualityAverage: 3.8, sleepNights: 6 })).toHaveTextContent(
+        '7.1 h a night, quality 3.8 (6 of 7 nights)',
+      );
+    });
+
+    it('shows only the value that was logged', async () => {
+      expect(await sleepRow({ sleepHoursAverage: 7, sleepNights: 2 })).toHaveTextContent('7 h a night (2 of 7 nights)');
+    });
+
+    it('shows only the quality when no hours were logged', async () => {
+      expect(await sleepRow({ sleepQualityAverage: 3.5, sleepNights: 2 })).toHaveTextContent('quality 3.5 (2 of 7 nights)');
+    });
+
+    it('says when no sleep was logged', async () => {
+      expect(await sleepRow({ sleepNights: 0 })).toHaveTextContent('Not logged');
+    });
   });
 });

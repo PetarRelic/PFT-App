@@ -26,6 +26,8 @@ final class RequestFieldNames {
             case WEIGHT -> "weightKg";
             case WAIST -> "waistCm";
             case STEPS -> "steps";
+            case SLEEP_HOURS -> "sleepHours";
+            case SLEEP_QUALITY -> "sleepQuality";
         };
     }
 }

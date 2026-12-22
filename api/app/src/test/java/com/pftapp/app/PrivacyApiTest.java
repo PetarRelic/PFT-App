@@ -56,10 +56,11 @@ class PrivacyApiTest extends ApiTest {
     }
 
     @Test
-    @DisplayName("PRIV-01c, PRIV-01g: the export holds my answers, targets and everything I logged, in readable values")
+    @DisplayName("PRIV-01c, PRIV-01g, PRIV-01l: the export holds my answers, targets and everything I logged, in readable values")
     void exportsEverything() throws JSONException {
         api.put("/api/workouts/" + UUID.randomUUID(), SQUAT_WORKOUT);
-        api.put("/api/progress/days/2026-12-01", "{\"weightKg\":94.2,\"waistCm\":101,\"steps\":9000}");
+        api.put("/api/progress/days/2026-12-01", "{\"weightKg\":94.2,\"waistCm\":101,\"steps\":9000,"
+                + "\"sleepHours\":7.25,\"sleepQuality\":4}");
         api.post("/api/meals/days/2026-12-01/entries", """
                 {"mealType":"BREAKFAST","kind":"FOOD","refId":"egg","amount":120,"eaten":true}""");
         api.post("/api/my-meals", """
@@ -79,7 +80,7 @@ class PrivacyApiTest extends ApiTest {
                  "workouts":[{"date":"2026-12-01","sessionType":"LOWER",
                               "exercises":[{"exerciseId":"barbell-back-squat","sets":[{"loadKg":60,"reps":12},
                                                                                      {"loadKg":60,"reps":12}]}]}],
-                 "dailyLogs":[{"date":"2026-12-01","weightKg":94.2,"waistCm":101,"steps":9000}],
+                 "dailyLogs":[{"date":"2026-12-01","weightKg":94.2,"waistCm":101,"steps":9000,"sleepHours":7.25,"sleepQuality":4}],
                  "planChanges":[],
                  "foodEntries":[{"date":"2026-12-01","mealType":"BREAKFAST","kind":"FOOD","refId":"egg","amount":120.0,
                                  "eaten":true}],

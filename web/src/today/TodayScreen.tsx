@@ -16,7 +16,9 @@ import type { LocalWorkout } from '../workout/localWorkouts';
 import { CaloriesCard } from './CaloriesCard';
 import { LoadedCard } from './LoadedCard';
 import { MealsList } from './MealsList';
+import { QuickSleep } from './QuickSleep';
 import { QuickWeight } from './QuickWeight';
+import { showsSleepCard } from './sleepCardRules';
 import { useLoaded } from './useLoaded';
 import { WorkoutCard } from './WorkoutCard';
 
@@ -46,7 +48,7 @@ interface TodayScreenProps {
 
 /**
  * HOME-01: what to do today. The date line, the calories ring, the Dinner suggestion when it is time (DIN-10a), the
- * workout, the meals, the morning weight, then the check-in, the waist reminder and workouts kept on this phone when
+ * workout, the meals, last night's sleep in the morning (SLP-02a), the morning weight, then the check-in, the waist reminder and workouts kept on this phone when
  * they apply. Each card loads on its own.
  */
 export function TodayScreen(props: TodayScreenProps) {
@@ -78,7 +80,7 @@ export function TodayScreen(props: TodayScreenProps) {
         {(day) => <MealsList day={day} onOpenMeals={onOpenMeals} readOnly={readOnly} />}
       </LoadedCard>
       <LoadedCard loaded={progress.state} onRetry={progress.retry} skeletonClass="h-20">
-        {(value) => <ProgressCards progress={value} api={progressApi} onChanged={reloadProgress} readOnly={readOnly} />}
+        {(value) => <ProgressCards progress={value} api={progressApi} onChanged={reloadProgress} readOnly={readOnly} nowTime={nowTime} />}
       </LoadedCard>
       <LocalWorkoutList workouts={localWorkouts} onContinue={onContinue} onDiscard={onDiscard} />
     </section>
@@ -101,16 +103,23 @@ function DateLine({ today }: { today?: Today }) {
   );
 }
 
-/** HOME-01f, HOME-01g: the morning weight (or the full log form), the check-in when it suggests a change, the waist reminder. */
 interface ProgressCardsProps {
   progress: Progress;
   api: ProgressApi;
   onChanged: () => void;
   readOnly: boolean;
+  /** "HH:MM" in Belgrade, for the sleep card. */
+  nowTime: string;
 }
 
-function ProgressCards({ progress, api, onChanged, readOnly }: ProgressCardsProps) {
+/**
+ * HOME-01f, HOME-01g, SLP-02a: last night's sleep and the morning weight (or the full log form), the check-in when it
+ * suggests a change, the waist reminder.
+ */
+function ProgressCards({ progress, api, onChanged, readOnly, nowTime }: ProgressCardsProps) {
   const [logging, setLogging] = useState(false);
+  const [sleepSaved, setSleepSaved] = useState(false);
+  const { t } = useTranslation();
   const { checkIn } = progress;
 
   async function answer(weekStart: string, accept: boolean) {
@@ -118,12 +127,20 @@ function ProgressCards({ progress, api, onChanged, readOnly }: ProgressCardsProp
     onChanged();
   }
 
+  const sleepWasSaved = () => {
+    setSleepSaved(true);
+    onChanged();
+  };
   const closeForm = () => {
     setLogging(false);
     onChanged();
   };
   return (
     <>
+      {!readOnly && !logging && !sleepSaved && showsSleepCard(progress, nowTime) && <QuickSleep today={progress.today} change={api.changeDayLog} onSaved={sleepWasSaved} />}
+      <p role="status" className="px-5 text-sm font-semibold text-good empty:hidden">
+        {sleepSaved ? t('today.sleep.saved') : ''}
+      </p>
       {logging ? (
         <LogForm
           today={progress.today}
@@ -135,7 +152,7 @@ function ProgressCards({ progress, api, onChanged, readOnly }: ProgressCardsProp
           onCancel={() => setLogging(false)}
         />
       ) : (
-        <QuickWeight progress={progress} save={api.saveDayLog} onSaved={onChanged} onMore={() => setLogging(true)} readOnly={readOnly} />
+        <QuickWeight progress={progress} change={api.changeDayLog} onSaved={onChanged} onMore={() => setLogging(true)} readOnly={readOnly} />
       )}
       {!readOnly && checkIn?.suggestion && <CheckInCard checkIn={checkIn} targetKcal={progress.targetKcal} onAnswer={(accept) => void answer(checkIn.weekStart, accept)} />}
       {!readOnly && progress.waistDue && !logging && <WaistCard onLog={() => setLogging(true)} />}

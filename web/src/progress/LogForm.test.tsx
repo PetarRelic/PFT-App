@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ApiError } from '../api/ApiError';
 import { renderWithI18n } from '../test/renderWithI18n';
@@ -81,5 +81,41 @@ describe('LogForm', () => {
     await setUp();
 
     expect(screen.getByText(/at the navel/)).toBeInTheDocument();
+  });
+
+  it('SLP-01a: saves hours slept and quality with the day', async () => {
+    const { save } = await setUp({ days: [], latestWeightKg: undefined });
+
+    await userEvent.type(screen.getByLabelText('Hours slept'), '7,25');
+    await userEvent.click(within(screen.getByRole('group', { name: 'Sleep quality' })).getByRole('button', { name: '4, good' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(save).toHaveBeenCalledWith('2026-12-01', { sleepHours: 7.25, sleepQuality: 4 });
+  });
+
+  it('SLP-01b, SLP-01e: a logged night starts with its values; clearing them removes them', async () => {
+    const { save } = await setUp({ days: [{ date: '2026-12-01', steps: 6500, sleepHours: 7.25, sleepQuality: 2 }] });
+    const chosen = screen.getByRole('button', { name: '2, bad' });
+
+    expect(screen.getByLabelText('Hours slept')).toHaveValue('7.25');
+    expect(chosen).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.clear(screen.getByLabelText('Hours slept'));
+    await userEvent.click(chosen);
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(save).toHaveBeenCalledWith('2026-12-01', { steps: 6500 });
+  });
+
+  it('SLP-01d: shows the allowed hours from the server at the field', async () => {
+    const save = vi.fn(async () => {
+      throw new ApiError(422, 'LOG_INVALID', [{ rule: 'OUT_OF_RANGE', field: 'sleepHours', min: 0, max: 16 }]);
+    });
+    await setUp({ save, days: [], latestWeightKg: undefined });
+
+    await userEvent.type(screen.getByLabelText('Hours slept'), '20');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText('Enter 0 to 16.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Hours slept')).toHaveAttribute('aria-invalid', 'true');
   });
 });

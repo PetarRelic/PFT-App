@@ -6,16 +6,17 @@ import { parseDecimal, toInputText } from '../ui/numbers';
 
 interface QuickWeightProps {
   progress: Progress;
-  save: (date: string, log: DayLogRequest) => Promise<DayLog>;
+  /** LOG-6: keeps the day's waist, steps and sleep. */
+  change: (date: string, log: DayLogRequest) => Promise<DayLog>;
   onSaved: () => void;
-  /** Opens the full log form for steps and waist (milestone 5). */
+  /** Opens the full log form for steps, waist and sleep (SLP-02b). */
   onMore: () => void;
   /** PWA-5: offline the weight can't be saved. */
   readOnly?: boolean;
 }
 
 /** HOME-01f: today's morning weight in one row, with the PROG-01 rules and errors. */
-export function QuickWeight({ progress, save, onSaved, onMore, readOnly = false }: QuickWeightProps) {
+export function QuickWeight({ progress, change, onSaved, onMore, readOnly = false }: QuickWeightProps) {
   const { t, i18n } = useTranslation();
   const id = useId();
   const messageId = `${id}-message`;
@@ -35,7 +36,7 @@ export function QuickWeight({ progress, save, onSaved, onMore, readOnly = false 
     }
     setBusy(true);
     try {
-      await save(progress.today, { weightKg });
+      await change(progress.today, { weightKg });
       setErrors({});
       setSaved(true);
       onSaved();
@@ -57,7 +58,7 @@ export function QuickWeight({ progress, save, onSaved, onMore, readOnly = false 
           {readOnly ? (
             <span className="text-sm text-muted">{t('offline.needsConnection')}</span>
           ) : (
-            <button type="button" onClick={onMore} className="min-h-11 self-start text-sm font-semibold text-link">
+            <button type="button" onClick={onMore} className="min-h-11 self-start text-left text-sm font-semibold text-link">
               {t('today.weight.more')}
             </button>
           )}

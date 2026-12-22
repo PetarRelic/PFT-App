@@ -1,11 +1,11 @@
 import type { TFunction } from 'i18next';
 import { ApiError } from '../api/ApiError';
 
-export const FIELDS = ['weightKg', 'waistCm', 'steps'] as const;
+export const FIELDS = ['weightKg', 'waistCm', 'steps', 'sleepHours', 'sleepQuality'] as const;
 type Field = (typeof FIELDS)[number];
 export type LogErrors = Partial<Record<Field | 'form', string>>;
 
-/** PROG-01d: field errors from the API, in the user's words, for the log form and the weight row on Today. */
+/** PROG-01d, SLP-01d: field errors from the API, in the user's words, for the log form and the quick entries on Today. */
 export function errorsFrom(error: unknown, t: TFunction): LogErrors {
   if (!(error instanceof ApiError)) {
     return { form: t('common.unknownError') };

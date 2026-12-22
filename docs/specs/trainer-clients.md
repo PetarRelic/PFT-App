@@ -4,12 +4,12 @@
 
 ## Summary
 
-A trainer invites clients into PFT App; once a client accepts, the trainer sees that client's body data, eaten meals, done workouts and sleep, and leaves comments the client reads. The client gives explicit consent when accepting, picks what to share, and can end the link at any time. A new daily **sleep entry** is added for every user, because trainers asked about sleep and the app does not log it yet.
+A trainer invites clients into PFT App; once a client accepts, the trainer sees that client's body data, eaten meals, done workouts and sleep, and leaves comments the client reads. The client gives explicit consent when accepting, picks what to share, and can end the link at any time. The sleep log that trainers asked about is built first, for every user, as its own milestone M14 ([sleep-log.md](sleep-log.md)).
 
 - **Who it is for:** personal trainers in Serbia who coach a handful to a few dozen clients, in the gym or online, and want one place to watch food, training and recovery.
 - **Business idea:** clients stay free. The trainer role becomes a paid monthly tier later, priced by number of clients. Until Petar decides to monetise, trainer mode is free with a client limit, and no payment code is built.
-- **Scope of v0.1 (this spec):** trainer mode, invitations, consent and sharing, read-only client view, comments and a daily note, sleep log, in-app notifications. The trainer does **not** edit the client's plan yet (kept for later).
-- **Where it fits:** two milestones, M14 and M15, after M11. Changed by Petar on 21 Dec 2026: AI food logging takes M13, and the trainer feature comes after M9, M10 and M11.
+- **Scope of v0.1 (this spec):** trainer mode, invitations, consent and sharing, read-only client view, comments and a daily note, in-app notifications. The trainer does **not** edit the client's plan yet (kept for later).
+- **Where it fits:** two milestones, M15 and M16, after M11. Changed by Petar on 21 Dec 2026: AI food logging takes M13, and the trainer feature comes after M9, M10 and M11. Changed again on 22 Dec 2026: the sleep log is built on its own now as M14, and everything about trainers moves to M15 and M16.
 
 Story prefixes are new: **TRN** trainer mode, **INV** invitations, **SHR** consent and sharing, **CLV** client view, **CMT** comments and notes, **SLP** sleep, **NTF** notifications. Tests are named with these IDs, as in the product spec. Items marked **[ASSUMPTION]** are proposals for Petar to confirm.
 
@@ -139,12 +139,14 @@ Each story has an ID, a priority and Given/When/Then criteria with letter suffix
 
 ### Sleep (SLP), for every user
 
+Built as M14. The full stories are in [sleep-log.md](sleep-log.md), which wins where the two differ.
+
 **SLP-01 Log sleep (Must).** As a user, I want to log last night's sleep so that I and my trainer see how I recover.
 
 - **SLP-01a** On the daily log form I can enter hours slept, 0 to 16 in steps of 0.25 h, and quality from 1 (very bad) to 5 (very good). Both are optional. The date is the day I woke up.
 - **SLP-01b** Sleep follows the daily log rules (LOG-1): one entry per day, a second save replaces it, clearing removes it.
 
-**SLP-02 Sleep on Today and Progress (Should).** Today shows a quick sleep card in the morning until sleep is logged. The weekly summary adds "Sleep: 7.1 h a night, quality 3.8 (6 nights)". The app gives no sleep advice in v0.1.
+**SLP-02 Sleep on Today and Progress (Should).** Today shows a quick sleep card in the morning until sleep is logged. The weekly summary adds "Sleep: 7.1 h a night, quality 3.8 (6 of 7 nights)". The app gives no sleep advice in v0.1.
 
 ### Notifications (NTF)
 
@@ -156,7 +158,8 @@ Each story has an ID, a priority and Given/When/Then criteria with letter suffix
 
 - **E2E-23** Trainer creates an invite, a new user signs up through it, accepts, logs a meal; trainer sees the meal and comments; client sees the comment on Today.
 - **E2E-24** Client turns off Meals sharing; trainer sees "Not shared". Client ends the link; trainer gets not found for that client.
-- **E2E-25** User logs sleep; it shows in the weekly summary and, for a client, on the trainer's day view.
+- **E2E-25** User logs sleep; it shows in the weekly summary (M14).
+- **E2E-29** A client's logged sleep shows on the trainer's day view.
 - **E2E-26** Trainer at the client limit cannot create an invite.
 
 ## Data, API, security and privacy
@@ -167,7 +170,7 @@ All access rules live in the Java domain core (NFR-09); one policy decides wheth
 
 | Migration | Table or change | Main columns |
 | --- | --- | --- |
-| V10 | `daily_log` gets sleep | `sleep_hours NUMERIC(4,2)` 0 to 16, `sleep_quality SMALLINT` 1 to 5; the row check allows a row with only sleep |
+| V9 (M14) | `daily_log` gets sleep | `sleep_hours NUMERIC(4,2)` 0 to 16, `sleep_quality SMALLINT` 1 to 5; the row check allows a row with only sleep |
 | V11 | `trainer_profile` | user, display name, enabled at |
 | V11 | `coaching_invite` | id, trainer, token hash, label, created, expires, status (PENDING, ACCEPTED, DECLINED, CANCELLED, EXPIRED) |
 | V11 | `coaching_link` | id, trainer, client, client name, started, ended, ended by, history start, share body, share meals, share workouts, share sleep, last viewed at; one active link per client |
@@ -224,17 +227,18 @@ Clients stay free; trainers pay by number of active clients, with a free starter
 - **Growth loop:** each invited client is a new user of the free app.
 - **Payments later:** a payment provider is chosen when monetising; it needs a separate spec (tax, invoices, Serbian rules).
 
-## Where it fits: Gate 2, M14 and M15
+## Where it fits: Gate 2, M15 and M16
 
-Order, changed by Petar on 21 Dec 2026: M12 food scanning (done), M13 AI food logging, M9 dinner helper, M10 rest timer and how-to, M11 kettlebell, then Gate 2, M14 and M15. Food scanning and AI logging make meal logging faster, so trainers get fuller food diaries.
+Order, changed by Petar on 21 Dec 2026: M12 food scanning (done), M13 AI food logging, M9 dinner helper, M10 rest timer and how-to, M11 kettlebell, then Gate 2 and the trainer milestones. Changed by Petar on 22 Dec 2026: M14 is the sleep log alone and is built before M11; the trainer milestones are M15 and M16. Food scanning and AI logging make meal logging faster, so trainers get fuller food diaries.
 
 | Step | Contents | Done when |
 | --- | --- | --- |
-| Gate 2 | Decisions D1 to D8 answered; mock-ups of the invite screen, client list, client day, "From your trainer" card and sleep entry; draft privacy text and trainer terms | Petar approves mock-ups and decisions |
-| M14 Sleep and trainer basics | SLP-01, SLP-02; TRN-01; INV-01, INV-02; SHR-01, SHR-02, SHR-04, SHR-05; CLV-01 to CLV-04; migrations V10, V11; export and privacy page update; E2E-24, E2E-25, E2E-26 | A trainer invites a client and sees their day; the client can stop it |
-| M15 Comments and notifications | CMT-01 to CMT-04; NTF-01, NTF-02; SHR-03; E2E-23 | A trainer's comment reaches the client on Today |
+| Gate 2 | Decisions D1 to D8 answered; mock-ups of the invite screen, client list, client day and "From your trainer" card; draft privacy text and trainer terms | Petar approves mock-ups and decisions |
+| M14 Sleep log (before M11) | SLP-01, SLP-02; migration V9; spec [sleep-log.md](sleep-log.md); E2E-25 | A user logs sleep and sees it in the weekly summary |
+| M15 Trainer basics | TRN-01; INV-01, INV-02; SHR-01, SHR-02, SHR-04, SHR-05; CLV-01 to CLV-04; migration V11; export and privacy page update; E2E-24, E2E-26, E2E-29 | A trainer invites a client and sees their day; the client can stop it |
+| M16 Comments and notifications | CMT-01 to CMT-04; NTF-01, NTF-02; SHR-03; E2E-23 | A trainer's comment reaches the client on Today |
 
-Each milestone follows the usual flow: spec stories first, failing tests named with story IDs, then code, then Petar pushes and checks it live. Sleep logging (SLP) is small and useful alone, so it can also ship earlier inside any v1.1 milestone.
+Each milestone follows the usual flow: spec stories first, failing tests named with story IDs, then code, then Petar pushes and checks it live.
 
 ## Decisions for Petar
 

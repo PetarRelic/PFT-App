@@ -1,0 +1,2100 @@
+diff --git a/api/adapters/src/main/java/com/pftapp/adapters/persistence/progress/JdbcDailyLogs.java b/api/adapters/src/main/java/com/pftapp/adapters/persistence/progress/JdbcDailyLogs.java
+index 45cda00..69cea48 100644
+--- a/api/adapters/src/main/java/com/pftapp/adapters/persistence/progress/JdbcDailyLogs.java
++++ b/api/adapters/src/main/java/com/pftapp/adapters/persistence/progress/JdbcDailyLogs.java
+@@ -3,6 +3,7 @@ package com.pftapp.adapters.persistence.progress;
+ import com.pftapp.application.account.UserId;
+ import com.pftapp.application.progress.DailyLogStore;
+ import com.pftapp.domain.progress.DayLog;
++import com.pftapp.domain.progress.Sleep;
+ import org.springframework.jdbc.core.simple.JdbcClient;
+ 
+ import java.math.BigDecimal;
+@@ -13,7 +14,7 @@ import java.util.List;
+ import java.util.OptionalDouble;
+ import java.util.OptionalInt;
+ 
+-/** Daily logs in the daily_log table, one row per user and day (DAT-6). */
++/** Daily logs in the daily_log table, one row per user and day (DAT-6, DAT-14). */
+ public class JdbcDailyLogs implements DailyLogStore {
+ 
+     private final JdbcClient jdbc;
+@@ -24,22 +25,28 @@ public class JdbcDailyLogs implements DailyLogStore {
+ 
+     @Override
+     public List<DayLog> all(UserId userId) {
+-        return jdbc.sql("SELECT log_date, weight_kg, waist_cm, steps FROM daily_log WHERE user_id = ? ORDER BY log_date")
++        return jdbc.sql("""
++                        SELECT log_date, weight_kg, waist_cm, steps, sleep_hours, sleep_quality FROM daily_log
++                        WHERE user_id = ? ORDER BY log_date
++                        """)
+                 .param(userId.value())
+                 .query((rs, row) -> new DayLog(rs.getObject("log_date", LocalDate.class), decimal(rs, "weight_kg"),
+-                        decimal(rs, "waist_cm"), whole(rs, "steps")))
++                        decimal(rs, "waist_cm"), whole(rs, "steps"),
++                        new Sleep(decimal(rs, "sleep_hours"), whole(rs, "sleep_quality"))))
+                 .list();
+     }
+ 
+     @Override
+     public void save(UserId userId, DayLog log) {
+         jdbc.sql("""
+-                        INSERT INTO daily_log (user_id, log_date, weight_kg, waist_cm, steps) VALUES (?, ?, ?, ?, ?)
++                        INSERT INTO daily_log (user_id, log_date, weight_kg, waist_cm, steps, sleep_hours, sleep_quality)
++                        VALUES (?, ?, ?, ?, ?, ?, ?)
+                         ON CONFLICT (user_id, log_date) DO UPDATE
+-                        SET weight_kg = EXCLUDED.weight_kg, waist_cm = EXCLUDED.waist_cm, steps = EXCLUDED.steps
++                        SET weight_kg = EXCLUDED.weight_kg, waist_cm = EXCLUDED.waist_cm, steps = EXCLUDED.steps,
++                            sleep_hours = EXCLUDED.sleep_hours, sleep_quality = EXCLUDED.sleep_quality
+                         """)
+                 .params(userId.value(), log.date(), nullable(log.weightKg()), nullable(log.waistCm()),
+-                        log.steps().isPresent() ? log.steps().getAsInt() : null)
++                        nullable(log.steps()), nullable(log.sleep().hours()), nullable(log.sleep().quality()))
+                 .update();
+     }
+ 
+@@ -52,6 +59,10 @@ public class JdbcDailyLogs implements DailyLogStore {
+         return value.isPresent() ? BigDecimal.valueOf(value.getAsDouble()) : null;
+     }
+ 
++    private static Integer nullable(OptionalInt value) {
++        return value.isPresent() ? value.getAsInt() : null;
++    }
++
+     private static OptionalDouble decimal(ResultSet rs, String column) throws SQLException {
+         BigDecimal value = rs.getBigDecimal(column);
+         return value == null ? OptionalDouble.empty() : OptionalDouble.of(value.doubleValue());
+diff --git a/api/adapters/src/main/java/com/pftapp/adapters/rest/error/RequestFieldNames.java b/api/adapters/src/main/java/com/pftapp/adapters/rest/error/RequestFieldNames.java
+index 15e8366..61cfd9f 100644
+--- a/api/adapters/src/main/java/com/pftapp/adapters/rest/error/RequestFieldNames.java
++++ b/api/adapters/src/main/java/com/pftapp/adapters/rest/error/RequestFieldNames.java
+@@ -26,6 +26,8 @@ final class RequestFieldNames {
+             case WEIGHT -> "weightKg";
+             case WAIST -> "waistCm";
+             case STEPS -> "steps";
++            case SLEEP_HOURS -> "sleepHours";
++            case SLEEP_QUALITY -> "sleepQuality";
+         };
+     }
+ }
+diff --git a/api/adapters/src/main/java/com/pftapp/adapters/rest/progress/ChartDayResponse.java b/api/adapters/src/main/java/com/pftapp/adapters/rest/progress/ChartDayResponse.java
+index 87581c2..24b87ae 100644
+--- a/api/adapters/src/main/java/com/pftapp/adapters/rest/progress/ChartDayResponse.java
++++ b/api/adapters/src/main/java/com/pftapp/adapters/rest/progress/ChartDayResponse.java
+@@ -9,11 +9,12 @@ import java.time.LocalDate;
+ import static com.pftapp.adapters.rest.progress.Optionals.orNull;
+ 
+ @JsonInclude(JsonInclude.Include.NON_NULL)
+-public record ChartDayResponse(LocalDate date, Double weightKg, Double waistCm, Integer steps, Double averageKg) {
++public record ChartDayResponse(LocalDate date, Double weightKg, Double waistCm, Integer steps, Double sleepHours,
++                               Integer sleepQuality, Double averageKg) {
+ 
+     static ChartDayResponse from(ChartDay day) {
+         DayLog log = day.log();
+         return new ChartDayResponse(log.date(), orNull(log.weightKg()), orNull(log.waistCm()), orNull(log.steps()),
+-                orNull(day.averageKg()));
++                orNull(log.sleep().hours()), orNull(log.sleep().quality()), orNull(day.averageKg()));
+     }
+ }
+diff --git a/api/adapters/src/main/java/com/pftapp/adapters/rest/progress/DayLogRequest.java b/api/adapters/src/main/java/com/pftapp/adapters/rest/progress/DayLogRequest.java
+index 9ee6cd8..b71d01c 100644
+--- a/api/adapters/src/main/java/com/pftapp/adapters/rest/progress/DayLogRequest.java
++++ b/api/adapters/src/main/java/com/pftapp/adapters/rest/progress/DayLogRequest.java
+@@ -1,19 +1,25 @@
+ package com.pftapp.adapters.rest.progress;
+ 
+ import com.pftapp.domain.progress.DayLog;
++import com.pftapp.domain.progress.Sleep;
+ 
+ import java.time.LocalDate;
+ import java.util.OptionalDouble;
+ import java.util.OptionalInt;
+ 
+-/** A day's values; each is optional (LOG-1). */
+-public record DayLogRequest(Double weightKg, Double waistCm, Integer steps) {
++/** A day's values; each is optional (LOG-1, SLP-01a). */
++public record DayLogRequest(Double weightKg, Double waistCm, Integer steps, Double sleepHours, Integer sleepQuality) {
+ 
+     DayLog toDomain(LocalDate date) {
+-        return new DayLog(date, optional(weightKg), optional(waistCm), steps == null ? OptionalInt.empty() : OptionalInt.of(steps));
++        return new DayLog(date, optional(weightKg), optional(waistCm), optional(steps),
++                new Sleep(optional(sleepHours), optional(sleepQuality)));
+     }
+ 
+     private static OptionalDouble optional(Double value) {
+         return value == null ? OptionalDouble.empty() : OptionalDouble.of(value);
+     }
++
++    private static OptionalInt optional(Integer value) {
++        return value == null ? OptionalInt.empty() : OptionalInt.of(value);
++    }
+ }
+diff --git a/api/adapters/src/main/java/com/pftapp/adapters/rest/progress/DayLogResponse.java b/api/adapters/src/main/java/com/pftapp/adapters/rest/progress/DayLogResponse.java
+index 489c27a..44e060a 100644
+--- a/api/adapters/src/main/java/com/pftapp/adapters/rest/progress/DayLogResponse.java
++++ b/api/adapters/src/main/java/com/pftapp/adapters/rest/progress/DayLogResponse.java
+@@ -8,9 +8,11 @@ import java.time.LocalDate;
+ import static com.pftapp.adapters.rest.progress.Optionals.orNull;
+ 
+ @JsonInclude(JsonInclude.Include.NON_NULL)
+-public record DayLogResponse(LocalDate date, Double weightKg, Double waistCm, Integer steps) {
++public record DayLogResponse(LocalDate date, Double weightKg, Double waistCm, Integer steps, Double sleepHours,
++                             Integer sleepQuality) {
+ 
+     public static DayLogResponse from(DayLog log) {
+-        return new DayLogResponse(log.date(), orNull(log.weightKg()), orNull(log.waistCm()), orNull(log.steps()));
++        return new DayLogResponse(log.date(), orNull(log.weightKg()), orNull(log.waistCm()), orNull(log.steps()),
++                orNull(log.sleep().hours()), orNull(log.sleep().quality()));
+     }
+ }
+diff --git a/api/adapters/src/main/java/com/pftapp/adapters/rest/progress/ProgressController.java b/api/adapters/src/main/java/com/pftapp/adapters/rest/progress/ProgressController.java
+index 81a208b..d6910de 100644
+--- a/api/adapters/src/main/java/com/pftapp/adapters/rest/progress/ProgressController.java
++++ b/api/adapters/src/main/java/com/pftapp/adapters/rest/progress/ProgressController.java
+@@ -12,6 +12,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
+ import org.springframework.security.oauth2.jwt.Jwt;
+ import org.springframework.web.bind.annotation.DeleteMapping;
+ import org.springframework.web.bind.annotation.GetMapping;
++import org.springframework.web.bind.annotation.PatchMapping;
+ import org.springframework.web.bind.annotation.PathVariable;
+ import org.springframework.web.bind.annotation.PutMapping;
+ import org.springframework.web.bind.annotation.RequestBody;
+@@ -20,7 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
+ 
+ import java.time.LocalDate;
+ 
+-/** Weight, waist and steps, the trend, the weekly summary and the check-in (docs/specs/progress.md). */
++/** Weight, waist, steps and sleep, the trend, the weekly summary and the check-in (docs/specs/progress.md). */
+ @RestController
+ public class ProgressController {
+ 
+@@ -49,6 +50,13 @@ public class ProgressController {
+         return DayLogResponse.from(logDay.save(CurrentUser.of(accessToken), request.toDomain(date)));
+     }
+ 
++    @PatchMapping("/api/progress/days/{date}")
++    DayLogResponse changeDay(@AuthenticationPrincipal Jwt accessToken,
++                             @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
++                             @RequestBody DayLogRequest request) {
++        return DayLogResponse.from(logDay.change(CurrentUser.of(accessToken), request.toDomain(date)));
++    }
++
+     @DeleteMapping("/api/progress/days/{date}")
+     ResponseEntity<Void> deleteDay(@AuthenticationPrincipal Jwt accessToken,
+                                    @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+diff --git a/api/adapters/src/main/java/com/pftapp/adapters/rest/progress/WeekSummaryResponse.java b/api/adapters/src/main/java/com/pftapp/adapters/rest/progress/WeekSummaryResponse.java
+index 12092cc..99585cf 100644
+--- a/api/adapters/src/main/java/com/pftapp/adapters/rest/progress/WeekSummaryResponse.java
++++ b/api/adapters/src/main/java/com/pftapp/adapters/rest/progress/WeekSummaryResponse.java
+@@ -8,18 +8,20 @@ import java.util.List;
+ 
+ import static com.pftapp.adapters.rest.progress.Optionals.orNull;
+ 
+-/** PROG-03. daysWithinTarget is missing in a week with no food-logged day (PROG-03e). */
++/** PROG-03. daysWithinTarget is missing in a week with no food-logged day (PROG-03e), a sleep average in one without it (SLP-02c). */
+ @JsonInclude(JsonInclude.Include.NON_NULL)
+ public record WeekSummaryResponse(LocalDate weekStart, Double averageKg, int weighIns, Double weightChangeKg,
+                                   boolean followPlan, int sessionsDone, int sessionsPlanned, int ownWorkouts,
+                                   List<TopSetResponse> topSets, Integer stepsAverage, int stepDays, Double waistCm,
+-                                  Double waistChangeCm, int foodLoggedDays, Integer daysWithinTarget) {
++                                  Double waistChangeCm, int foodLoggedDays, Integer daysWithinTarget,
++                                  Double sleepHoursAverage, Double sleepQualityAverage, int sleepNights) {
+ 
+     static WeekSummaryResponse from(WeekSummaryView view) {
+         return new WeekSummaryResponse(view.weekStart(), orNull(view.averageKg()), view.weighIns(), orNull(view.weightChangeKg()),
+                 view.followPlan(), view.sessionsDone(), view.sessionsPlanned(), view.ownWorkouts(),
+                 view.topSets().stream().map(TopSetResponse::from).toList(), orNull(view.stepsAverage()), view.stepDays(),
+                 orNull(view.waistCm()), orNull(view.waistChangeCm()), view.foodLoggedDays(),
+-                view.foodLoggedDays() > 0 ? view.daysOnTarget() : null);
++                view.foodLoggedDays() > 0 ? view.daysOnTarget() : null,
++                orNull(view.sleep().averageHours()), orNull(view.sleep().averageQuality()), view.sleep().nights());
+     }
+ }
+diff --git a/api/adapters/src/test/java/com/pftapp/adapters/persistence/progress/ProgressPersistenceTest.java b/api/adapters/src/test/java/com/pftapp/adapters/persistence/progress/ProgressPersistenceTest.java
+index 9e169c5..6e508be 100644
+--- a/api/adapters/src/test/java/com/pftapp/adapters/persistence/progress/ProgressPersistenceTest.java
++++ b/api/adapters/src/test/java/com/pftapp/adapters/persistence/progress/ProgressPersistenceTest.java
+@@ -7,6 +7,7 @@ import com.pftapp.application.progress.PlanChange;
+ import com.pftapp.application.progress.PlanChangeKind;
+ import com.pftapp.domain.account.EmailAddress;
+ import com.pftapp.domain.progress.DayLog;
++import com.pftapp.domain.progress.Sleep;
+ import org.junit.jupiter.api.BeforeEach;
+ import org.junit.jupiter.api.DisplayName;
+ import org.junit.jupiter.api.Test;
+@@ -39,9 +40,10 @@ class ProgressPersistenceTest {
+     @DisplayName("LOG-1, DAT-6: a day is saved, replaced with values left out removed, read oldest first and deleted")
+     void dailyLogs() {
+         JdbcDailyLogs logs = new JdbcDailyLogs(jdbc);
+-        DayLog full = new DayLog(DAY, OptionalDouble.of(94.5), OptionalDouble.of(99.5), OptionalInt.of(8123));
+-        DayLog weightOnly = new DayLog(DAY, OptionalDouble.of(94.4), OptionalDouble.empty(), OptionalInt.empty());
+-        DayLog earlier = new DayLog(DAY.minusDays(1), OptionalDouble.empty(), OptionalDouble.empty(), OptionalInt.of(0));
++        DayLog full = new DayLog(DAY, OptionalDouble.of(94.5), OptionalDouble.of(99.5), OptionalInt.of(8123),
++                Sleep.of(7.25, 4));
++        DayLog weightOnly = new DayLog(DAY, OptionalDouble.of(94.4), OptionalDouble.empty(), OptionalInt.empty(), Sleep.NOT_LOGGED);
++        DayLog earlier = new DayLog(DAY.minusDays(1), OptionalDouble.empty(), OptionalDouble.empty(), OptionalInt.of(0), Sleep.NOT_LOGGED);
+ 
+         logs.save(user, full);
+         assertThat(logs.all(user)).containsExactly(full);
+@@ -56,7 +58,8 @@ class ProgressPersistenceTest {
+     @Test
+     @DisplayName("LOG-5: logs and plan changes go with the account (DAT-2)")
+     void deletedWithAccount() {
+-        new JdbcDailyLogs(jdbc).save(user, new DayLog(DAY, OptionalDouble.of(90), OptionalDouble.empty(), OptionalInt.empty()));
++        new JdbcDailyLogs(jdbc).save(user, new DayLog(DAY, OptionalDouble.of(90), OptionalDouble.empty(),
++                OptionalInt.empty(), Sleep.NOT_LOGGED));
+         new JdbcPlanChanges(jdbc).save(user, new PlanChange(DAY, PlanChangeKind.SUGGESTION, -100, 0, OptionalDouble.empty(), true,
+                 ANSWERED));
+ 
+@@ -80,4 +83,17 @@ class ProgressPersistenceTest {
+ 
+         assertThat(changes.all(user)).containsExactly(weight, steps);
+     }
++
++    @Test
++    @DisplayName("DAT-14, SLP-01b: a day can hold only sleep, and only one of its two values")
++    void onlySleep() {
++        JdbcDailyLogs logs = new JdbcDailyLogs(jdbc);
++        DayLog hoursOnly = DayLog.emptyOn(DAY.minusDays(1)).withSleep(new Sleep(OptionalDouble.of(6.75), OptionalInt.empty()));
++        DayLog qualityOnly = DayLog.emptyOn(DAY).withSleep(new Sleep(OptionalDouble.empty(), OptionalInt.of(2)));
++
++        logs.save(user, hoursOnly);
++        logs.save(user, qualityOnly);
++
++        assertThat(logs.all(user)).containsExactly(hoursOnly, qualityOnly);
++    }
+ }
+diff --git a/api/app/src/test/java/com/pftapp/app/ApiClient.java b/api/app/src/test/java/com/pftapp/app/ApiClient.java
+index b746a63..d3ef4ba 100644
+--- a/api/app/src/test/java/com/pftapp/app/ApiClient.java
++++ b/api/app/src/test/java/com/pftapp/app/ApiClient.java
+@@ -38,6 +38,10 @@ final class ApiClient {
+         return send(request(path).PUT(HttpRequest.BodyPublishers.ofString(json)));
+     }
+ 
++    HttpResponse<String> patch(String path, String json) {
++        return send(request(path).method("PATCH", HttpRequest.BodyPublishers.ofString(json)));
++    }
++
+     HttpResponse<String> delete(String path) {
+         return send(request(path).DELETE());
+     }
+diff --git a/api/app/src/test/java/com/pftapp/app/PrivacyApiTest.java b/api/app/src/test/java/com/pftapp/app/PrivacyApiTest.java
+index 2f4c79f..1426ad0 100644
+--- a/api/app/src/test/java/com/pftapp/app/PrivacyApiTest.java
++++ b/api/app/src/test/java/com/pftapp/app/PrivacyApiTest.java
+@@ -56,10 +56,11 @@ class PrivacyApiTest extends ApiTest {
+     }
+ 
+     @Test
+-    @DisplayName("PRIV-01c, PRIV-01g: the export holds my answers, targets and everything I logged, in readable values")
++    @DisplayName("PRIV-01c, PRIV-01g, PRIV-01l: the export holds my answers, targets and everything I logged, in readable values")
+     void exportsEverything() throws JSONException {
+         api.put("/api/workouts/" + UUID.randomUUID(), SQUAT_WORKOUT);
+-        api.put("/api/progress/days/2026-12-01", "{\"weightKg\":94.2,\"waistCm\":101,\"steps\":9000}");
++        api.put("/api/progress/days/2026-12-01", "{\"weightKg\":94.2,\"waistCm\":101,\"steps\":9000,"
++                + "\"sleepHours\":7.25,\"sleepQuality\":4}");
+         api.post("/api/meals/days/2026-12-01/entries", """
+                 {"mealType":"BREAKFAST","kind":"FOOD","refId":"egg","amount":120,"eaten":true}""");
+         api.post("/api/my-meals", """
+@@ -79,7 +80,7 @@ class PrivacyApiTest extends ApiTest {
+                  "workouts":[{"date":"2026-12-01","sessionType":"LOWER",
+                               "exercises":[{"exerciseId":"barbell-back-squat","sets":[{"loadKg":60,"reps":12},
+                                                                                      {"loadKg":60,"reps":12}]}]}],
+-                 "dailyLogs":[{"date":"2026-12-01","weightKg":94.2,"waistCm":101,"steps":9000}],
++                 "dailyLogs":[{"date":"2026-12-01","weightKg":94.2,"waistCm":101,"steps":9000,"sleepHours":7.25,"sleepQuality":4}],
+                  "planChanges":[],
+                  "foodEntries":[{"date":"2026-12-01","mealType":"BREAKFAST","kind":"FOOD","refId":"egg","amount":120.0,
+                                  "eaten":true}],
+diff --git a/api/app/src/test/java/com/pftapp/app/ProgressApiTest.java b/api/app/src/test/java/com/pftapp/app/ProgressApiTest.java
+index 7a82499..dc3e53e 100644
+--- a/api/app/src/test/java/com/pftapp/app/ProgressApiTest.java
++++ b/api/app/src/test/java/com/pftapp/app/ProgressApiTest.java
+@@ -187,4 +187,58 @@ class ProgressApiTest extends ApiTest {
+         assertThat(other.get("/api/progress").statusCode()).isEqualTo(409);
+         assertThat(progress().getJSONArray("days").length()).isEqualTo(2);
+     }
++
++    @Test
++    @DisplayName("SLP-01a, SLP-01b, SLP-01c: sleep is saved with the day, read back on the chart, and removed when left out")
++    void saveSleep() throws JSONException {
++        HttpResponse<String> saved = api.put("/api/progress/days/2026-12-01", "{\"sleepHours\":7.4,\"sleepQuality\":4}");
++
++        assertThat(saved.statusCode()).isEqualTo(200);
++        assertEquals("{\"date\":\"2026-12-01\",\"sleepHours\":7.5,\"sleepQuality\":4}", saved.body(), true);
++        assertEquals("{\"date\":\"2026-12-01\",\"sleepHours\":7.5,\"sleepQuality\":4}",
++                progress().getJSONArray("days").getJSONObject(0).toString(), true);
++        assertEquals("{\"date\":\"2026-12-01\",\"sleepQuality\":3}",
++                api.put("/api/progress/days/2026-12-01", "{\"sleepQuality\":3}").body(), true);
++    }
++
++    @Test
++    @DisplayName("SLP-01d: sleep outside the ranges gives LOG_INVALID with the field and its range")
++    void invalidSleep() throws JSONException {
++        HttpResponse<String> response = api.put("/api/progress/days/2026-12-01", "{\"sleepHours\":17,\"sleepQuality\":0}");
++
++        assertThat(response.statusCode()).isEqualTo(422);
++        assertEquals("""
++                {"code":"LOG_INVALID","errors":[
++                  {"rule":"OUT_OF_RANGE","field":"sleepHours","min":0,"max":16},
++                  {"rule":"OUT_OF_RANGE","field":"sleepQuality","min":1,"max":5}]}""", response.body(), false);
++    }
++
++    @Test
++    @DisplayName("LOG-6: PATCH changes the values sent and keeps the day's others")
++    void changeDay() throws JSONException {
++        api.put("/api/progress/days/2026-12-01", "{\"weightKg\":95,\"waistCm\":101,\"steps\":8123,\"sleepHours\":7}");
++
++        HttpResponse<String> changed = api.patch("/api/progress/days/2026-12-01", "{\"weightKg\":94.5}");
++
++        assertThat(changed.statusCode()).isEqualTo(200);
++        assertEquals("{\"date\":\"2026-12-01\",\"weightKg\":94.5,\"waistCm\":101.0,\"steps\":8123,\"sleepHours\":7.0}",
++                changed.body(), true);
++        assertThat(api.patch("/api/progress/days/2026-12-01", "{}").statusCode()).isEqualTo(422);
++    }
++
++    @Test
++    @DisplayName("SLP-02c: the week summary has the sleep averages and nights, and no averages without sleep")
++    void weekSleep() throws JSONException {
++        api.put("/api/progress/days/2026-11-23", "{\"sleepHours\":7.5,\"sleepQuality\":4}");
++        api.put("/api/progress/days/2026-11-24", "{\"sleepHours\":6.5}");
++        api.put("/api/progress/days/2026-11-16", "{\"steps\":8000}");
++
++        JSONObject week = new JSONObject(api.get("/api/progress/weeks/2026-11-23").body());
++        JSONObject weekBefore = new JSONObject(api.get("/api/progress/weeks/2026-11-16").body());
++
++        assertEquals("{\"sleepHoursAverage\":7.0,\"sleepQualityAverage\":4.0,\"sleepNights\":2}", week.toString(), false);
++        assertThat(weekBefore.getInt("sleepNights")).isZero();
++        assertThat(weekBefore.has("sleepHoursAverage")).isFalse();
++        assertThat(weekBefore.has("sleepQualityAverage")).isFalse();
++    }
+ }
+diff --git a/api/application/src/main/java/com/pftapp/application/progress/LogDay.java b/api/application/src/main/java/com/pftapp/application/progress/LogDay.java
+index 2492bfa..a07be13 100644
+--- a/api/application/src/main/java/com/pftapp/application/progress/LogDay.java
++++ b/api/application/src/main/java/com/pftapp/application/progress/LogDay.java
+@@ -5,6 +5,7 @@ import com.pftapp.application.onboarding.AnswersStore;
+ import com.pftapp.domain.onboarding.BodyData;
+ import com.pftapp.domain.progress.DayLog;
+ import com.pftapp.domain.progress.DayLogCheck;
++import com.pftapp.domain.progress.LogHistory;
+ import com.pftapp.domain.progress.LogProblem;
+ import com.pftapp.domain.progress.NewWeightRule;
+ import com.pftapp.domain.progress.Weeks;
+@@ -13,7 +14,7 @@ import java.time.LocalDate;
+ import java.util.List;
+ import java.util.OptionalDouble;
+ 
+-/** Saves or deletes one day's log (PROG-01, PROG-05a, LOG-1, LOG-2), then applies a new profile weight (CHK-7). */
++/** Saves or deletes one day's log (PROG-01, PROG-05a, LOG-1, LOG-2, LOG-6, SLP-01), then applies a new profile weight (CHK-7). */
+ public class LogDay {
+ 
+     private final ProgressData data;
+@@ -33,16 +34,35 @@ public class LogDay {
+     /** Creates or replaces the day; values left out are removed (LOG-1). */
+     public DayLog save(UserId userId, DayLog log) {
+         data.load(userId);
++        DayLog checked = checked(log);
++        store(userId, checked, checked);
++        return checked;
++    }
++
++    /** LOG-6: changes the values given and keeps the day's others. */
++    public DayLog change(UserId userId, DayLog change) {
++        LogHistory history = data.load(userId).history();
++        DayLog checked = checked(change);
++        DayLog changed = history.on(change.date()).orElseGet(() -> DayLog.emptyOn(change.date())).changedBy(checked);
++        store(userId, changed, checked);
++        return changed;
++    }
++
++    private DayLog checked(DayLog log) {
+         DayLog rounded = log.rounded();
+         List<LogProblem> problems = check.problems(rounded, data.today());
+         if (!problems.isEmpty()) {
+             throw new LogInvalidException(problems);
+         }
+-        logs.save(userId, rounded);
+-        if (rounded.weightKg().isPresent()) {
++        return rounded;
++    }
++
++    /** A weight among the values the user sent may move the profile weight (CHK-7). */
++    private void store(UserId userId, DayLog day, DayLog sent) {
++        logs.save(userId, day);
++        if (sent.weightKg().isPresent()) {
+             applyNewWeight(userId);
+         }
+-        return rounded;
+     }
+ 
+     /** PROG-01c. */
+diff --git a/api/application/src/main/java/com/pftapp/application/progress/ShowWeek.java b/api/application/src/main/java/com/pftapp/application/progress/ShowWeek.java
+index 4d439c0..d35743f 100644
+--- a/api/application/src/main/java/com/pftapp/application/progress/ShowWeek.java
++++ b/api/application/src/main/java/com/pftapp/application/progress/ShowWeek.java
+@@ -73,7 +73,8 @@ public class ShowWeek {
+                 week.latestWaistCm(),
+                 difference(week.latestWaistCm(), weekBefore.latestWaistCm()),
+                 foodLog.daysLogged(userId, monday, monday.plusDays(6)),
+-                foodLog.daysOnTarget(userId, monday, monday.plusDays(6)));
++                foodLog.daysOnTarget(userId, monday, monday.plusDays(6)),
++                week.sleep());
+     }
+ 
+     /** PROG-03a: a Monday from the first week with an entry up to the last finished week. */
+diff --git a/api/application/src/main/java/com/pftapp/application/progress/WeekSummaryView.java b/api/application/src/main/java/com/pftapp/application/progress/WeekSummaryView.java
+index 905d642..d29f737 100644
+--- a/api/application/src/main/java/com/pftapp/application/progress/WeekSummaryView.java
++++ b/api/application/src/main/java/com/pftapp/application/progress/WeekSummaryView.java
+@@ -1,15 +1,17 @@
+ package com.pftapp.application.progress;
+ 
++import com.pftapp.domain.progress.WeekSleep;
++
+ import java.time.LocalDate;
+ import java.util.List;
+ import java.util.OptionalDouble;
+ import java.util.OptionalInt;
+ 
+-/** The summary of one finished week (PROG-03), with the days food was logged and on target (PROG-03e, DAY-7). */
++/** The summary of one finished week (PROG-03), with the days food was logged and on target (PROG-03e, DAY-7) and the sleep (SLP-02c). */
+ public record WeekSummaryView(LocalDate weekStart, OptionalDouble averageKg, int weighIns, OptionalDouble weightChangeKg,
+                               boolean followPlan, int sessionsDone, int sessionsPlanned, int ownWorkouts,
+                               List<TopSetView> topSets, OptionalInt stepsAverage, int stepDays, OptionalDouble waistCm,
+-                              OptionalDouble waistChangeCm, int foodLoggedDays, int daysOnTarget) {
++                              OptionalDouble waistChangeCm, int foodLoggedDays, int daysOnTarget, WeekSleep sleep) {
+ 
+     public WeekSummaryView {
+         topSets = List.copyOf(topSets);
+diff --git a/api/application/src/main/java/com/pftapp/application/stepsync/SyncSteps.java b/api/application/src/main/java/com/pftapp/application/stepsync/SyncSteps.java
+index f55587c..900fe63 100644
+--- a/api/application/src/main/java/com/pftapp/application/stepsync/SyncSteps.java
++++ b/api/application/src/main/java/com/pftapp/application/stepsync/SyncSteps.java
+@@ -31,14 +31,14 @@ public class SyncSteps {
+         this.clock = clock;
+     }
+ 
+-    /** Replaces that day's steps and keeps its weight and waist (SYNC-05, SYNC-08). Without a date, the day is today. */
++    /** Replaces that day's steps and keeps its other values (SYNC-05, SYNC-08). Without a date, the day is today. */
+     public DayLog sync(String key, Double reportedSteps, Optional<LocalDate> date) {
+         StepSyncKey stored = findKey(key);
+         Instant now = clock.instant();
+         allowRequest(stored.keyHash(), now);
+         LocalDate day = checkedDay(date.orElseGet(() -> LocalDate.now(clock)));
+         int steps = checkedSteps(reportedSteps);
+-        DayLog saved = withSteps(existingDay(stored.userId(), day), steps);
++        DayLog saved = existingDay(stored.userId(), day).withSteps(steps);
+         logs.save(stored.userId(), saved);
+         keys.markUsed(stored.keyHash(), now);
+         return saved;
+@@ -79,8 +79,4 @@ public class SyncSteps {
+                 .findFirst()
+                 .orElseGet(() -> DayLog.emptyOn(day));
+     }
+-
+-    private static DayLog withSteps(DayLog day, int steps) {
+-        return new DayLog(day.date(), day.weightKg(), day.waistCm(), OptionalInt.of(steps));
+-    }
+ }
+diff --git a/api/application/src/test/java/com/pftapp/application/privacy/ExportUserDataTest.java b/api/application/src/test/java/com/pftapp/application/privacy/ExportUserDataTest.java
+index dba3140..46788c2 100644
+--- a/api/application/src/test/java/com/pftapp/application/privacy/ExportUserDataTest.java
++++ b/api/application/src/test/java/com/pftapp/application/privacy/ExportUserDataTest.java
+@@ -35,6 +35,7 @@ import com.pftapp.domain.profile.ActivityLevel;
+ import com.pftapp.domain.profile.Experience;
+ import com.pftapp.domain.profile.Sex;
+ import com.pftapp.domain.progress.DayLog;
++import com.pftapp.domain.progress.Sleep;
+ import org.junit.jupiter.api.DisplayName;
+ import org.junit.jupiter.api.Test;
+ 
+@@ -65,7 +66,8 @@ class ExportUserDataTest {
+         app.exercises.createOwn(user, "Sled push", false);
+         app.followPlan.set(user, false);
+         Workout workout = app.logWorkout.save(user, ownWorkout());
+-        app.logDay.save(user, new DayLog(TODAY, OptionalDouble.of(94.2), OptionalDouble.of(101), OptionalInt.of(9000)));
++        app.logDay.save(user, new DayLog(TODAY, OptionalDouble.of(94.2), OptionalDouble.of(101), OptionalInt.of(9000),
++                Sleep.of(7.5, 4)));
+         app.logFood.add(user, TODAY, new EntryRequest(MealType.BREAKFAST, EntryKind.FOOD, "egg", 120, true));
+         app.myMeals.add(user, new MyMealRequest("Tortilla breakfast", Set.of(MealType.BREAKFAST),
+                 List.of(new IngredientRequest("egg", 120))));
+@@ -82,6 +84,7 @@ class ExportUserDataTest {
+         assertThat(export.ownExercises()).extracting("name").containsExactly("Sled push");
+         assertThat(export.workouts()).containsExactly(workout);
+         assertThat(export.dailyLogs()).extracting(DayLog::date).contains(TODAY);
++        assertThat(export.dailyLogs()).extracting(DayLog::sleep).contains(Sleep.of(7.5, 4));
+         assertThat(export.foodEntries()).extracting("refId").containsExactly("egg");
+         assertThat(export.myMeals()).singleElement().satisfies(meal -> {
+             assertThat(meal.name()).isEqualTo("Tortilla breakfast");
+diff --git a/api/application/src/test/java/com/pftapp/application/progress/ProgressTest.java b/api/application/src/test/java/com/pftapp/application/progress/ProgressTest.java
+index 2b089d8..e8d7ffe 100644
+--- a/api/application/src/test/java/com/pftapp/application/progress/ProgressTest.java
++++ b/api/application/src/test/java/com/pftapp/application/progress/ProgressTest.java
+@@ -29,7 +29,9 @@ import com.pftapp.domain.progress.CheckInResult;
+ import com.pftapp.domain.progress.DayLog;
+ import com.pftapp.domain.progress.LogField;
+ import com.pftapp.domain.progress.LogProblem;
++import com.pftapp.domain.progress.Sleep;
+ import com.pftapp.domain.progress.Trend;
++import com.pftapp.domain.progress.WeekSleep;
+ import org.junit.jupiter.api.DisplayName;
+ import org.junit.jupiter.api.Test;
+ 
+@@ -69,7 +71,7 @@ class ProgressTest {
+     }
+ 
+     private static DayLog weight(LocalDate date, double kg) {
+-        return new DayLog(date, OptionalDouble.of(kg), OptionalDouble.empty(), OptionalInt.empty());
++        return new DayLog(date, OptionalDouble.of(kg), OptionalDouble.empty(), OptionalInt.empty(), Sleep.NOT_LOGGED);
+     }
+ 
+     /** Seven weigh-ins at the same weight in each of the three weeks before today's week. */
+@@ -103,12 +105,12 @@ class ProgressTest {
+     @Test
+     @DisplayName("LOG-4: changing the weight in Profile saves it as today's weight entry, keeping the day's other values")
+     void log4() {
+-        app.logDay.save(user, new DayLog(TODAY, OptionalDouble.of(95), OptionalDouble.of(100), OptionalInt.of(5000)));
++        app.logDay.save(user, new DayLog(TODAY, OptionalDouble.of(95), OptionalDouble.of(100), OptionalInt.of(5000), Sleep.NOT_LOGGED));
+ 
+         app.saveAnswers.saveBody(user, new BodyData(Sex.MALE, LocalDate.of(1991, 6, 15), 180, 94, ActivityLevel.MODERATE));
+ 
+         assertThat(app.dailyLogs.all(user))
+-                .containsExactly(new DayLog(TODAY, OptionalDouble.of(94), OptionalDouble.of(100), OptionalInt.of(5000)));
++                .containsExactly(new DayLog(TODAY, OptionalDouble.of(94), OptionalDouble.of(100), OptionalInt.of(5000), Sleep.NOT_LOGGED));
+     }
+ 
+     @Test
+@@ -122,7 +124,7 @@ class ProgressTest {
+     @Test
+     @DisplayName("PROG-01b, PROG-01d: a broken rule saves nothing and reports every problem")
+     void prog01b() {
+-        DayLog old = new DayLog(TODAY.minusDays(31), OptionalDouble.of(20), OptionalDouble.empty(), OptionalInt.empty());
++        DayLog old = new DayLog(TODAY.minusDays(31), OptionalDouble.of(20), OptionalDouble.empty(), OptionalInt.empty(), Sleep.NOT_LOGGED);
+ 
+         assertThatThrownBy(() -> app.logDay.save(user, old))
+                 .isInstanceOfSatisfying(LogInvalidException.class, e -> assertThat(e.problems())
+@@ -184,7 +186,7 @@ class ProgressTest {
+     void prog05b() {
+         assertThat(app.showProgress.overview(user, ChartRange.FOUR_WEEKS).waistDue()).isTrue();
+ 
+-        app.logDay.save(user, new DayLog(TODAY, OptionalDouble.of(95), OptionalDouble.of(101), OptionalInt.empty()));
++        app.logDay.save(user, new DayLog(TODAY, OptionalDouble.of(95), OptionalDouble.of(101), OptionalInt.empty(), Sleep.NOT_LOGGED));
+ 
+         assertThat(app.showProgress.overview(user, ChartRange.FOUR_WEEKS).waistDue()).isFalse();
+     }
+@@ -323,9 +325,12 @@ class ProgressTest {
+     void prog03() {
+         LocalDate monday = LocalDate.of(2026, 11, 30);
+         app.clock.advance(Duration.ofDays(7));
+-        app.dailyLogs.save(user, new DayLog(monday, OptionalDouble.of(94.0), OptionalDouble.of(99.0), OptionalInt.of(8000)));
+-        app.dailyLogs.save(user, new DayLog(monday.plusDays(2), OptionalDouble.of(94.2), OptionalDouble.empty(), OptionalInt.of(9000)));
+-        app.dailyLogs.save(user, new DayLog(monday.minusDays(1), OptionalDouble.empty(), OptionalDouble.of(100.0), OptionalInt.empty()));
++        app.dailyLogs.save(user, new DayLog(monday, OptionalDouble.of(94.0), OptionalDouble.of(99.0),
++                OptionalInt.of(8000), Sleep.NOT_LOGGED));
++        app.dailyLogs.save(user, new DayLog(monday.plusDays(2), OptionalDouble.of(94.2), OptionalDouble.empty(),
++                OptionalInt.of(9000), Sleep.NOT_LOGGED));
++        app.dailyLogs.save(user, new DayLog(monday.minusDays(1), OptionalDouble.empty(), OptionalDouble.of(100.0),
++                OptionalInt.empty(), Sleep.NOT_LOGGED));
+         app.workouts.save(user, workout(monday, Optional.of(SessionType.UPPER), "dumbbell-bench-press", SetResult.of(30, 10)));
+         app.workouts.save(user, workout(monday.plusDays(2), Optional.empty(), "dumbbell-bench-press", SetResult.of(32, 8)));
+ 
+@@ -404,4 +409,41 @@ class ProgressTest {
+         assertThat(fourDays).isEqualTo(CheckInResult.LOG_FOOD_FIRST);
+         assertThat(checkIn().checkIn().result()).isEqualTo(CheckInResult.TOO_SLOW);
+     }
++
++    @Test
++    @DisplayName("LOG-6: changing one value keeps the day's others; a day with no entry gets only that value")
++    void log6() {
++        app.logDay.save(user, new DayLog(TODAY, OptionalDouble.of(95), OptionalDouble.of(100), OptionalInt.of(5000), Sleep.of(7, 3)));
++
++        DayLog changed = app.logDay.change(user, weight(TODAY, 94.46));
++        DayLog yesterday = app.logDay.change(user, DayLog.emptyOn(TODAY.minusDays(1)).withSleep(Sleep.of(6.4, 2)));
++
++        assertThat(changed).isEqualTo(new DayLog(TODAY, OptionalDouble.of(94.5), OptionalDouble.of(100), OptionalInt.of(5000),
++                Sleep.of(7, 3)));
++        assertThat(yesterday).isEqualTo(DayLog.emptyOn(TODAY.minusDays(1)).withSleep(Sleep.of(6.5, 2)));
++        assertThat(app.dailyLogs.all(user)).containsExactly(yesterday, changed);
++    }
++
++    @Test
++    @DisplayName("LOG-6, SLP-01d: a change that sends nothing or breaks a rule is refused and saves nothing")
++    void log6Refused() {
++        assertThatThrownBy(() -> app.logDay.change(user, DayLog.emptyOn(TODAY)))
++                .isInstanceOfSatisfying(LogInvalidException.class,
++                        e -> assertThat(e.problems()).containsExactly(LogProblem.nothingToSave()));
++        assertThatThrownBy(() -> app.logDay.change(user, DayLog.emptyOn(TODAY).withSleep(Sleep.of(17, 3))))
++                .isInstanceOfSatisfying(LogInvalidException.class,
++                        e -> assertThat(e.problems()).containsExactly(LogProblem.outOfRange(LogField.SLEEP_HOURS)));
++        assertThat(app.dailyLogs.all(user)).containsExactly(weight(TODAY, 95));
++    }
++
++    @Test
++    @DisplayName("SLP-02c: the week summary has the average sleep, its quality and the nights")
++    void slp02c() {
++        app.dailyLogs.save(user, DayLog.emptyOn(WEEK).withSleep(Sleep.of(7.5, 4)));
++        app.dailyLogs.save(user, DayLog.emptyOn(WEEK.plusDays(1)).withSleep(Sleep.of(6.5, 3)));
++
++        WeekSummaryView week = app.showWeek.summary(user, WEEK);
++
++        assertThat(week.sleep()).isEqualTo(new WeekSleep(OptionalDouble.of(7.0), OptionalDouble.of(3.5), 2));
++    }
+ }
+diff --git a/api/application/src/test/java/com/pftapp/application/stepsync/StepSyncTest.java b/api/application/src/test/java/com/pftapp/application/stepsync/StepSyncTest.java
+index d016f44..130b3ad 100644
+--- a/api/application/src/test/java/com/pftapp/application/stepsync/StepSyncTest.java
++++ b/api/application/src/test/java/com/pftapp/application/stepsync/StepSyncTest.java
+@@ -5,6 +5,7 @@ import com.pftapp.application.account.UserId;
+ import com.pftapp.application.testing.TestApplication;
+ import com.pftapp.domain.account.EmailAddress;
+ import com.pftapp.domain.progress.DayLog;
++import com.pftapp.domain.progress.Sleep;
+ import org.junit.jupiter.api.DisplayName;
+ import org.junit.jupiter.api.Test;
+ 
+@@ -68,7 +69,8 @@ class StepSyncTest {
+ 
+         DayLog saved = app.syncSteps.sync(key, 8123.0, Optional.empty());
+ 
+-        assertThat(saved).isEqualTo(new DayLog(TODAY, OptionalDouble.of(94.5), OptionalDouble.empty(), OptionalInt.of(8123)));
++        assertThat(saved).isEqualTo(new DayLog(TODAY, OptionalDouble.of(94.5), OptionalDouble.empty(),
++                OptionalInt.of(8123), Sleep.NOT_LOGGED));
+         assertThat(dayOf(user, TODAY)).isEqualTo(saved);
+     }
+ 
+diff --git a/api/domain/src/main/java/com/pftapp/domain/Rounding.java b/api/domain/src/main/java/com/pftapp/domain/Rounding.java
+index 81d2371..872d1a7 100644
+--- a/api/domain/src/main/java/com/pftapp/domain/Rounding.java
++++ b/api/domain/src/main/java/com/pftapp/domain/Rounding.java
+@@ -20,6 +20,10 @@ public final class Rounding {
+         return Math.round(value * 10) / 10.0;
+     }
+ 
++    public static double toQuarters(double value) {
++        return Math.round(value * 4) / 4.0;
++    }
++
+     public static double toHundredths(double value) {
+         return Math.round(value * 100) / 100.0;
+     }
+diff --git a/api/domain/src/main/java/com/pftapp/domain/progress/DayLog.java b/api/domain/src/main/java/com/pftapp/domain/progress/DayLog.java
+index 688522d..315ef2d 100644
+--- a/api/domain/src/main/java/com/pftapp/domain/progress/DayLog.java
++++ b/api/domain/src/main/java/com/pftapp/domain/progress/DayLog.java
+@@ -6,25 +6,44 @@ import java.time.LocalDate;
+ import java.util.OptionalDouble;
+ import java.util.OptionalInt;
+ 
+-/** One day's weight, waist and steps (PROG-01, PROG-05a, LOG-1, LOG-2). Each value is optional. */
+-public record DayLog(LocalDate date, OptionalDouble weightKg, OptionalDouble waistCm, OptionalInt steps) {
++/** One day's weight, waist, steps and last night's sleep (PROG-01, PROG-05a, LOG-1, LOG-2, SLP-01). Each value is optional. */
++public record DayLog(LocalDate date, OptionalDouble weightKg, OptionalDouble waistCm, OptionalInt steps, Sleep sleep) {
+ 
+     public static DayLog emptyOn(LocalDate date) {
+-        return new DayLog(date, OptionalDouble.empty(), OptionalDouble.empty(), OptionalInt.empty());
++        return new DayLog(date, OptionalDouble.empty(), OptionalDouble.empty(), OptionalInt.empty(), Sleep.NOT_LOGGED);
+     }
+ 
+     public boolean isEmpty() {
+-        return weightKg.isEmpty() && waistCm.isEmpty() && steps.isEmpty();
++        return weightKg.isEmpty() && waistCm.isEmpty() && steps.isEmpty() && !sleep.isLogged();
+     }
+ 
+-    /** PROG-01a, PROG-05a: weight and waist are kept to 0.1. */
++    /** PROG-01a, PROG-05a, SLP-01c: weight and waist are kept to 0.1, hours slept to a quarter. */
+     public DayLog rounded() {
+-        return new DayLog(date, toTenths(weightKg), toTenths(waistCm), steps);
++        return new DayLog(date, toTenths(weightKg), toTenths(waistCm), steps, sleep.rounded());
+     }
+ 
+     /** The same day with only the weight changed (LOG-3, LOG-4). */
+     public DayLog withWeight(double kg) {
+-        return new DayLog(date, OptionalDouble.of(kg), waistCm, steps);
++        return new DayLog(date, OptionalDouble.of(kg), waistCm, steps, sleep);
++    }
++
++    /** The same day with only the steps changed (SYNC-08). */
++    public DayLog withSteps(int count) {
++        return new DayLog(date, weightKg, waistCm, OptionalInt.of(count), sleep);
++    }
++
++    /** The same day with only the sleep changed. */
++    public DayLog withSleep(Sleep newSleep) {
++        return new DayLog(date, weightKg, waistCm, steps, newSleep);
++    }
++
++    /** LOG-6: the values the change has, and this day's others. */
++    public DayLog changedBy(DayLog change) {
++        return new DayLog(date,
++                change.weightKg.isPresent() ? change.weightKg : weightKg,
++                change.waistCm.isPresent() ? change.waistCm : waistCm,
++                change.steps.isPresent() ? change.steps : steps,
++                sleep.changedBy(change.sleep));
+     }
+ 
+     private static OptionalDouble toTenths(OptionalDouble value) {
+diff --git a/api/domain/src/main/java/com/pftapp/domain/progress/DayLogCheck.java b/api/domain/src/main/java/com/pftapp/domain/progress/DayLogCheck.java
+index 741765a..bc71bc0 100644
+--- a/api/domain/src/main/java/com/pftapp/domain/progress/DayLogCheck.java
++++ b/api/domain/src/main/java/com/pftapp/domain/progress/DayLogCheck.java
+@@ -4,8 +4,9 @@ import java.time.LocalDate;
+ import java.util.ArrayList;
+ import java.util.List;
+ import java.util.OptionalDouble;
++import java.util.OptionalInt;
+ 
+-/** Checks a day's log before it is saved (PROG-01, PROG-05a, LOG-1, LOG-2). Reports every problem at once. */
++/** Checks a day's log before it is saved (PROG-01, PROG-05a, LOG-1, LOG-2, SLP-01). Reports every problem at once. */
+ public class DayLogCheck {
+ 
+     /** PROG-01b. */
+@@ -21,9 +22,9 @@ public class DayLogCheck {
+         }
+         checkRange(log.weightKg(), LogField.WEIGHT, problems);
+         checkRange(log.waistCm(), LogField.WAIST, problems);
+-        if (log.steps().isPresent() && !LogField.STEPS.allows(log.steps().getAsInt())) {
+-            problems.add(LogProblem.outOfRange(LogField.STEPS));
+-        }
++        checkRange(toDouble(log.steps()), LogField.STEPS, problems);
++        checkRange(log.sleep().hours(), LogField.SLEEP_HOURS, problems);
++        checkRange(toDouble(log.sleep().quality()), LogField.SLEEP_QUALITY, problems);
+         return List.copyOf(problems);
+     }
+ 
+@@ -32,6 +33,10 @@ public class DayLogCheck {
+         return !date.isAfter(today) && !date.isBefore(today.minusDays(DAYS_BACK));
+     }
+ 
++    private static OptionalDouble toDouble(OptionalInt value) {
++        return value.isPresent() ? OptionalDouble.of(value.getAsInt()) : OptionalDouble.empty();
++    }
++
+     private static void checkRange(OptionalDouble value, LogField field, List<LogProblem> problems) {
+         if (value.isPresent() && !field.allows(value.getAsDouble())) {
+             problems.add(LogProblem.outOfRange(field));
+diff --git a/api/domain/src/main/java/com/pftapp/domain/progress/LogField.java b/api/domain/src/main/java/com/pftapp/domain/progress/LogField.java
+index 11976c2..1fa872a 100644
+--- a/api/domain/src/main/java/com/pftapp/domain/progress/LogField.java
++++ b/api/domain/src/main/java/com/pftapp/domain/progress/LogField.java
+@@ -1,10 +1,12 @@
+ package com.pftapp.domain.progress;
+ 
+-/** The values of a day's log and their allowed ranges, both ends included (PROG-01a, PROG-05a, LOG-2). */
++/** The values of a day's log and their allowed ranges, both ends included (PROG-01a, PROG-05a, LOG-2, SLP-01a). */
+ public enum LogField {
+     WEIGHT(35, 300),
+     WAIST(40, 200),
+-    STEPS(0, 100_000);
++    STEPS(0, 100_000),
++    SLEEP_HOURS(0, 16),
++    SLEEP_QUALITY(1, 5);
+ 
+     private final double min;
+     private final double max;
+diff --git a/api/domain/src/main/java/com/pftapp/domain/progress/LogHistory.java b/api/domain/src/main/java/com/pftapp/domain/progress/LogHistory.java
+index dfdb9bf..8d02646 100644
+--- a/api/domain/src/main/java/com/pftapp/domain/progress/LogHistory.java
++++ b/api/domain/src/main/java/com/pftapp/domain/progress/LogHistory.java
+@@ -101,7 +101,7 @@ public class LogHistory {
+         return logs.stream().filter(log -> log.date().equals(date)).findFirst();
+     }
+ 
+-    /** PROG-03b, PROG-03f, CHK-1, CHK-4: the week that starts on this Monday. */
++    /** PROG-03b, PROG-03f, CHK-1, CHK-4, SLP-02c: the week that starts on this Monday. */
+     public WeekLog week(LocalDate monday) {
+         List<DayLog> days = logs.stream().filter(between(monday, monday.plusDays(WINDOW_DAYS - 1))).toList();
+         List<Integer> steps = days.stream().flatMapToInt(log -> log.steps().stream()).boxed().toList();
+@@ -110,7 +110,7 @@ public class LogHistory {
+                 ? OptionalInt.empty()
+                 : OptionalInt.of(Math.toIntExact(Math.round(steps.stream().mapToInt(Integer::intValue).average().orElseThrow())));
+         List<Double> weights = days.stream().flatMapToDouble(log -> log.weightKg().stream()).boxed().toList();
+-        return new WeekLog(WeekWeights.of(weights), latestWaist, stepsAverage, steps.size());
++        return new WeekLog(WeekWeights.of(weights), latestWaist, stepsAverage, steps.size(), WeekSleep.of(days));
+     }
+ 
+     private Optional<DayLog> latestWeightLog() {
+diff --git a/api/domain/src/main/java/com/pftapp/domain/progress/WeekLog.java b/api/domain/src/main/java/com/pftapp/domain/progress/WeekLog.java
+index 4353754..2b8c5b5 100644
+--- a/api/domain/src/main/java/com/pftapp/domain/progress/WeekLog.java
++++ b/api/domain/src/main/java/com/pftapp/domain/progress/WeekLog.java
+@@ -3,6 +3,7 @@ package com.pftapp.domain.progress;
+ import java.util.OptionalDouble;
+ import java.util.OptionalInt;
+ 
+-/** What one week's logs add up to (PROG-03b, PROG-03f, CHK-1, CHK-4). */
+-public record WeekLog(WeekWeights weights, OptionalDouble latestWaistCm, OptionalInt stepsAverage, int stepDays) {
++/** What one week's logs add up to (PROG-03b, PROG-03f, CHK-1, CHK-4, SLP-02c). */
++public record WeekLog(WeekWeights weights, OptionalDouble latestWaistCm, OptionalInt stepsAverage, int stepDays,
++                      WeekSleep sleep) {
+ }
+diff --git a/api/domain/src/test/java/com/pftapp/domain/progress/DayLogCheckTest.java b/api/domain/src/test/java/com/pftapp/domain/progress/DayLogCheckTest.java
+index d2fae9e..836d864 100644
+--- a/api/domain/src/test/java/com/pftapp/domain/progress/DayLogCheckTest.java
++++ b/api/domain/src/test/java/com/pftapp/domain/progress/DayLogCheckTest.java
+@@ -17,7 +17,7 @@ class DayLogCheckTest {
+     private final DayLogCheck check = new DayLogCheck();
+ 
+     private static DayLog weight(LocalDate date, double kg) {
+-        return new DayLog(date, OptionalDouble.of(kg), OptionalDouble.empty(), OptionalInt.empty());
++        return new DayLog(date, OptionalDouble.of(kg), OptionalDouble.empty(), OptionalInt.empty(), Sleep.NOT_LOGGED);
+     }
+ 
+     @Test
+@@ -51,8 +51,8 @@ class DayLogCheckTest {
+     @Test
+     @DisplayName("PROG-05a: a waist from 40 to 200 cm is allowed, outside gives OUT_OF_RANGE on waistCm")
+     void waistRange() {
+-        DayLog ok = new DayLog(TODAY, OptionalDouble.empty(), OptionalDouble.of(40), OptionalInt.empty());
+-        DayLog tooBig = new DayLog(TODAY, OptionalDouble.empty(), OptionalDouble.of(200.1), OptionalInt.empty());
++        DayLog ok = new DayLog(TODAY, OptionalDouble.empty(), OptionalDouble.of(40), OptionalInt.empty(), Sleep.NOT_LOGGED);
++        DayLog tooBig = new DayLog(TODAY, OptionalDouble.empty(), OptionalDouble.of(200.1), OptionalInt.empty(), Sleep.NOT_LOGGED);
+ 
+         assertThat(check.problems(ok, TODAY)).isEmpty();
+         assertThat(check.problems(tooBig, TODAY)).containsExactly(LogProblem.outOfRange(LogField.WAIST));
+@@ -61,8 +61,8 @@ class DayLogCheckTest {
+     @Test
+     @DisplayName("LOG-2: steps from 0 to 100,000 are allowed, outside gives OUT_OF_RANGE on steps")
+     void stepsRange() {
+-        DayLog none = new DayLog(TODAY, OptionalDouble.empty(), OptionalDouble.empty(), OptionalInt.of(0));
+-        DayLog tooMany = new DayLog(TODAY, OptionalDouble.empty(), OptionalDouble.empty(), OptionalInt.of(100_001));
++        DayLog none = new DayLog(TODAY, OptionalDouble.empty(), OptionalDouble.empty(), OptionalInt.of(0), Sleep.NOT_LOGGED);
++        DayLog tooMany = new DayLog(TODAY, OptionalDouble.empty(), OptionalDouble.empty(), OptionalInt.of(100_001), Sleep.NOT_LOGGED);
+ 
+         assertThat(check.problems(none, TODAY)).isEmpty();
+         assertThat(check.problems(tooMany, TODAY)).containsExactly(LogProblem.outOfRange(LogField.STEPS));
+@@ -71,7 +71,7 @@ class DayLogCheckTest {
+     @Test
+     @DisplayName("LOG-1: a day with no value gives NOTHING_TO_SAVE")
+     void nothingToSave() {
+-        DayLog empty = new DayLog(TODAY, OptionalDouble.empty(), OptionalDouble.empty(), OptionalInt.empty());
++        DayLog empty = new DayLog(TODAY, OptionalDouble.empty(), OptionalDouble.empty(), OptionalInt.empty(), Sleep.NOT_LOGGED);
+ 
+         assertThat(check.problems(empty, TODAY)).containsExactly(LogProblem.nothingToSave());
+     }
+@@ -79,7 +79,7 @@ class DayLogCheckTest {
+     @Test
+     @DisplayName("LOG-1: every problem is reported at once")
+     void allProblems() {
+-        DayLog bad = new DayLog(TODAY.minusDays(40), OptionalDouble.of(20), OptionalDouble.of(10), OptionalInt.of(-1));
++        DayLog bad = new DayLog(TODAY.minusDays(40), OptionalDouble.of(20), OptionalDouble.of(10), OptionalInt.of(-1), Sleep.NOT_LOGGED);
+ 
+         assertThat(check.problems(bad, TODAY)).containsExactly(
+                 LogProblem.dateOutOfRange(),
+@@ -91,7 +91,7 @@ class DayLogCheckTest {
+     @Test
+     @DisplayName("PROG-01a, PROG-05a: weight and waist are kept to 0.1")
+     void roundedToTenths() {
+-        DayLog log = new DayLog(TODAY, OptionalDouble.of(94.86), OptionalDouble.of(99.04), OptionalInt.of(8000));
++        DayLog log = new DayLog(TODAY, OptionalDouble.of(94.86), OptionalDouble.of(99.04), OptionalInt.of(8000), Sleep.NOT_LOGGED);
+ 
+         DayLog rounded = log.rounded();
+ 
+@@ -99,4 +99,30 @@ class DayLogCheckTest {
+         assertThat(rounded.waistCm()).hasValue(99.0);
+         assertThat(rounded.steps()).hasValue(8000);
+     }
++
++    private static DayLog sleep(double hours, int quality) {
++        return DayLog.emptyOn(TODAY).withSleep(Sleep.of(hours, quality));
++    }
++
++    @Test
++    @DisplayName("SLP-01a, SLP-01b: only sleep is enough for an entry; 0 to 16 hours and quality 1 to 5 are allowed, both ends included")
++    void sleepInRange() {
++        assertThat(check.problems(sleep(0, 1), TODAY)).isEmpty();
++        assertThat(check.problems(sleep(16, 5), TODAY)).isEmpty();
++    }
++
++    @Test
++    @DisplayName("SLP-01d: sleep outside the ranges gives OUT_OF_RANGE on each value")
++    void sleepOutOfRange() {
++        assertThat(check.problems(sleep(16.25, 6), TODAY)).containsExactly(
++                LogProblem.outOfRange(LogField.SLEEP_HOURS), LogProblem.outOfRange(LogField.SLEEP_QUALITY));
++        assertThat(check.problems(sleep(8, 0), TODAY)).containsExactly(LogProblem.outOfRange(LogField.SLEEP_QUALITY));
++    }
++
++    @Test
++    @DisplayName("SLP-01c: hours are kept to the nearest quarter")
++    void sleepRoundedToQuarters() {
++        assertThat(sleep(7.4, 3).rounded().sleep()).isEqualTo(Sleep.of(7.5, 3));
++        assertThat(sleep(7.1, 3).rounded().sleep()).isEqualTo(Sleep.of(7, 3));
++    }
+ }
+diff --git a/api/domain/src/test/java/com/pftapp/domain/progress/LogHistoryTest.java b/api/domain/src/test/java/com/pftapp/domain/progress/LogHistoryTest.java
+index d290531..43f5087 100644
+--- a/api/domain/src/test/java/com/pftapp/domain/progress/LogHistoryTest.java
++++ b/api/domain/src/test/java/com/pftapp/domain/progress/LogHistoryTest.java
+@@ -17,15 +17,15 @@ class LogHistoryTest {
+     private static final LocalDate TODAY = LocalDate.of(2026, 12, 1);
+ 
+     static DayLog weight(LocalDate date, double kg) {
+-        return new DayLog(date, OptionalDouble.of(kg), OptionalDouble.empty(), OptionalInt.empty());
++        return new DayLog(date, OptionalDouble.of(kg), OptionalDouble.empty(), OptionalInt.empty(), Sleep.NOT_LOGGED);
+     }
+ 
+     static DayLog waist(LocalDate date, double cm) {
+-        return new DayLog(date, OptionalDouble.empty(), OptionalDouble.of(cm), OptionalInt.empty());
++        return new DayLog(date, OptionalDouble.empty(), OptionalDouble.of(cm), OptionalInt.empty(), Sleep.NOT_LOGGED);
+     }
+ 
+     static DayLog steps(LocalDate date, int count) {
+-        return new DayLog(date, OptionalDouble.empty(), OptionalDouble.empty(), OptionalInt.of(count));
++        return new DayLog(date, OptionalDouble.empty(), OptionalDouble.empty(), OptionalInt.of(count), Sleep.NOT_LOGGED);
+     }
+ 
+     /** One weight a day from the first date, in order. */
+@@ -135,8 +135,8 @@ class LogHistoryTest {
+     void week() {
+         LocalDate monday = LocalDate.of(2026, 11, 23);
+         LogHistory history = new LogHistory(List.of(
+-                new DayLog(monday, OptionalDouble.of(95), OptionalDouble.of(100), OptionalInt.of(8000)),
+-                new DayLog(monday.plusDays(2), OptionalDouble.of(94), OptionalDouble.of(99.5), OptionalInt.of(7901)),
++                new DayLog(monday, OptionalDouble.of(95), OptionalDouble.of(100), OptionalInt.of(8000), Sleep.NOT_LOGGED),
++                new DayLog(monday.plusDays(2), OptionalDouble.of(94), OptionalDouble.of(99.5), OptionalInt.of(7901), Sleep.NOT_LOGGED),
+                 weight(monday.plusDays(7), 50)));
+ 
+         WeekLog week = history.week(monday);
+@@ -158,4 +158,24 @@ class LogHistoryTest {
+         assertThat(history.latestWeight()).hasValue(90.0);
+         assertThat(history.weightCount()).isEqualTo(2);
+     }
++
++    private static DayLog sleep(LocalDate date, OptionalDouble hours, OptionalInt quality) {
++        return DayLog.emptyOn(date).withSleep(new Sleep(hours, quality));
++    }
++
++    @Test
++    @DisplayName("SLP-02c: a week's sleep averages each value over the days that have it; nights have hours or quality")
++    void weekSleep() {
++        LocalDate monday = LocalDate.of(2026, 11, 23);
++        LogHistory history = new LogHistory(List.of(
++                sleep(monday, OptionalDouble.of(7.5), OptionalInt.of(4)),
++                sleep(monday.plusDays(1), OptionalDouble.of(6.25), OptionalInt.empty()),
++                sleep(monday.plusDays(2), OptionalDouble.empty(), OptionalInt.of(3)),
++                weight(monday.plusDays(3), 95),
++                sleep(monday.plusDays(7), OptionalDouble.of(16), OptionalInt.of(1))));
++
++        assertThat(history.week(monday).sleep()).isEqualTo(new WeekSleep(OptionalDouble.of(6.9), OptionalDouble.of(3.5), 3));
++        assertThat(history.week(monday.minusWeeks(1)).sleep())
++                .isEqualTo(new WeekSleep(OptionalDouble.empty(), OptionalDouble.empty(), 0));
++    }
+ }
+diff --git a/contract/openapi.yaml b/contract/openapi.yaml
+index 52e598e..6dc399a 100644
+--- a/contract/openapi.yaml
++++ b/contract/openapi.yaml
+@@ -227,7 +227,7 @@ paths:
+       operationId: syncSteps
+       summary: A phone sends one day's steps with a step sync key (SYNC-05 to SYNC-11)
+       description: >
+-        Replaces that day's steps and keeps its weight and waist (SYNC-08). Without date, the day is today in
++        Replaces that day's steps and keeps its other values (SYNC-08). Without date, the day is today in
+         Serbian time (SYNC-06). Sends no CORS headers. At most 30 requests per key per hour (SYNC-11).
+       tags: [stepSync]
+       requestBody:
+@@ -799,10 +799,37 @@ paths:
+           format: date
+     put:
+       operationId: saveDayLog
+-      summary: Creates or replaces one day's weight, waist and steps (PROG-01, PROG-05a, LOG-1, LOG-2)
++      summary: Creates or replaces one day's weight, waist, steps and sleep (PROG-01, PROG-05a, LOG-1, LOG-2, SLP-01)
+       description: >
+-        Values left out are removed from the day (LOG-1). Weight and waist are rounded to 0.1. A saved weight may move
+-        the profile weight and targets (CHK-7).
++        Values left out are removed from the day (LOG-1). Weight and waist are rounded to 0.1, hours slept to 0.25
++        (SLP-01c). A saved weight may move the profile weight and targets (CHK-7).
++      tags: [progress]
++      requestBody:
++        required: true
++        content:
++          application/json:
++            schema:
++              $ref: "#/components/schemas/DayLogRequest"
++      responses:
++        "200":
++          description: Saved.
++          content:
++            application/json:
++              schema:
++                $ref: "#/components/schemas/DayLog"
++        "400":
++          $ref: "#/components/responses/InvalidInput"
++        "401":
++          $ref: "#/components/responses/Unauthorized"
++        "409":
++          $ref: "#/components/responses/StepMissing"
++        "422":
++          $ref: "#/components/responses/LogInvalid"
++    patch:
++      operationId: changeDayLog
++      summary: Changes the values sent and keeps the day's others (LOG-6)
++      description: >
++        Creates the day when it has no entry. The same rules and rounding as saveDayLog. Returns the whole day.
+       tags: [progress]
+       requestBody:
+         required: true
+@@ -1579,7 +1606,7 @@ components:
+     LogInvalid:
+       description: >
+         The day's values break a rule. code LOG_INVALID. Each error has the rule: OUT_OF_RANGE with field weightKg,
+-        waistCm or steps and min and max (PROG-01d), DATE_OUT_OF_RANGE with field date (PROG-01b), or NOTHING_TO_SAVE (LOG-1).
++        waistCm, steps, sleepHours or sleepQuality and min and max (PROG-01d, SLP-01d), DATE_OUT_OF_RANGE with field date (PROG-01b), or NOTHING_TO_SAVE (LOG-1).
+       content:
+         application/problem+json:
+           schema:
+@@ -2281,6 +2308,16 @@ components:
+           type: integer
+           minimum: 0
+           maximum: 100000
++        sleepHours:
++          type: number
++          description: Hours slept the night before this day, kept to the nearest 0.25 (SLP-01).
++          minimum: 0
++          maximum: 16
++        sleepQuality:
++          type: integer
++          description: From 1 (very bad) to 5 (very good).
++          minimum: 1
++          maximum: 5
+     DayLog:
+       allOf:
+         - $ref: "#/components/schemas/DayLogRequest"
+@@ -2434,7 +2471,7 @@ components:
+           enum: [UP, SAME, DOWN, NEW]
+     WeekSummary:
+       type: object
+-      required: [weekStart, weighIns, followPlan, sessionsDone, sessionsPlanned, ownWorkouts, topSets, stepDays]
++      required: [weekStart, weighIns, followPlan, sessionsDone, sessionsPlanned, ownWorkouts, topSets, stepDays, sleepNights]
+       properties:
+         weekStart:
+           type: string
+@@ -2476,6 +2513,15 @@ components:
+           description: >
+             PROG-03e. Days whose eaten kcal were within 10% of that day's target, either way. Missing when no day of
+             the week was food logged.
++        sleepHoursAverage:
++          type: number
++          description: SLP-02c. Over the days with hours, to 0.1. Missing without any.
++        sleepQualityAverage:
++          type: number
++          description: SLP-02c. Over the days with a quality, to 0.1. Missing without any.
++        sleepNights:
++          type: integer
++          description: Days with hours slept or a quality.
+     MealType:
+       type: string
+       enum: [BREAKFAST, LUNCH, DINNER, SNACK]
+diff --git a/docs/plans/v1.1-feature-plan.md b/docs/plans/v1.1-feature-plan.md
+index 6260d8e..a2a3f13 100644
+--- a/docs/plans/v1.1-feature-plan.md
++++ b/docs/plans/v1.1-feature-plan.md
+@@ -43,7 +43,7 @@ The order puts the smallest, most-used feature first and the most uncertain one
+ | 10 Rest timer and how-to | Rest timer with wake lock, cues for every exercise, media manifest and checks, how-to sheet, Attributions screen, offline media cache | TMR-1 to TMR-8, HOW-1 to HOW-4, MED-1 to MED-7 | E2E-20 timer runs with the phone offline; media check green; Lighthouse stays 90+ |
+ | 11 Home kettlebell plans | Training place per day, bell list, about 22 kettlebell exercises, kettlebell progression, onboarding and Profile changes | KB-1 to KB-12, KB-a to KB-f | All examples pass; E2E-21 a home day shows a kettlebell session and the next bell is suggested |
+ 
+-Why this order (1 Dec 2026): the dinner helper is pure domain logic on top of milestone 6 and is the meal Petar finds hardest every day. The timer and how-to improve every workout and add no data model. Kettlebell plans change the plan generator, so they come after the smaller wins. Food scanning has the most unknowns (OCR accuracy, OFF coverage), so it waits for the G1-2 spike. **12 Dec 2026:** Petar asked for food scanning next, before M9 to M11; the G1-2 photos are taken during the milestone and the manual form with the photo stays the fallback. Changed by Petar on 20 and 21 Dec 2026: M13 AI food logging (docs/specs/ai-food-logging.md) comes right after M12 and before M9, M10 and M11; the trainer feature (M14, M15) comes after M11. **21 Dec 2026, later:** Petar chose to build M9 first, because it needs no paid service; the order is M9, M13, M10, M11, then M14 and M15. M9 takes no migration, so V8 stays with M13.
++Why this order (1 Dec 2026): the dinner helper is pure domain logic on top of milestone 6 and is the meal Petar finds hardest every day. The timer and how-to improve every workout and add no data model. Kettlebell plans change the plan generator, so they come after the smaller wins. Food scanning has the most unknowns (OCR accuracy, OFF coverage), so it waits for the G1-2 spike. **12 Dec 2026:** Petar asked for food scanning next, before M9 to M11; the G1-2 photos are taken during the milestone and the manual form with the photo stays the fallback. Changed by Petar on 20 and 21 Dec 2026: M13 AI food logging (docs/specs/ai-food-logging.md) comes right after M12 and before M9, M10 and M11; the trainer feature (M14, M15) comes after M11. **21 Dec 2026, later:** Petar chose to build M9 first, because it needs no paid service; the order is M9, M13, M10, M11, then M14 and M15. M9 takes no migration, so V8 stays with M13. **22 Dec 2026:** Petar asked for the sleep log alone, as M14, before M11 ([sleep-log.md](../specs/sleep-log.md)); trainer invites and consent become M15, trainer comments M16.
+ 
+ ## Gate 1: settle before coding
+ 
+@@ -196,7 +196,7 @@ DIN-a check: D4 top-up grams = min(15 g gap ÷ 14 × 100 = 107, 58 kcal ÷ 81 ×
+ 
+ ## Data, API, security and hosting
+ 
+-- **Migrations** (renumbered 12 Dec 2026). V6 is step sync (`step_sync_key`). V7 adds `user_food` (UFD-1) and `off_product_cache` (barcode, answer, fetched at; holds no user data) for food scanning. Changed 21 Dec 2026: AI food logging (M13) is built next and takes V8, so V9 adds the training place per weekday and the bell list (KB-1, KB-2) to `training_schedule` and `profile`. The trainer feature takes V10 and V11. Dinner helper, timer and how-to need no tables.
++- **Migrations** (renumbered 12 Dec 2026). V6 is step sync (`step_sync_key`). V7 adds `user_food` (UFD-1) and `off_product_cache` (barcode, answer, fetched at; holds no user data) for food scanning. Changed 21 Dec 2026: AI food logging (M13) is built next and takes V8, so V9 adds the training place per weekday and the bell list (KB-1, KB-2) to `training_schedule` and `profile`. The trainer feature takes V10 and V11. Changed 22 Dec 2026: the sleep log (M14) is built before M11 and takes V9, so kettlebell takes V10 and the trainer feature V11. Dinner helper, timer and how-to need no tables.
+ - **Endpoints**, written into `contract/openapi.yaml` before the controllers: the dinner helper for a day; training place and bells in the training answers; my foods (list, find by barcode, add, change, delete); product by barcode (through the cache); label parse. Exact paths are set in each milestone's contract step.
+ - **Export.** PRIV-01f fails the build until `user_food` is exported, so it cannot be forgotten.
+ - **Security headers** (`web/src/build/securityHeaders.ts`). Camera: `Permissions-Policy` changes from `camera=()` to `camera=(self)`. Tesseract: `worker-src 'self' blob:` and `'wasm-unsafe-eval'` in `script-src`. Photo preview: `blob:` in `img-src`. Media stay on our origin, so `media-src 'self'`. The header test is updated first.
+diff --git a/docs/specs/progress.md b/docs/specs/progress.md
+index b853126..142d31c 100644
+--- a/docs/specs/progress.md
++++ b/docs/specs/progress.md
+@@ -39,7 +39,7 @@ As in milestone 4, the rules spec wins, and the product spec stories are updated
+ 
+ **LOG Daily log mechanics and steps.**
+ 
+-- **LOG-1** Weight, waist and steps for one day are one entry. Each value is optional, but an entry needs at least one of them. Saving a day only changes the values I send; clearing a value removes it. **\[ASSUMPTION\]**
++- **LOG-1** Weight, waist and steps for one day are one entry. Each value is optional, but an entry needs at least one of them. Saving a day only changes the values I send; clearing a value removes it. **\[ASSUMPTION\]** Sleep joined the entry in milestone 14 ([sleep-log.md](sleep-log.md)).
+ - **LOG-2** Steps are a whole number from 0 to 100,000 for the day. Today shows the step target next to them: 8,000 (EXP-6), plus any step increase from ADJ-4. **\[ASSUMPTION: steps were moved here from milestone 4\]**
+ - **LOG-3** The weight from onboarding counts as the first weight entry, on the plan date. Accounts made before milestone 5 get that entry from their saved profile when the database is migrated. **\[ASSUMPTION\]**
+ - **LOG-4** Logging a weight does not change the calorie target by itself. The target changes only through the weekly check-in (CHK) or by editing the weight in Profile. Editing the weight in Profile also saves it as today's weight entry. **\[ASSUMPTION\]**
+diff --git a/docs/specs/today-polish.md b/docs/specs/today-polish.md
+index 42b302b..e802ea8 100644
+--- a/docs/specs/today-polish.md
++++ b/docs/specs/today-polish.md
+@@ -23,7 +23,7 @@ Draft written 30 Nov 2026 by Claude. Approved by Petar on 30 Nov 2026, all 7 dec
+ - **HOME-01c Macro bars.** Next to the ring, three bars show eaten against today's target for protein, fat and carbs in grams, in the macro colours. A bar stops at full; the numbers still show the real amount.
+ - **HOME-01d Workout card.** The card from milestone 4 (GYM-02) stays, with three additions from the mock-up: the eyebrow says "Training day · 2 of 4" (this session's place among the week's planned sessions), the line under the session name says "6 exercises · about 55 min" (the session length chosen in onboarding, PRF-03), and a badge names the first exercise whose suggestion is to add weight, for example "+2.5 kg on bench press" (PRG, suggestion `ADD_WEIGHT`, difference to the last top set). No badge when no exercise adds weight. **\[ASSUMPTION\]**
+ - **HOME-01e Meals list.** One row per meal slot of the day (MEAL slots: breakfast, lunch, dinner, snacks as set up in milestone 6). Each row shows the slot, its state ("eaten", "planned" or "not planned yet"), the meal names, and its kcal. A slot with nothing in it shows "Pick from N kcal left" and a "Pick" link that opens Meals on that slot's suggestions. The card heading has "Add meal", which opens Meals on today. This replaces the summary card from milestone 6 (meals UI-9).
+-- **HOME-01f Quick weight entry.** A row "Morning weight" with a number field in kg and Save. The field starts with today's weight when logged, otherwise empty with my latest weight as placeholder. Saving uses the same rules and errors as PROG-01 (35 to 300 kg, 0.1 steps) and keeps today's waist and steps. After saving, the row says "Saved" in a polite live region. A "Steps and waist" link opens the full log form from milestone 5.
++- **HOME-01f Quick weight entry.** A row "Morning weight" with a number field in kg and Save. The field starts with today's weight when logged, otherwise empty with my latest weight as placeholder. Saving uses the same rules and errors as PROG-01 (35 to 300 kg, 0.1 steps) and keeps today's waist, steps and sleep (LOG-6 in [sleep-log.md](sleep-log.md)). After saving, the row says "Saved" in a polite live region. A "Steps, waist and sleep" link opens the full log form from milestone 5.
+ - **HOME-01g Other cards.** Below the weight row come, only when they apply: the weekly check-in card (PROG-04), unsent or unfinished workouts kept on this phone (WRK-3 to WRK-5), and the waist reminder (PROG-05b).
+ - **HOME-01h Targets move to Profile.** The targets card (calorie target, macros for training and rest days, goal date, weekly loss, flags) moves from Today to the top of Profile as "Your targets", because the ring now shows today's number (decision 1). **\[ASSUMPTION\]**
+ - **HOME-01i Independent loading.** Each card loads on its own. While it loads it shows a skeleton of its own size, so nothing jumps when data arrives. Given one request fails, that card shows "Couldn't load. Try again" with a retry button, and the other cards still work.
+diff --git a/docs/specs/trainer-clients.md b/docs/specs/trainer-clients.md
+index 3096041..6116d03 100644
+--- a/docs/specs/trainer-clients.md
++++ b/docs/specs/trainer-clients.md
+@@ -4,12 +4,12 @@
+ 
+ ## Summary
+ 
+-A trainer invites clients into PFT App; once a client accepts, the trainer sees that client's body data, eaten meals, done workouts and sleep, and leaves comments the client reads. The client gives explicit consent when accepting, picks what to share, and can end the link at any time. A new daily **sleep entry** is added for every user, because trainers asked about sleep and the app does not log it yet.
++A trainer invites clients into PFT App; once a client accepts, the trainer sees that client's body data, eaten meals, done workouts and sleep, and leaves comments the client reads. The client gives explicit consent when accepting, picks what to share, and can end the link at any time. The sleep log that trainers asked about is built first, for every user, as its own milestone M14 ([sleep-log.md](sleep-log.md)).
+ 
+ - **Who it is for:** personal trainers in Serbia who coach a handful to a few dozen clients, in the gym or online, and want one place to watch food, training and recovery.
+ - **Business idea:** clients stay free. The trainer role becomes a paid monthly tier later, priced by number of clients. Until Petar decides to monetise, trainer mode is free with a client limit, and no payment code is built.
+-- **Scope of v0.1 (this spec):** trainer mode, invitations, consent and sharing, read-only client view, comments and a daily note, sleep log, in-app notifications. The trainer does **not** edit the client's plan yet (kept for later).
+-- **Where it fits:** two milestones, M14 and M15, after M11. Changed by Petar on 21 Dec 2026: AI food logging takes M13, and the trainer feature comes after M9, M10 and M11.
++- **Scope of v0.1 (this spec):** trainer mode, invitations, consent and sharing, read-only client view, comments and a daily note, in-app notifications. The trainer does **not** edit the client's plan yet (kept for later).
++- **Where it fits:** two milestones, M15 and M16, after M11. Changed by Petar on 21 Dec 2026: AI food logging takes M13, and the trainer feature comes after M9, M10 and M11. Changed again on 22 Dec 2026: the sleep log is built on its own now as M14, and everything about trainers moves to M15 and M16.
+ 
+ Story prefixes are new: **TRN** trainer mode, **INV** invitations, **SHR** consent and sharing, **CLV** client view, **CMT** comments and notes, **SLP** sleep, **NTF** notifications. Tests are named with these IDs, as in the product spec. Items marked **[ASSUMPTION]** are proposals for Petar to confirm.
+ 
+@@ -139,12 +139,14 @@ Each story has an ID, a priority and Given/When/Then criteria with letter suffix
+ 
+ ### Sleep (SLP), for every user
+ 
++Built as M14. The full stories are in [sleep-log.md](sleep-log.md), which wins where the two differ.
++
+ **SLP-01 Log sleep (Must).** As a user, I want to log last night's sleep so that I and my trainer see how I recover.
+ 
+ - **SLP-01a** On the daily log form I can enter hours slept, 0 to 16 in steps of 0.25 h, and quality from 1 (very bad) to 5 (very good). Both are optional. The date is the day I woke up.
+ - **SLP-01b** Sleep follows the daily log rules (LOG-1): one entry per day, a second save replaces it, clearing removes it.
+ 
+-**SLP-02 Sleep on Today and Progress (Should).** Today shows a quick sleep card in the morning until sleep is logged. The weekly summary adds "Sleep: 7.1 h a night, quality 3.8 (6 nights)". The app gives no sleep advice in v0.1.
++**SLP-02 Sleep on Today and Progress (Should).** Today shows a quick sleep card in the morning until sleep is logged. The weekly summary adds "Sleep: 7.1 h a night, quality 3.8 (6 of 7 nights)". The app gives no sleep advice in v0.1.
+ 
+ ### Notifications (NTF)
+ 
+@@ -156,7 +158,8 @@ Each story has an ID, a priority and Given/When/Then criteria with letter suffix
+ 
+ - **E2E-23** Trainer creates an invite, a new user signs up through it, accepts, logs a meal; trainer sees the meal and comments; client sees the comment on Today.
+ - **E2E-24** Client turns off Meals sharing; trainer sees "Not shared". Client ends the link; trainer gets not found for that client.
+-- **E2E-25** User logs sleep; it shows in the weekly summary and, for a client, on the trainer's day view.
++- **E2E-25** User logs sleep; it shows in the weekly summary (M14).
++- **E2E-29** A client's logged sleep shows on the trainer's day view.
+ - **E2E-26** Trainer at the client limit cannot create an invite.
+ 
+ ## Data, API, security and privacy
+@@ -167,7 +170,7 @@ All access rules live in the Java domain core (NFR-09); one policy decides wheth
+ 
+ | Migration | Table or change | Main columns |
+ | --- | --- | --- |
+-| V10 | `daily_log` gets sleep | `sleep_hours NUMERIC(4,2)` 0 to 16, `sleep_quality SMALLINT` 1 to 5; the row check allows a row with only sleep |
++| V9 (M14) | `daily_log` gets sleep | `sleep_hours NUMERIC(4,2)` 0 to 16, `sleep_quality SMALLINT` 1 to 5; the row check allows a row with only sleep |
+ | V11 | `trainer_profile` | user, display name, enabled at |
+ | V11 | `coaching_invite` | id, trainer, token hash, label, created, expires, status (PENDING, ACCEPTED, DECLINED, CANCELLED, EXPIRED) |
+ | V11 | `coaching_link` | id, trainer, client, client name, started, ended, ended by, history start, share body, share meals, share workouts, share sleep, last viewed at; one active link per client |
+@@ -224,17 +227,18 @@ Clients stay free; trainers pay by number of active clients, with a free starter
+ - **Growth loop:** each invited client is a new user of the free app.
+ - **Payments later:** a payment provider is chosen when monetising; it needs a separate spec (tax, invoices, Serbian rules).
+ 
+-## Where it fits: Gate 2, M14 and M15
++## Where it fits: Gate 2, M15 and M16
+ 
+-Order, changed by Petar on 21 Dec 2026: M12 food scanning (done), M13 AI food logging, M9 dinner helper, M10 rest timer and how-to, M11 kettlebell, then Gate 2, M14 and M15. Food scanning and AI logging make meal logging faster, so trainers get fuller food diaries.
++Order, changed by Petar on 21 Dec 2026: M12 food scanning (done), M13 AI food logging, M9 dinner helper, M10 rest timer and how-to, M11 kettlebell, then Gate 2 and the trainer milestones. Changed by Petar on 22 Dec 2026: M14 is the sleep log alone and is built before M11; the trainer milestones are M15 and M16. Food scanning and AI logging make meal logging faster, so trainers get fuller food diaries.
+ 
+ | Step | Contents | Done when |
+ | --- | --- | --- |
+-| Gate 2 | Decisions D1 to D8 answered; mock-ups of the invite screen, client list, client day, "From your trainer" card and sleep entry; draft privacy text and trainer terms | Petar approves mock-ups and decisions |
+-| M14 Sleep and trainer basics | SLP-01, SLP-02; TRN-01; INV-01, INV-02; SHR-01, SHR-02, SHR-04, SHR-05; CLV-01 to CLV-04; migrations V10, V11; export and privacy page update; E2E-24, E2E-25, E2E-26 | A trainer invites a client and sees their day; the client can stop it |
+-| M15 Comments and notifications | CMT-01 to CMT-04; NTF-01, NTF-02; SHR-03; E2E-23 | A trainer's comment reaches the client on Today |
++| Gate 2 | Decisions D1 to D8 answered; mock-ups of the invite screen, client list, client day and "From your trainer" card; draft privacy text and trainer terms | Petar approves mock-ups and decisions |
++| M14 Sleep log (before M11) | SLP-01, SLP-02; migration V9; spec [sleep-log.md](sleep-log.md); E2E-25 | A user logs sleep and sees it in the weekly summary |
++| M15 Trainer basics | TRN-01; INV-01, INV-02; SHR-01, SHR-02, SHR-04, SHR-05; CLV-01 to CLV-04; migration V11; export and privacy page update; E2E-24, E2E-26, E2E-29 | A trainer invites a client and sees their day; the client can stop it |
++| M16 Comments and notifications | CMT-01 to CMT-04; NTF-01, NTF-02; SHR-03; E2E-23 | A trainer's comment reaches the client on Today |
+ 
+-Each milestone follows the usual flow: spec stories first, failing tests named with story IDs, then code, then Petar pushes and checks it live. Sleep logging (SLP) is small and useful alone, so it can also ship earlier inside any v1.1 milestone.
++Each milestone follows the usual flow: spec stories first, failing tests named with story IDs, then code, then Petar pushes and checks it live.
+ 
+ ## Decisions for Petar
+ 
+diff --git a/web/src/api/apiClient.ts b/web/src/api/apiClient.ts
+index df37bfa..e2d247b 100644
+--- a/web/src/api/apiClient.ts
++++ b/web/src/api/apiClient.ts
+@@ -41,7 +41,7 @@ import type {
+   Weekday,
+ } from './types';
+ 
+-type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
++type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+ 
+ /** Everything the screens need from the API. Screens get it as a prop, so tests can pass a fake. */
+ export interface PftApi {
+@@ -77,6 +77,8 @@ export interface PftApi {
+   saveWorkout(id: string, workout: WorkoutRequest): Promise<Workout>;
+   getProgress(range?: ChartRange): Promise<Progress>;
+   saveDayLog(date: string, log: DayLogRequest): Promise<DayLog>;
++  /** LOG-6: changes the values given and keeps the day's others. */
++  changeDayLog(date: string, change: DayLogRequest): Promise<DayLog>;
+   deleteDayLog(date: string): Promise<void>;
+   getWeekSummary(weekStart: string): Promise<WeekSummary>;
+   answerCheckIn(weekStart: string, accept: boolean): Promise<CheckIn>;
+@@ -243,6 +245,7 @@ export function createApiClient(fetcher: typeof fetch = fetch.bind(globalThis)):
+     saveWorkout: (id, workout) => send('PUT', `/api/workouts/${id}`, workout),
+     getProgress: (range) => send('GET', withQuery('/api/progress', { range })),
+     saveDayLog: (date, log) => send('PUT', `/api/progress/days/${date}`, log),
++    changeDayLog: (date, change) => send('PATCH', `/api/progress/days/${date}`, change),
+     deleteDayLog: (date) => send('DELETE', `/api/progress/days/${date}`),
+     getWeekSummary: (weekStart) => send('GET', `/api/progress/weeks/${weekStart}`),
+     answerCheckIn: (weekStart, accept) => send('PUT', '/api/progress/check-in', { weekStart, accept }),
+diff --git a/web/src/api/progressClient.test.ts b/web/src/api/progressClient.test.ts
+index 89cb9bd..3c527a0 100644
+--- a/web/src/api/progressClient.test.ts
++++ b/web/src/api/progressClient.test.ts
+@@ -54,4 +54,12 @@ describe('API-1: progress calls follow the contract paths', () => {
+ 
+     expect(calls[0]).toEqual({ path: '/api/progress/check-in', method: 'PUT', body: { weekStart: '2026-11-23', accept: true } });
+   });
++
++  it('LOG-6: changes some values of one day', async () => {
++    const { api, calls } = recordingFetch();
++
++    await api.changeDayLog('2026-12-01', { sleepHours: 7.5 });
++
++    expect(calls[0]).toEqual({ path: '/api/progress/days/2026-12-01', method: 'PATCH', body: { sleepHours: 7.5 } });
++  });
+ });
+diff --git a/web/src/api/progressTypes.ts b/web/src/api/progressTypes.ts
+index 30e7c22..8b76e90 100644
+--- a/web/src/api/progressTypes.ts
++++ b/web/src/api/progressTypes.ts
+@@ -8,6 +8,9 @@ export interface DayLogRequest {
+   weightKg?: number;
+   waistCm?: number;
+   steps?: number;
++  /** SLP-01a: hours slept the night before, and quality from 1 (very bad) to 5 (very good). */
++  sleepHours?: number;
++  sleepQuality?: number;
+ }
+ 
+ export interface DayLog extends DayLogRequest {
+@@ -94,4 +97,8 @@ export interface WeekSummary {
+   foodLoggedDays?: number;
+   /** PROG-03e: days within 10% of the target. Missing in a week with no food logged. */
+   daysWithinTarget?: number;
++  /** SLP-02c: averages over the days that have the value, and the days with either. */
++  sleepHoursAverage?: number;
++  sleepQualityAverage?: number;
++  sleepNights: number;
+ }
+diff --git a/web/src/i18n/locales/en.json b/web/src/i18n/locales/en.json
+index 3e29e34..752820f 100644
+--- a/web/src/i18n/locales/en.json
++++ b/web/src/i18n/locales/en.json
+@@ -23,6 +23,7 @@
+     "loading": "Loading",
+     "kg": "kg",
+     "cm": "cm",
++    "hours": "h",
+     "kcal": "kcal",
+     "min": "min",
+     "g": "g",
+@@ -244,10 +245,14 @@
+       "pick": "Pick",
+       "pickLabel": "Pick {{meal}}"
+     },
++    "sleep": {
++      "title": "Last night's sleep",
++      "saved": "Sleep saved"
++    },
+     "weight": {
+       "label": "Morning weight",
+       "saved": "Saved",
+-      "more": "Steps and waist",
++      "more": "Steps, waist and sleep",
+       "entry": "Quick weight entry"
+     },
+     "failed": "Couldn't load this.",
+@@ -490,6 +495,20 @@
+       "needWeighIns": "Need more weigh-ins",
+       "notLogged": "Not logged yet"
+     },
++    "sleep": {
++      "hours": "Hours slept",
++      "hoursHint": "7.5 is 7 h 30 min",
++      "quality": "Sleep quality",
++      "veryBad": "Very bad",
++      "veryGood": "Very good",
++      "qualities": {
++        "1": "1, very bad",
++        "2": "2, bad",
++        "3": "3, okay",
++        "4": "4, good",
++        "5": "5, very good"
++      }
++    },
+     "waistCard": {
+       "title": "Measure your waist this week",
+       "howTo": "In the morning before eating, measure around your belly at the navel, relaxed, tape level.",
+@@ -567,6 +586,11 @@
+       "steps": "Steps",
+       "stepsValue": "{{steps}} a day ({{days}} days)",
+       "noSteps": "Not logged",
++      "sleep": "Sleep",
++      "sleepHours": "{{hours}} h a night",
++      "sleepQuality": "quality {{quality}}",
++      "sleepNights": "({{nights}} of 7 nights)",
++      "noSleep": "Not logged",
+       "waist": "Waist",
+       "topSets": "Top sets",
+       "trend": {
+@@ -722,7 +746,7 @@
+     "intro": "PFT is a small app made for its owner and a few friends. This page says, in plain words, what it keeps about you and what you can do about it.",
+     "stored": {
+       "title": "What we store",
+-      "body": "Your email and password (the password only as a scrambled hash nobody can read back), your onboarding answers (sex, birth date, height, weight, activity, goal, training days, food choices, allergies, health conditions and the disclaimer you accepted), your targets, workouts and sets, own exercises, daily weight, waist and steps, check-in answers, food entries, your own meals, foods you scanned or added and day templates."
++      "body": "Your email and password (the password only as a scrambled hash nobody can read back), your onboarding answers (sex, birth date, height, weight, activity, goal, training days, food choices, allergies, health conditions and the disclaimer you accepted), your targets, workouts and sets, own exercises, daily weight, waist, steps and sleep, check-in answers, food entries, your own meals, foods you scanned or added and day templates."
+     },
+     "why": {
+       "title": "Why",
+diff --git a/web/src/i18n/locales/sr-Latn.json b/web/src/i18n/locales/sr-Latn.json
+index f3ae880..02edd5d 100644
+--- a/web/src/i18n/locales/sr-Latn.json
++++ b/web/src/i18n/locales/sr-Latn.json
+@@ -23,6 +23,7 @@
+     "loading": "Učitavam",
+     "kg": "kg",
+     "cm": "cm",
++    "hours": "h",
+     "kcal": "kcal",
+     "min": "min",
+     "g": "g",
+@@ -244,10 +245,14 @@
+       "pick": "Izaberi",
+       "pickLabel": "Izaberi: {{meal}}"
+     },
++    "sleep": {
++      "title": "San prošle noći",
++      "saved": "San je sačuvan"
++    },
+     "weight": {
+       "label": "Jutarnja težina",
+       "saved": "Sačuvano",
+-      "more": "Koraci i struk",
++      "more": "Koraci, struk i san",
+       "entry": "Brz upis težine"
+     },
+     "failed": "Učitavanje nije uspelo.",
+@@ -490,6 +495,20 @@
+       "needWeighIns": "Potrebno više merenja",
+       "notLogged": "Još nije upisano"
+     },
++    "sleep": {
++      "hours": "Sati sna",
++      "hoursHint": "7,5 je 7 h 30 min",
++      "quality": "Kvalitet sna",
++      "veryBad": "Veoma loš",
++      "veryGood": "Veoma dobar",
++      "qualities": {
++        "1": "1, veoma loš",
++        "2": "2, loš",
++        "3": "3, osrednji",
++        "4": "4, dobar",
++        "5": "5, veoma dobar"
++      }
++    },
+     "waistCard": {
+       "title": "Izmeri struk ove nedelje",
+       "howTo": "Ujutru pre jela izmeri obim stomaka u visini pupka, opušteno, sa trakom vodoravno.",
+@@ -567,6 +586,11 @@
+       "steps": "Koraci",
+       "stepsValue": "{{steps}} dnevno ({{days}} dana)",
+       "noSteps": "Nije upisano",
++      "sleep": "San",
++      "sleepHours": "{{hours}} h po noći",
++      "sleepQuality": "kvalitet {{quality}}",
++      "sleepNights": "({{nights}} od 7 noći)",
++      "noSleep": "Nije upisano",
+       "waist": "Struk",
+       "topSets": "Najbolje serije",
+       "trend": {
+@@ -722,7 +746,7 @@
+     "intro": "PFT je mala aplikacija napravljena za njenog vlasnika i nekoliko prijatelja. Ova stranica jednostavnim rečima kaže šta aplikacija čuva o tebi i šta možeš s tim da uradiš.",
+     "stored": {
+       "title": "Šta čuvamo",
+-      "body": "Tvoj imejl i lozinku (lozinku samo kao šifrovani heš koji niko ne može da pročita), tvoje odgovore iz upitnika (pol, datum rođenja, visina, težina, aktivnost, cilj, dani treninga, izbor hrane, alergije, zdravstvena stanja i prihvaćeno odricanje od odgovornosti), tvoje ciljeve, treninge i serije, sopstvene vežbe, dnevnu težinu, struk i korake, odgovore na nedeljne provere, unose hrane, sopstvene obroke, skenirane ili dodate namirnice i šablone dana."
++      "body": "Tvoj imejl i lozinku (lozinku samo kao šifrovani heš koji niko ne može da pročita), tvoje odgovore iz upitnika (pol, datum rođenja, visina, težina, aktivnost, cilj, dani treninga, izbor hrane, alergije, zdravstvena stanja i prihvaćeno odricanje od odgovornosti), tvoje ciljeve, treninge i serije, sopstvene vežbe, dnevnu težinu, struk, korake i san, odgovore na nedeljne provere, unose hrane, sopstvene obroke, skenirane ili dodate namirnice i šablone dana."
+     },
+     "why": {
+       "title": "Zašto",
+diff --git a/web/src/privacy/PrivacyPage.test.tsx b/web/src/privacy/PrivacyPage.test.tsx
+index d2a9752..4821ec3 100644
+--- a/web/src/privacy/PrivacyPage.test.tsx
++++ b/web/src/privacy/PrivacyPage.test.tsx
+@@ -37,6 +37,12 @@ describe('PrivacyPage', () => {
+     expect(screen.getByText(/deletes it within 30 days/)).toBeInTheDocument();
+   });
+ 
++  it('PRIV-02f: names sleep among the things stored', async () => {
++    await renderWithI18n(<PrivacyPage />);
++
++    expect(screen.getByText(/daily weight, waist, steps and sleep/)).toBeInTheDocument();
++  });
++
+   it('SRC-1: links to the sources and licences page', async () => {
+     await renderWithI18n(<PrivacyPage />);
+ 
+diff --git a/web/src/progress/LogForm.test.tsx b/web/src/progress/LogForm.test.tsx
+index d4c08e0..75ddc68 100644
+--- a/web/src/progress/LogForm.test.tsx
++++ b/web/src/progress/LogForm.test.tsx
+@@ -1,4 +1,4 @@
+-import { screen } from '@testing-library/react';
++import { screen, within } from '@testing-library/react';
+ import userEvent from '@testing-library/user-event';
+ import { ApiError } from '../api/ApiError';
+ import { renderWithI18n } from '../test/renderWithI18n';
+@@ -82,4 +82,40 @@ describe('LogForm', () => {
+ 
+     expect(screen.getByText(/at the navel/)).toBeInTheDocument();
+   });
++
++  it('SLP-01a: saves hours slept and quality with the day', async () => {
++    const { save } = await setUp({ days: [], latestWeightKg: undefined });
++
++    await userEvent.type(screen.getByLabelText('Hours slept'), '7,25');
++    await userEvent.click(within(screen.getByRole('group', { name: 'Sleep quality' })).getByRole('button', { name: '4, good' }));
++    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
++
++    expect(save).toHaveBeenCalledWith('2026-12-01', { sleepHours: 7.25, sleepQuality: 4 });
++  });
++
++  it('SLP-01b, SLP-01e: a logged night starts with its values; clearing them removes them', async () => {
++    const { save } = await setUp({ days: [{ date: '2026-12-01', steps: 6500, sleepHours: 7.25, sleepQuality: 2 }] });
++    const chosen = screen.getByRole('button', { name: '2, bad' });
++
++    expect(screen.getByLabelText('Hours slept')).toHaveValue('7.25');
++    expect(chosen).toHaveAttribute('aria-pressed', 'true');
++    await userEvent.clear(screen.getByLabelText('Hours slept'));
++    await userEvent.click(chosen);
++    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
++
++    expect(save).toHaveBeenCalledWith('2026-12-01', { steps: 6500 });
++  });
++
++  it('SLP-01d: shows the allowed hours from the server at the field', async () => {
++    const save = vi.fn(async () => {
++      throw new ApiError(422, 'LOG_INVALID', [{ rule: 'OUT_OF_RANGE', field: 'sleepHours', min: 0, max: 16 }]);
++    });
++    await setUp({ save, days: [], latestWeightKg: undefined });
++
++    await userEvent.type(screen.getByLabelText('Hours slept'), '20');
++    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
++
++    expect(await screen.findByText('Enter 0 to 16.')).toBeInTheDocument();
++    expect(screen.getByLabelText('Hours slept')).toHaveAttribute('aria-invalid', 'true');
++  });
+ });
+diff --git a/web/src/progress/LogForm.tsx b/web/src/progress/LogForm.tsx
+index e7cadd8..6ddadb5 100644
+--- a/web/src/progress/LogForm.tsx
++++ b/web/src/progress/LogForm.tsx
+@@ -4,13 +4,17 @@ import type { ChartDay, DayLog, DayLogRequest } from '../api/progressTypes';
+ import { Button } from '../ui/Button';
+ import { NumberField } from '../ui/fields';
+ import { formatDate, parseDecimal, toInputText } from '../ui/numbers';
+-import { errorsFrom, FIELDS, type LogErrors as Errors } from './logErrors';
++import { errorsFrom, type LogErrors as Errors } from './logErrors';
+ import { daysBack } from './progressText';
++import { SleepQualityField } from './SleepQualityField';
+ 
+ /** PROG-01b. */
+ const DAYS_BACK = 30;
+-type Field = (typeof FIELDS)[number];
+-type Texts = Record<Field, string>;
++/** SLP-01a: 7.25 has two decimals. */
++const QUARTER_HOUR_DIGITS = 2;
++type Texts = Record<'weightKg' | 'waistCm' | 'steps' | 'sleepHours', string>;
++/** What the form holds: the typed texts and the chosen sleep quality. */
++type Entry = Texts & { sleepQuality?: number };
+ 
+ interface LogFormProps {
+   today: string;
+@@ -23,22 +27,26 @@ interface LogFormProps {
+   onCancel: () => void;
+ }
+ 
+-/** UI-2: one day's weight, waist and steps, for today or up to 30 days back (PROG-01, PROG-05a, LOG-1, LOG-2). */
++/** UI-2: one day's weight, waist, steps and sleep, for today or up to 30 days back (PROG-01, PROG-05a, LOG-1, LOG-2, SLP-01). */
+ export function LogForm({ today, days, latestWeightKg, save, remove, onDone, onCancel }: LogFormProps) {
+   const { t, i18n } = useTranslation();
+   const dateId = useId();
+   const [date, setDate] = useState(today);
+-  const [texts, setTexts] = useState<Texts>(() => textsFor(today, days, latestWeightKg, i18n.language));
++  const [entry, setEntry] = useState<Entry>(() => entryFor(today, days, latestWeightKg, i18n.language));
+   const [errors, setErrors] = useState<Errors>({});
+   const [busy, setBusy] = useState(false);
+   const existing = days.some((day) => day.date === date);
+ 
+   function chooseDate(next: string) {
+     setDate(next);
+-    setTexts(textsFor(next, days, latestWeightKg, i18n.language));
++    setEntry(entryFor(next, days, latestWeightKg, i18n.language));
+     setErrors({});
+   }
+ 
++  function change(values: Partial<Entry>) {
++    setEntry({ ...entry, ...values });
++  }
++
+   async function run(action: () => Promise<unknown>) {
+     setBusy(true);
+     try {
+@@ -53,7 +61,7 @@ export function LogForm({ today, days, latestWeightKg, save, remove, onDone, onC
+ 
+   function submit(event: FormEvent) {
+     event.preventDefault();
+-    const log = requestOf(texts);
++    const log = requestOf(entry);
+     if (Object.keys(log).length === 0) {
+       setErrors({ form: t('progress.form.nothing') });
+       return;
+@@ -81,16 +89,27 @@ export function LogForm({ today, days, latestWeightKg, save, remove, onDone, onC
+           ))}
+         </select>
+       </div>
+-      <NumberField label={t('progress.form.weight')} unit={t('common.kg')} value={texts.weightKg} onChange={(text) => setTexts({ ...texts, weightKg: text })} error={errors.weightKg} />
++      <NumberField label={t('progress.form.weight')} unit={t('common.kg')} value={entry.weightKg} onChange={(text) => change({ weightKg: text })} error={errors.weightKg} />
+       <NumberField
+         label={t('progress.form.waist')}
+         hint={t('progress.form.waistHint')}
+         unit={t('common.cm')}
+-        value={texts.waistCm}
+-        onChange={(text) => setTexts({ ...texts, waistCm: text })}
++        value={entry.waistCm}
++        onChange={(text) => change({ waistCm: text })}
+         error={errors.waistCm}
+       />
+-      <NumberField label={t('progress.form.steps')} unit="" decimal={false} value={texts.steps} onChange={(text) => setTexts({ ...texts, steps: text })} error={errors.steps} />
++      <NumberField label={t('progress.form.steps')} unit="" decimal={false} value={entry.steps} onChange={(text) => change({ steps: text })} error={errors.steps} />
++      <NumberField
++        label={t('progress.sleep.hours')}
++        hint={t('progress.sleep.hoursHint')}
++        unit={t('common.hours')}
++        value={entry.sleepHours}
++        onChange={(text) => change({ sleepHours: text })}
++        error={errors.sleepHours}
++      />
++      <div className="rounded-card bg-surface px-5 py-4">
++        <SleepQualityField value={entry.sleepQuality} onChange={(sleepQuality) => change({ sleepQuality })} error={errors.sleepQuality} />
++      </div>
+       {errors.form && (
+         <p role="alert" className="text-sm font-medium text-link">
+           {errors.form}
+@@ -114,22 +133,27 @@ export function LogForm({ today, days, latestWeightKg, save, remove, onDone, onC
+ }
+ 
+ /** A logged day starts with its values; a new day starts with the latest weight (UI-2). */
+-function textsFor(date: string, days: ChartDay[], latestWeightKg: number | undefined, language: string): Texts {
++function entryFor(date: string, days: ChartDay[], latestWeightKg: number | undefined, language: string): Entry {
+   const day = days.find((logged) => logged.date === date);
+   return {
+     weightKg: toInputText(day ? day.weightKg : latestWeightKg, language),
+     waistCm: toInputText(day?.waistCm, language),
+     steps: day?.steps === undefined ? '' : String(day.steps),
++    sleepHours: toInputText(day?.sleepHours, language, QUARTER_HOUR_DIGITS),
++    sleepQuality: day?.sleepQuality,
+   };
+ }
+ 
+-function requestOf(texts: Texts): DayLogRequest {
++function requestOf(entry: Entry): DayLogRequest {
+   const request: DayLogRequest = {};
+-  const weightKg = parseDecimal(texts.weightKg);
+-  const waistCm = parseDecimal(texts.waistCm);
+-  const steps = parseDecimal(texts.steps);
++  const weightKg = parseDecimal(entry.weightKg);
++  const waistCm = parseDecimal(entry.waistCm);
++  const steps = parseDecimal(entry.steps);
++  const sleepHours = parseDecimal(entry.sleepHours);
+   if (weightKg !== undefined) request.weightKg = weightKg;
+   if (waistCm !== undefined) request.waistCm = waistCm;
+   if (steps !== undefined) request.steps = Math.round(steps);
++  if (sleepHours !== undefined) request.sleepHours = sleepHours;
++  if (entry.sleepQuality !== undefined) request.sleepQuality = entry.sleepQuality;
+   return request;
+ }
+diff --git a/web/src/progress/ProgressScreen.test.tsx b/web/src/progress/ProgressScreen.test.tsx
+index 2ba7fbe..e41e9e4 100644
+--- a/web/src/progress/ProgressScreen.test.tsx
++++ b/web/src/progress/ProgressScreen.test.tsx
+@@ -1,5 +1,6 @@
+ import { screen, within } from '@testing-library/react';
+ import userEvent from '@testing-library/user-event';
++import type { WeekSummary } from '../api/progressTypes';
+ import { fakeApi } from '../test/fakeApi';
+ import { renderWithI18n } from '../test/renderWithI18n';
+ import { ProgressScreen } from './ProgressScreen';
+@@ -96,6 +97,18 @@ describe('ProgressScreen', () => {
+     expect(api.getWeekSummary).toHaveBeenLastCalledWith('2026-11-16');
+   });
+ 
++  it('SLP-02d: a saved day loads the weekly summary again, on the week shown', async () => {
++    const api = fakeApi();
++    await renderWithI18n(<ProgressScreen api={api} />);
++    await userEvent.click(within(await screen.findByRole('region', { name: /Week of/ })).getByRole('button', { name: 'Previous week' }));
++    api.getWeekSummary.mockClear();
++
++    await userEvent.click(screen.getByRole('button', { name: 'Log' }));
++    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
++
++    await vi.waitFor(() => expect(api.getWeekSummary).toHaveBeenCalledWith('2026-11-16'));
++  });
++
+   it('PROG-03e: shows the days on target out of 7 with the food-logged days', async () => {
+     const api = fakeApi({ getWeekSummary: vi.fn(async (weekStart: string) => weekSummary({ weekStart, foodLoggedDays: 6, daysWithinTarget: 4 })) });
+     renderWithI18n(<ProgressScreen api={api} />);
+@@ -113,4 +126,31 @@ describe('ProgressScreen', () => {
+     expect(screen.queryByRole('region', { name: /Week of/ })).not.toBeInTheDocument();
+     expect(api.getWeekSummary).not.toHaveBeenCalled();
+   });
++
++  describe('SLP-02c: sleep in the weekly summary', () => {
++    async function sleepRow(sleep: Partial<WeekSummary>) {
++      const api = fakeApi({ getWeekSummary: vi.fn(async (weekStart: string) => weekSummary({ weekStart, ...sleep })) });
++      await renderWithI18n(<ProgressScreen api={api} />);
++      const week = await screen.findByRole('region', { name: /Week of/ });
++      return (await within(week).findByText('Sleep')).nextElementSibling;
++    }
++
++    it('shows the average hours, the quality and the nights', async () => {
++      expect(await sleepRow({ sleepHoursAverage: 7.1, sleepQualityAverage: 3.8, sleepNights: 6 })).toHaveTextContent(
++        '7.1 h a night, quality 3.8 (6 of 7 nights)',
++      );
++    });
++
++    it('shows only the value that was logged', async () => {
++      expect(await sleepRow({ sleepHoursAverage: 7, sleepNights: 2 })).toHaveTextContent('7 h a night (2 of 7 nights)');
++    });
++
++    it('shows only the quality when no hours were logged', async () => {
++      expect(await sleepRow({ sleepQualityAverage: 3.5, sleepNights: 2 })).toHaveTextContent('quality 3.5 (2 of 7 nights)');
++    });
++
++    it('says when no sleep was logged', async () => {
++      expect(await sleepRow({ sleepNights: 0 })).toHaveTextContent('Not logged');
++    });
++  });
+ });
+diff --git a/web/src/progress/ProgressScreen.tsx b/web/src/progress/ProgressScreen.tsx
+index a9604be..3d73106 100644
+--- a/web/src/progress/ProgressScreen.tsx
++++ b/web/src/progress/ProgressScreen.tsx
+@@ -19,7 +19,7 @@ export function ProgressScreen({ api }: { api: ProgressApi }) {
+   const { t } = useTranslation();
+   const [range, setRange] = useState<ChartRange>('FOUR_WEEKS');
+   const [logging, setLogging] = useState(false);
+-  const { progress, reload } = useProgress(api, range);
++  const { progress, version, reload } = useProgress(api, range);
+   const checkIn = progress?.checkIn;
+ 
+   async function answer(weekStart: string, accept: boolean) {
+@@ -61,7 +61,7 @@ export function ProgressScreen({ api }: { api: ProgressApi }) {
+           {checkIn && <CheckInCard checkIn={checkIn} targetKcal={progress.targetKcal} onAnswer={(accept) => void answer(checkIn.weekStart, accept)} />}
+           {progress.waistDue && !logging && <WaistCard onLog={() => setLogging(true)} />}
+           {progress.firstWeek && progress.lastFinishedWeek && (
+-            <WeekSummaryCard key={progress.lastFinishedWeek} firstWeek={progress.firstWeek} lastFinishedWeek={progress.lastFinishedWeek} loadWeek={api.getWeekSummary} />
++            <WeekSummaryCard key={progress.lastFinishedWeek} firstWeek={progress.firstWeek} lastFinishedWeek={progress.lastFinishedWeek} loadWeek={api.getWeekSummary} version={version} />
+           )}
+         </>
+       )}
+diff --git a/web/src/progress/WeekSummaryCard.tsx b/web/src/progress/WeekSummaryCard.tsx
+index d745185..667bd37 100644
+--- a/web/src/progress/WeekSummaryCard.tsx
++++ b/web/src/progress/WeekSummaryCard.tsx
+@@ -1,3 +1,4 @@
++import type { TFunction } from 'i18next';
+ import { useEffect, useState, type ReactNode } from 'react';
+ import { useTranslation } from 'react-i18next';
+ import type { WeekSummary } from '../api/progressTypes';
+@@ -9,10 +10,12 @@ interface WeekSummaryCardProps {
+   firstWeek: string;
+   lastFinishedWeek: string;
+   loadWeek: (weekStart: string) => Promise<WeekSummary>;
++  /** Changes when a day was saved, so the week is loaded again (SLP-02d). */
++  version: number;
+ }
+ 
+ /** PROG-03: the summary of the last finished week, with earlier weeks one at a time. Key it by the last finished week. */
+-export function WeekSummaryCard({ firstWeek, lastFinishedWeek, loadWeek }: WeekSummaryCardProps) {
++export function WeekSummaryCard({ firstWeek, lastFinishedWeek, loadWeek, version }: WeekSummaryCardProps) {
+   const { t, i18n } = useTranslation();
+   const [weekStart, setWeekStart] = useState(lastFinishedWeek);
+   const [week, setWeek] = useState<WeekSummary>();
+@@ -25,7 +28,7 @@ export function WeekSummaryCard({ firstWeek, lastFinishedWeek, loadWeek }: WeekS
+     return () => {
+       active = false;
+     };
+-  }, [loadWeek, weekStart]);
++  }, [loadWeek, weekStart, version]);
+ 
+   const title = t('progress.week.title', { from: shortDate(weekStart, i18n.language), to: shortDate(weekEnd(weekStart), i18n.language) });
+   const number = (value: number) => formatNumber(value, i18n.language);
+@@ -58,6 +61,7 @@ export function WeekSummaryCard({ firstWeek, lastFinishedWeek, loadWeek }: WeekS
+           <Row label={t('progress.week.steps')}>
+             {week.stepsAverage === undefined ? t('progress.week.noSteps') : t('progress.week.stepsValue', { steps: number(week.stepsAverage), days: week.stepDays })}
+           </Row>
++          <Row label={t('progress.week.sleep')}>{sleepText(week, t, number)}</Row>
+           {week.waistCm !== undefined && (
+             <Row label={t('progress.week.waist')}>
+               {`${number(week.waistCm)} ${t('common.cm')}`}
+@@ -83,6 +87,18 @@ export function WeekSummaryCard({ firstWeek, lastFinishedWeek, loadWeek }: WeekS
+   );
+ }
+ 
++/** SLP-02c: "7.1 h a night, quality 3.8 (6 of 7 nights)", with only the values that were logged. */
++function sleepText(week: WeekSummary, t: TFunction, number: (value: number) => string): string {
++  if (week.sleepNights === 0) {
++    return t('progress.week.noSleep');
++  }
++  const averages = [
++    week.sleepHoursAverage !== undefined && t('progress.week.sleepHours', { hours: number(week.sleepHoursAverage) }),
++    week.sleepQualityAverage !== undefined && t('progress.week.sleepQuality', { quality: number(week.sleepQualityAverage) }),
++  ];
++  return `${averages.filter(Boolean).join(', ')} ${t('progress.week.sleepNights', { nights: week.sleepNights })}`;
++}
++
+ function Row({ label, children }: { label: string; children: ReactNode }) {
+   return (
+     <div className="flex justify-between gap-3">
+diff --git a/web/src/progress/logErrors.ts b/web/src/progress/logErrors.ts
+index ae97ae1..ac88e34 100644
+--- a/web/src/progress/logErrors.ts
++++ b/web/src/progress/logErrors.ts
+@@ -1,11 +1,11 @@
+ import type { TFunction } from 'i18next';
+ import { ApiError } from '../api/ApiError';
+ 
+-export const FIELDS = ['weightKg', 'waistCm', 'steps'] as const;
++export const FIELDS = ['weightKg', 'waistCm', 'steps', 'sleepHours', 'sleepQuality'] as const;
+ type Field = (typeof FIELDS)[number];
+ export type LogErrors = Partial<Record<Field | 'form', string>>;
+ 
+-/** PROG-01d: field errors from the API, in the user's words, for the log form and the weight row on Today. */
++/** PROG-01d, SLP-01d: field errors from the API, in the user's words, for the log form and the quick entries on Today. */
+ export function errorsFrom(error: unknown, t: TFunction): LogErrors {
+   if (!(error instanceof ApiError)) {
+     return { form: t('common.unknownError') };
+diff --git a/web/src/progress/progressApi.ts b/web/src/progress/progressApi.ts
+index 95c4cb8..3475bda 100644
+--- a/web/src/progress/progressApi.ts
++++ b/web/src/progress/progressApi.ts
+@@ -1,4 +1,4 @@
+ import type { PftApi } from '../api/apiClient';
+ 
+ /** The API calls the Progress tab and the Today card use. */
+-export type ProgressApi = Pick<PftApi, 'getProgress' | 'saveDayLog' | 'deleteDayLog' | 'getWeekSummary' | 'answerCheckIn'>;
++export type ProgressApi = Pick<PftApi, 'getProgress' | 'saveDayLog' | 'changeDayLog' | 'deleteDayLog' | 'getWeekSummary' | 'answerCheckIn'>;
+diff --git a/web/src/progress/progressFixtures.ts b/web/src/progress/progressFixtures.ts
+index 4cb273e..50bc35d 100644
+--- a/web/src/progress/progressFixtures.ts
++++ b/web/src/progress/progressFixtures.ts
+@@ -44,6 +44,7 @@ export function weekSummary(overrides: Partial<WeekSummary> = {}): WeekSummary {
+     stepDays: 5,
+     waistCm: 99.5,
+     waistChangeCm: -0.5,
++    sleepNights: 0,
+     ...overrides,
+   };
+ }
+diff --git a/web/src/progress/useProgress.ts b/web/src/progress/useProgress.ts
+index 9c2a64d..ed87a78 100644
+--- a/web/src/progress/useProgress.ts
++++ b/web/src/progress/useProgress.ts
+@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
+ import type { ChartRange, Progress } from '../api/progressTypes';
+ import type { ProgressApi } from './progressApi';
+ 
+-/** Loads the progress for a range, and loads it again after a change. */
++/** Loads the progress for a range, and loads it again after a change; the version counts the changes. */
+ export function useProgress(api: ProgressApi, range: ChartRange, refreshKey = 0) {
+   const [progress, setProgress] = useState<Progress>();
+   const [version, setVersion] = useState(0);
+@@ -19,5 +19,5 @@ export function useProgress(api: ProgressApi, range: ChartRange, refreshKey = 0)
+   }, [api, range, version, refreshKey]);
+ 
+   const reload = useCallback(() => setVersion((current) => current + 1), []);
+-  return { progress, reload };
++  return { progress, version, reload };
+ }
+diff --git a/web/src/test/fakeApi.ts b/web/src/test/fakeApi.ts
+index 74a63e5..2ae4efa 100644
+--- a/web/src/test/fakeApi.ts
++++ b/web/src/test/fakeApi.ts
+@@ -72,6 +72,7 @@ export function fakeApi(overrides: Partial<PftApi> = {}): PftApi & Record<keyof
+     saveWorkout: vi.fn(async (id, request) => ({ ...request, id, late: false, deload: false })),
+     getProgress: vi.fn(async () => progress()),
+     saveDayLog: vi.fn(async (date, log) => ({ date, ...log })),
++    changeDayLog: vi.fn(async (date, change) => ({ date, ...change })),
+     deleteDayLog: vi.fn(async () => undefined),
+     getWeekSummary: vi.fn(async (weekStart) => weekSummary({ weekStart })),
+     answerCheckIn: vi.fn(async () => {
+diff --git a/web/src/today/QuickWeight.test.tsx b/web/src/today/QuickWeight.test.tsx
+index c00ea74..cfc4699 100644
+--- a/web/src/today/QuickWeight.test.tsx
++++ b/web/src/today/QuickWeight.test.tsx
+@@ -8,7 +8,7 @@ import { QuickWeight } from './QuickWeight';
+ async function renderRow(overrides: Partial<Parameters<typeof QuickWeight>[0]> = {}) {
+   const props = {
+     progress: progress({ days: [] }),
+-    save: vi.fn(async (date: string, log: { weightKg?: number }) => ({ date, ...log })),
++    change: vi.fn(async (date: string, log: { weightKg?: number }) => ({ date, ...log })),
+     onSaved: vi.fn(),
+     onMore: vi.fn(),
+     ...overrides,
+@@ -18,13 +18,13 @@ async function renderRow(overrides: Partial<Parameters<typeof QuickWeight>[0]> =
+ }
+ 
+ describe('QuickWeight', () => {
+-  it("HOME-01f: saves today's weight only, so waist and steps stay", async () => {
+-    const { save, onSaved } = await renderRow();
++  it("HOME-01f, LOG-6: saves today's weight only, so waist, steps and sleep stay", async () => {
++    const { change, onSaved } = await renderRow();
+ 
+     await userEvent.type(screen.getByLabelText('Morning weight'), '94,6');
+     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+ 
+-    expect(save).toHaveBeenCalledWith('2026-12-01', { weightKg: 94.6 });
++    expect(change).toHaveBeenCalledWith('2026-12-01', { weightKg: 94.6 });
+     expect(await screen.findByRole('status')).toHaveTextContent('Saved');
+     expect(onSaved).toHaveBeenCalled();
+   });
+@@ -44,10 +44,10 @@ describe('QuickWeight', () => {
+   });
+ 
+   it('HOME-01f, PROG-01d: a weight out of range shows the allowed range', async () => {
+-    const save = vi.fn(async () => {
++    const change = vi.fn(async () => {
+       throw new ApiError(400, 'INVALID_INPUT', [{ field: 'weightKg', rule: 'OUT_OF_RANGE', min: 35, max: 300 }]);
+     });
+-    await renderRow({ save });
++    await renderRow({ change });
+ 
+     await userEvent.type(screen.getByLabelText('Morning weight'), '20');
+     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+@@ -56,10 +56,10 @@ describe('QuickWeight', () => {
+     expect(screen.getByLabelText('Morning weight')).toHaveAttribute('aria-invalid', 'true');
+   });
+ 
+-  it('HOME-01f: Steps and waist opens the full log form', async () => {
++  it('HOME-01f, SLP-02b: Steps, waist and sleep opens the full log form', async () => {
+     const { onMore } = await renderRow();
+ 
+-    await userEvent.click(screen.getByRole('button', { name: 'Steps and waist' }));
++    await userEvent.click(screen.getByRole('button', { name: 'Steps, waist and sleep' }));
+ 
+     expect(onMore).toHaveBeenCalled();
+   });
+diff --git a/web/src/today/QuickWeight.tsx b/web/src/today/QuickWeight.tsx
+index 5443dab..abb17e8 100644
+--- a/web/src/today/QuickWeight.tsx
++++ b/web/src/today/QuickWeight.tsx
+@@ -6,16 +6,17 @@ import { parseDecimal, toInputText } from '../ui/numbers';
+ 
+ interface QuickWeightProps {
+   progress: Progress;
+-  save: (date: string, log: DayLogRequest) => Promise<DayLog>;
++  /** LOG-6: keeps the day's waist, steps and sleep. */
++  change: (date: string, log: DayLogRequest) => Promise<DayLog>;
+   onSaved: () => void;
+-  /** Opens the full log form for steps and waist (milestone 5). */
++  /** Opens the full log form for steps, waist and sleep (SLP-02b). */
+   onMore: () => void;
+   /** PWA-5: offline the weight can't be saved. */
+   readOnly?: boolean;
+ }
+ 
+ /** HOME-01f: today's morning weight in one row, with the PROG-01 rules and errors. */
+-export function QuickWeight({ progress, save, onSaved, onMore, readOnly = false }: QuickWeightProps) {
++export function QuickWeight({ progress, change, onSaved, onMore, readOnly = false }: QuickWeightProps) {
+   const { t, i18n } = useTranslation();
+   const id = useId();
+   const messageId = `${id}-message`;
+@@ -35,7 +36,7 @@ export function QuickWeight({ progress, save, onSaved, onMore, readOnly = false
+     }
+     setBusy(true);
+     try {
+-      await save(progress.today, { weightKg });
++      await change(progress.today, { weightKg });
+       setErrors({});
+       setSaved(true);
+       onSaved();
+@@ -57,7 +58,7 @@ export function QuickWeight({ progress, save, onSaved, onMore, readOnly = false
+           {readOnly ? (
+             <span className="text-sm text-muted">{t('offline.needsConnection')}</span>
+           ) : (
+-            <button type="button" onClick={onMore} className="min-h-11 self-start text-sm font-semibold text-link">
++            <button type="button" onClick={onMore} className="min-h-11 self-start text-left text-sm font-semibold text-link">
+               {t('today.weight.more')}
+             </button>
+           )}
+diff --git a/web/src/today/TodayScreen.test.tsx b/web/src/today/TodayScreen.test.tsx
+index 4f7f9eb..2ec2ee1 100644
+--- a/web/src/today/TodayScreen.test.tsx
++++ b/web/src/today/TodayScreen.test.tsx
+@@ -1,4 +1,4 @@
+-import { act, screen, within } from '@testing-library/react';
++import { act, cleanup, screen, within } from '@testing-library/react';
+ import userEvent from '@testing-library/user-event';
+ import { entry, mealDay } from '../meals/mealsFixtures';
+ import { checkIn, progress } from '../progress/progressFixtures';
+@@ -131,16 +131,17 @@ describe('TodayScreen', () => {
+     await userEvent.type(await screen.findByLabelText('Morning weight'), '94.6');
+     await userEvent.click(within(screen.getByRole('form', { name: 'Quick weight entry' })).getByRole('button', { name: 'Save' }));
+ 
+-    expect(progressApi.saveDayLog).toHaveBeenCalledWith('2026-12-01', { weightKg: 94.6 });
++    expect(progressApi.changeDayLog).toHaveBeenCalledWith('2026-12-01', { weightKg: 94.6 });
+     await vi.waitFor(() => expect(progressApi.getProgress).toHaveBeenCalledTimes(2));
+   });
+ 
+-  it('HOME-01f: Steps and waist opens the full log form', async () => {
++  it('HOME-01f, SLP-02b: Steps, waist and sleep opens the full log form', async () => {
+     setUp();
+ 
+-    await userEvent.click(await screen.findByRole('button', { name: 'Steps and waist' }));
++    await userEvent.click(await screen.findByRole('button', { name: 'Steps, waist and sleep' }));
+ 
+     expect(screen.getByLabelText('Steps')).toBeInTheDocument();
++    expect(screen.getByLabelText('Hours slept')).toBeInTheDocument();
+   });
+ 
+   it('HOME-01g, PROG-04a: shows the check-in suggestion on Today', async () => {
+@@ -164,6 +165,44 @@ describe('TodayScreen', () => {
+     expect(await screen.findByRole('region', { name: 'Measure your waist this week' })).toBeInTheDocument();
+   });
+ 
++  describe('SLP-02a: sleep card', () => {
++    const card = () => screen.queryByRole('form', { name: "Last night's sleep" });
++
++    it('shows in the morning, just above the weight', async () => {
++      setUp();
++
++      const weight = await screen.findByRole('form', { name: 'Quick weight entry' });
++      expect(follows(card() as HTMLElement, weight)).toBe(true);
++    });
++
++    it('is not there after noon or offline', async () => {
++      setUp({ now: () => new Date('2026-12-01T11:00:00Z') });
++      await screen.findByLabelText('Morning weight');
++      expect(card()).not.toBeInTheDocument();
++      cleanup();
++
++      setUp({ readOnly: true });
++      await screen.findByLabelText('Morning weight');
++      expect(card()).not.toBeInTheDocument();
++    });
++
++    it('says it was saved and goes away', async () => {
++      const getProgress = vi
++        .fn()
++        .mockResolvedValueOnce(progress({ days: [] }))
++        .mockResolvedValue(progress({ days: [{ date: '2026-12-01', sleepHours: 7 }] }));
++      const progressApi = fakeApi({ getProgress });
++      setUp({ progressApi });
++
++      await userEvent.type(await screen.findByLabelText('Hours slept'), '7');
++      await userEvent.click(within(card() as HTMLElement).getByRole('button', { name: 'Save' }));
++
++      expect(await screen.findByText('Sleep saved')).toBeInTheDocument();
++      await vi.waitFor(() => expect(card()).not.toBeInTheDocument());
++      expect(progressApi.changeDayLog).toHaveBeenCalledWith('2026-12-01', { sleepHours: 7 });
++    });
++  });
++
+   describe('Dinner suggestion card', () => {
+     const lunchEaten = mealDay({ entries: [entry({ id: 'l1', mealType: 'LUNCH', eaten: true })] });
+ 
+diff --git a/web/src/today/TodayScreen.tsx b/web/src/today/TodayScreen.tsx
+index b49e88d..915dc43 100644
+--- a/web/src/today/TodayScreen.tsx
++++ b/web/src/today/TodayScreen.tsx
+@@ -16,7 +16,9 @@ import type { LocalWorkout } from '../workout/localWorkouts';
+ import { CaloriesCard } from './CaloriesCard';
+ import { LoadedCard } from './LoadedCard';
+ import { MealsList } from './MealsList';
++import { QuickSleep } from './QuickSleep';
+ import { QuickWeight } from './QuickWeight';
++import { showsSleepCard } from './sleepCardRules';
+ import { useLoaded } from './useLoaded';
+ import { WorkoutCard } from './WorkoutCard';
+ 
+@@ -46,7 +48,7 @@ interface TodayScreenProps {
+ 
+ /**
+  * HOME-01: what to do today. The date line, the calories ring, the Dinner suggestion when it is time (DIN-10a), the
+- * workout, the meals, the morning weight, then the check-in, the waist reminder and workouts kept on this phone when
++ * workout, the meals, last night's sleep in the morning (SLP-02a), the morning weight, then the check-in, the waist reminder and workouts kept on this phone when
+  * they apply. Each card loads on its own.
+  */
+ export function TodayScreen(props: TodayScreenProps) {
+@@ -78,7 +80,7 @@ export function TodayScreen(props: TodayScreenProps) {
+         {(day) => <MealsList day={day} onOpenMeals={onOpenMeals} readOnly={readOnly} />}
+       </LoadedCard>
+       <LoadedCard loaded={progress.state} onRetry={progress.retry} skeletonClass="h-20">
+-        {(value) => <ProgressCards progress={value} api={progressApi} onChanged={reloadProgress} readOnly={readOnly} />}
++        {(value) => <ProgressCards progress={value} api={progressApi} onChanged={reloadProgress} readOnly={readOnly} nowTime={nowTime} />}
+       </LoadedCard>
+       <LocalWorkoutList workouts={localWorkouts} onContinue={onContinue} onDiscard={onDiscard} />
+     </section>
+@@ -101,16 +103,23 @@ function DateLine({ today }: { today?: Today }) {
+   );
+ }
+ 
+-/** HOME-01f, HOME-01g: the morning weight (or the full log form), the check-in when it suggests a change, the waist reminder. */
+ interface ProgressCardsProps {
+   progress: Progress;
+   api: ProgressApi;
+   onChanged: () => void;
+   readOnly: boolean;
++  /** "HH:MM" in Belgrade, for the sleep card. */
++  nowTime: string;
+ }
+ 
+-function ProgressCards({ progress, api, onChanged, readOnly }: ProgressCardsProps) {
++/**
++ * HOME-01f, HOME-01g, SLP-02a: last night's sleep and the morning weight (or the full log form), the check-in when it
++ * suggests a change, the waist reminder.
++ */
++function ProgressCards({ progress, api, onChanged, readOnly, nowTime }: ProgressCardsProps) {
+   const [logging, setLogging] = useState(false);
++  const [sleepSaved, setSleepSaved] = useState(false);
++  const { t } = useTranslation();
+   const { checkIn } = progress;
+ 
+   async function answer(weekStart: string, accept: boolean) {
+@@ -118,12 +127,20 @@ function ProgressCards({ progress, api, onChanged, readOnly }: ProgressCardsProp
+     onChanged();
+   }
+ 
++  const sleepWasSaved = () => {
++    setSleepSaved(true);
++    onChanged();
++  };
+   const closeForm = () => {
+     setLogging(false);
+     onChanged();
+   };
+   return (
+     <>
++      {!readOnly && !logging && !sleepSaved && showsSleepCard(progress, nowTime) && <QuickSleep today={progress.today} change={api.changeDayLog} onSaved={sleepWasSaved} />}
++      <p role="status" className="px-5 text-sm font-semibold text-good empty:hidden">
++        {sleepSaved ? t('today.sleep.saved') : ''}
++      </p>
+       {logging ? (
+         <LogForm
+           today={progress.today}
+@@ -135,7 +152,7 @@ function ProgressCards({ progress, api, onChanged, readOnly }: ProgressCardsProp
+           onCancel={() => setLogging(false)}
+         />
+       ) : (
+-        <QuickWeight progress={progress} save={api.saveDayLog} onSaved={onChanged} onMore={() => setLogging(true)} readOnly={readOnly} />
++        <QuickWeight progress={progress} change={api.changeDayLog} onSaved={onChanged} onMore={() => setLogging(true)} readOnly={readOnly} />
+       )}
+       {!readOnly && checkIn?.suggestion && <CheckInCard checkIn={checkIn} targetKcal={progress.targetKcal} onAnswer={(accept) => void answer(checkIn.weekStart, accept)} />}
+       {!readOnly && progress.waistDue && !logging && <WaistCard onLog={() => setLogging(true)} />}

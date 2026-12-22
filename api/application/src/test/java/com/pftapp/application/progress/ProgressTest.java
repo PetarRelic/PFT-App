@@ -29,7 +29,9 @@ import com.pftapp.domain.progress.CheckInResult;
 import com.pftapp.domain.progress.DayLog;
 import com.pftapp.domain.progress.LogField;
 import com.pftapp.domain.progress.LogProblem;
+import com.pftapp.domain.progress.Sleep;
 import com.pftapp.domain.progress.Trend;
+import com.pftapp.domain.progress.WeekSleep;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -69,7 +71,7 @@ class ProgressTest {
     }
 
     private static DayLog weight(LocalDate date, double kg) {
-        return new DayLog(date, OptionalDouble.of(kg), OptionalDouble.empty(), OptionalInt.empty());
+        return new DayLog(date, OptionalDouble.of(kg), OptionalDouble.empty(), OptionalInt.empty(), Sleep.NOT_LOGGED);
     }
 
     /** Seven weigh-ins at the same weight in each of the three weeks before today's week. */
@@ -103,12 +105,12 @@ class ProgressTest {
     @Test
     @DisplayName("LOG-4: changing the weight in Profile saves it as today's weight entry, keeping the day's other values")
     void log4() {
-        app.logDay.save(user, new DayLog(TODAY, OptionalDouble.of(95), OptionalDouble.of(100), OptionalInt.of(5000)));
+        app.logDay.save(user, new DayLog(TODAY, OptionalDouble.of(95), OptionalDouble.of(100), OptionalInt.of(5000), Sleep.NOT_LOGGED));
 
         app.saveAnswers.saveBody(user, new BodyData(Sex.MALE, LocalDate.of(1991, 6, 15), 180, 94, ActivityLevel.MODERATE));
 
         assertThat(app.dailyLogs.all(user))
-                .containsExactly(new DayLog(TODAY, OptionalDouble.of(94), OptionalDouble.of(100), OptionalInt.of(5000)));
+                .containsExactly(new DayLog(TODAY, OptionalDouble.of(94), OptionalDouble.of(100), OptionalInt.of(5000), Sleep.NOT_LOGGED));
     }
 
     @Test
@@ -122,7 +124,7 @@ class ProgressTest {
     @Test
     @DisplayName("PROG-01b, PROG-01d: a broken rule saves nothing and reports every problem")
     void prog01b() {
-        DayLog old = new DayLog(TODAY.minusDays(31), OptionalDouble.of(20), OptionalDouble.empty(), OptionalInt.empty());
+        DayLog old = new DayLog(TODAY.minusDays(31), OptionalDouble.of(20), OptionalDouble.empty(), OptionalInt.empty(), Sleep.NOT_LOGGED);
 
         assertThatThrownBy(() -> app.logDay.save(user, old))
                 .isInstanceOfSatisfying(LogInvalidException.class, e -> assertThat(e.problems())
@@ -184,7 +186,7 @@ class ProgressTest {
     void prog05b() {
         assertThat(app.showProgress.overview(user, ChartRange.FOUR_WEEKS).waistDue()).isTrue();
 
-        app.logDay.save(user, new DayLog(TODAY, OptionalDouble.of(95), OptionalDouble.of(101), OptionalInt.empty()));
+        app.logDay.save(user, new DayLog(TODAY, OptionalDouble.of(95), OptionalDouble.of(101), OptionalInt.empty(), Sleep.NOT_LOGGED));
 
         assertThat(app.showProgress.overview(user, ChartRange.FOUR_WEEKS).waistDue()).isFalse();
     }
@@ -323,9 +325,12 @@ class ProgressTest {
     void prog03() {
         LocalDate monday = LocalDate.of(2026, 11, 30);
         app.clock.advance(Duration.ofDays(7));
-        app.dailyLogs.save(user, new DayLog(monday, OptionalDouble.of(94.0), OptionalDouble.of(99.0), OptionalInt.of(8000)));
-        app.dailyLogs.save(user, new DayLog(monday.plusDays(2), OptionalDouble.of(94.2), OptionalDouble.empty(), OptionalInt.of(9000)));
-        app.dailyLogs.save(user, new DayLog(monday.minusDays(1), OptionalDouble.empty(), OptionalDouble.of(100.0), OptionalInt.empty()));
+        app.dailyLogs.save(user, new DayLog(monday, OptionalDouble.of(94.0), OptionalDouble.of(99.0),
+                OptionalInt.of(8000), Sleep.NOT_LOGGED));
+        app.dailyLogs.save(user, new DayLog(monday.plusDays(2), OptionalDouble.of(94.2), OptionalDouble.empty(),
+                OptionalInt.of(9000), Sleep.NOT_LOGGED));
+        app.dailyLogs.save(user, new DayLog(monday.minusDays(1), OptionalDouble.empty(), OptionalDouble.of(100.0),
+                OptionalInt.empty(), Sleep.NOT_LOGGED));
         app.workouts.save(user, workout(monday, Optional.of(SessionType.UPPER), "dumbbell-bench-press", SetResult.of(30, 10)));
         app.workouts.save(user, workout(monday.plusDays(2), Optional.empty(), "dumbbell-bench-press", SetResult.of(32, 8)));
 
@@ -403,5 +408,42 @@ class ProgressTest {
 
         assertThat(fourDays).isEqualTo(CheckInResult.LOG_FOOD_FIRST);
         assertThat(checkIn().checkIn().result()).isEqualTo(CheckInResult.TOO_SLOW);
+    }
+
+    @Test
+    @DisplayName("LOG-6: changing one value keeps the day's others; a day with no entry gets only that value")
+    void log6() {
+        app.logDay.save(user, new DayLog(TODAY, OptionalDouble.of(95), OptionalDouble.of(100), OptionalInt.of(5000), Sleep.of(7, 3)));
+
+        DayLog changed = app.logDay.change(user, weight(TODAY, 94.46));
+        DayLog yesterday = app.logDay.change(user, DayLog.emptyOn(TODAY.minusDays(1)).withSleep(Sleep.of(6.4, 2)));
+
+        assertThat(changed).isEqualTo(new DayLog(TODAY, OptionalDouble.of(94.5), OptionalDouble.of(100), OptionalInt.of(5000),
+                Sleep.of(7, 3)));
+        assertThat(yesterday).isEqualTo(DayLog.emptyOn(TODAY.minusDays(1)).withSleep(Sleep.of(6.5, 2)));
+        assertThat(app.dailyLogs.all(user)).containsExactly(yesterday, changed);
+    }
+
+    @Test
+    @DisplayName("LOG-6, SLP-01d: a change that sends nothing or breaks a rule is refused and saves nothing")
+    void log6Refused() {
+        assertThatThrownBy(() -> app.logDay.change(user, DayLog.emptyOn(TODAY)))
+                .isInstanceOfSatisfying(LogInvalidException.class,
+                        e -> assertThat(e.problems()).containsExactly(LogProblem.nothingToSave()));
+        assertThatThrownBy(() -> app.logDay.change(user, DayLog.emptyOn(TODAY).withSleep(Sleep.of(17, 3))))
+                .isInstanceOfSatisfying(LogInvalidException.class,
+                        e -> assertThat(e.problems()).containsExactly(LogProblem.outOfRange(LogField.SLEEP_HOURS)));
+        assertThat(app.dailyLogs.all(user)).containsExactly(weight(TODAY, 95));
+    }
+
+    @Test
+    @DisplayName("SLP-02c: the week summary has the average sleep, its quality and the nights")
+    void slp02c() {
+        app.dailyLogs.save(user, DayLog.emptyOn(WEEK).withSleep(Sleep.of(7.5, 4)));
+        app.dailyLogs.save(user, DayLog.emptyOn(WEEK.plusDays(1)).withSleep(Sleep.of(6.5, 3)));
+
+        WeekSummaryView week = app.showWeek.summary(user, WEEK);
+
+        assertThat(week.sleep()).isEqualTo(new WeekSleep(OptionalDouble.of(7.0), OptionalDouble.of(3.5), 2));
     }
 }

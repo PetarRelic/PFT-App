@@ -5,6 +5,7 @@ import com.pftapp.application.account.UserId;
 import com.pftapp.application.testing.TestApplication;
 import com.pftapp.domain.account.EmailAddress;
 import com.pftapp.domain.progress.DayLog;
+import com.pftapp.domain.progress.Sleep;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -68,7 +69,8 @@ class StepSyncTest {
 
         DayLog saved = app.syncSteps.sync(key, 8123.0, Optional.empty());
 
-        assertThat(saved).isEqualTo(new DayLog(TODAY, OptionalDouble.of(94.5), OptionalDouble.empty(), OptionalInt.of(8123)));
+        assertThat(saved).isEqualTo(new DayLog(TODAY, OptionalDouble.of(94.5), OptionalDouble.empty(),
+                OptionalInt.of(8123), Sleep.NOT_LOGGED));
         assertThat(dayOf(user, TODAY)).isEqualTo(saved);
     }
 

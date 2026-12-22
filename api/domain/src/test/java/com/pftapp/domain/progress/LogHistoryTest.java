@@ -17,15 +17,15 @@ class LogHistoryTest {
     private static final LocalDate TODAY = LocalDate.of(2026, 12, 1);
 
     static DayLog weight(LocalDate date, double kg) {
-        return new DayLog(date, OptionalDouble.of(kg), OptionalDouble.empty(), OptionalInt.empty());
+        return new DayLog(date, OptionalDouble.of(kg), OptionalDouble.empty(), OptionalInt.empty(), Sleep.NOT_LOGGED);
     }
 
     static DayLog waist(LocalDate date, double cm) {
-        return new DayLog(date, OptionalDouble.empty(), OptionalDouble.of(cm), OptionalInt.empty());
+        return new DayLog(date, OptionalDouble.empty(), OptionalDouble.of(cm), OptionalInt.empty(), Sleep.NOT_LOGGED);
     }
 
     static DayLog steps(LocalDate date, int count) {
-        return new DayLog(date, OptionalDouble.empty(), OptionalDouble.empty(), OptionalInt.of(count));
+        return new DayLog(date, OptionalDouble.empty(), OptionalDouble.empty(), OptionalInt.of(count), Sleep.NOT_LOGGED);
     }
 
     /** One weight a day from the first date, in order. */
@@ -135,8 +135,8 @@ class LogHistoryTest {
     void week() {
         LocalDate monday = LocalDate.of(2026, 11, 23);
         LogHistory history = new LogHistory(List.of(
-                new DayLog(monday, OptionalDouble.of(95), OptionalDouble.of(100), OptionalInt.of(8000)),
-                new DayLog(monday.plusDays(2), OptionalDouble.of(94), OptionalDouble.of(99.5), OptionalInt.of(7901)),
+                new DayLog(monday, OptionalDouble.of(95), OptionalDouble.of(100), OptionalInt.of(8000), Sleep.NOT_LOGGED),
+                new DayLog(monday.plusDays(2), OptionalDouble.of(94), OptionalDouble.of(99.5), OptionalInt.of(7901), Sleep.NOT_LOGGED),
                 weight(monday.plusDays(7), 50)));
 
         WeekLog week = history.week(monday);
@@ -157,5 +157,25 @@ class LogHistoryTest {
         assertThat(history.startWeight()).hasValue(95.0);
         assertThat(history.latestWeight()).hasValue(90.0);
         assertThat(history.weightCount()).isEqualTo(2);
+    }
+
+    private static DayLog sleep(LocalDate date, OptionalDouble hours, OptionalInt quality) {
+        return DayLog.emptyOn(date).withSleep(new Sleep(hours, quality));
+    }
+
+    @Test
+    @DisplayName("SLP-02c: a week's sleep averages each value over the days that have it; nights have hours or quality")
+    void weekSleep() {
+        LocalDate monday = LocalDate.of(2026, 11, 23);
+        LogHistory history = new LogHistory(List.of(
+                sleep(monday, OptionalDouble.of(7.5), OptionalInt.of(4)),
+                sleep(monday.plusDays(1), OptionalDouble.of(6.25), OptionalInt.empty()),
+                sleep(monday.plusDays(2), OptionalDouble.empty(), OptionalInt.of(3)),
+                weight(monday.plusDays(3), 95),
+                sleep(monday.plusDays(7), OptionalDouble.of(16), OptionalInt.of(1))));
+
+        assertThat(history.week(monday).sleep()).isEqualTo(new WeekSleep(OptionalDouble.of(6.9), OptionalDouble.of(3.5), 3));
+        assertThat(history.week(monday.minusWeeks(1)).sleep())
+                .isEqualTo(new WeekSleep(OptionalDouble.empty(), OptionalDouble.empty(), 0));
     }
 }

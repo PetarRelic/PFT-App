@@ -8,6 +8,9 @@ export interface DayLogRequest {
   weightKg?: number;
   waistCm?: number;
   steps?: number;
+  /** SLP-01a: hours slept the night before, and quality from 1 (very bad) to 5 (very good). */
+  sleepHours?: number;
+  sleepQuality?: number;
 }
 
 export interface DayLog extends DayLogRequest {
@@ -94,4 +97,8 @@ export interface WeekSummary {
   foodLoggedDays?: number;
   /** PROG-03e: days within 10% of the target. Missing in a week with no food logged. */
   daysWithinTarget?: number;
+  /** SLP-02c: averages over the days that have the value, and the days with either. */
+  sleepHoursAverage?: number;
+  sleepQualityAverage?: number;
+  sleepNights: number;
 }

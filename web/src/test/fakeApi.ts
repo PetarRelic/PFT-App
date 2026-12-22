@@ -72,6 +72,7 @@ export function fakeApi(overrides: Partial<PftApi> = {}): PftApi & Record<keyof 
     saveWorkout: vi.fn(async (id, request) => ({ ...request, id, late: false, deload: false })),
     getProgress: vi.fn(async () => progress()),
     saveDayLog: vi.fn(async (date, log) => ({ date, ...log })),
+    changeDayLog: vi.fn(async (date, change) => ({ date, ...change })),
     deleteDayLog: vi.fn(async () => undefined),
     getWeekSummary: vi.fn(async (weekStart) => weekSummary({ weekStart })),
     answerCheckIn: vi.fn(async () => {

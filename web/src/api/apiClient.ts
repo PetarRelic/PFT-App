@@ -41,7 +41,7 @@ import type {
   Weekday,
 } from './types';
 
-type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /** Everything the screens need from the API. Screens get it as a prop, so tests can pass a fake. */
 export interface PftApi {
@@ -77,6 +77,8 @@ export interface PftApi {
   saveWorkout(id: string, workout: WorkoutRequest): Promise<Workout>;
   getProgress(range?: ChartRange): Promise<Progress>;
   saveDayLog(date: string, log: DayLogRequest): Promise<DayLog>;
+  /** LOG-6: changes the values given and keeps the day's others. */
+  changeDayLog(date: string, change: DayLogRequest): Promise<DayLog>;
   deleteDayLog(date: string): Promise<void>;
   getWeekSummary(weekStart: string): Promise<WeekSummary>;
   answerCheckIn(weekStart: string, accept: boolean): Promise<CheckIn>;
@@ -243,6 +245,7 @@ export function createApiClient(fetcher: typeof fetch = fetch.bind(globalThis)):
     saveWorkout: (id, workout) => send('PUT', `/api/workouts/${id}`, workout),
     getProgress: (range) => send('GET', withQuery('/api/progress', { range })),
     saveDayLog: (date, log) => send('PUT', `/api/progress/days/${date}`, log),
+    changeDayLog: (date, change) => send('PATCH', `/api/progress/days/${date}`, change),
     deleteDayLog: (date) => send('DELETE', `/api/progress/days/${date}`),
     getWeekSummary: (weekStart) => send('GET', `/api/progress/weeks/${weekStart}`),
     answerCheckIn: (weekStart, accept) => send('PUT', '/api/progress/check-in', { weekStart, accept }),

@@ -44,6 +44,7 @@ export function weekSummary(overrides: Partial<WeekSummary> = {}): WeekSummary {
     stepDays: 5,
     waistCm: 99.5,
     waistChangeCm: -0.5,
+    sleepNights: 0,
     ...overrides,
   };
 }

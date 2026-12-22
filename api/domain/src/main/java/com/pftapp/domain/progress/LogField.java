@@ -1,10 +1,12 @@
 package com.pftapp.domain.progress;
 
-/** The values of a day's log and their allowed ranges, both ends included (PROG-01a, PROG-05a, LOG-2). */
+/** The values of a day's log and their allowed ranges, both ends included (PROG-01a, PROG-05a, LOG-2, SLP-01a). */
 public enum LogField {
     WEIGHT(35, 300),
     WAIST(40, 200),
-    STEPS(0, 100_000);
+    STEPS(0, 100_000),
+    SLEEP_HOURS(0, 16),
+    SLEEP_QUALITY(1, 5);
 
     private final double min;
     private final double max;

@@ -101,7 +101,7 @@ public class LogHistory {
         return logs.stream().filter(log -> log.date().equals(date)).findFirst();
     }
 
-    /** PROG-03b, PROG-03f, CHK-1, CHK-4: the week that starts on this Monday. */
+    /** PROG-03b, PROG-03f, CHK-1, CHK-4, SLP-02c: the week that starts on this Monday. */
     public WeekLog week(LocalDate monday) {
         List<DayLog> days = logs.stream().filter(between(monday, monday.plusDays(WINDOW_DAYS - 1))).toList();
         List<Integer> steps = days.stream().flatMapToInt(log -> log.steps().stream()).boxed().toList();
@@ -110,7 +110,7 @@ public class LogHistory {
                 ? OptionalInt.empty()
                 : OptionalInt.of(Math.toIntExact(Math.round(steps.stream().mapToInt(Integer::intValue).average().orElseThrow())));
         List<Double> weights = days.stream().flatMapToDouble(log -> log.weightKg().stream()).boxed().toList();
-        return new WeekLog(WeekWeights.of(weights), latestWaist, stepsAverage, steps.size());
+        return new WeekLog(WeekWeights.of(weights), latestWaist, stepsAverage, steps.size(), WeekSleep.of(days));
     }
 
     private Optional<DayLog> latestWeightLog() {

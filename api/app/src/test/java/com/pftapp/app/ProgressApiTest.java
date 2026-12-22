@@ -187,4 +187,58 @@ class ProgressApiTest extends ApiTest {
         assertThat(other.get("/api/progress").statusCode()).isEqualTo(409);
         assertThat(progress().getJSONArray("days").length()).isEqualTo(2);
     }
+
+    @Test
+    @DisplayName("SLP-01a, SLP-01b, SLP-01c: sleep is saved with the day, read back on the chart, and removed when left out")
+    void saveSleep() throws JSONException {
+        HttpResponse<String> saved = api.put("/api/progress/days/2026-12-01", "{\"sleepHours\":7.4,\"sleepQuality\":4}");
+
+        assertThat(saved.statusCode()).isEqualTo(200);
+        assertEquals("{\"date\":\"2026-12-01\",\"sleepHours\":7.5,\"sleepQuality\":4}", saved.body(), true);
+        assertEquals("{\"date\":\"2026-12-01\",\"sleepHours\":7.5,\"sleepQuality\":4}",
+                progress().getJSONArray("days").getJSONObject(0).toString(), true);
+        assertEquals("{\"date\":\"2026-12-01\",\"sleepQuality\":3}",
+                api.put("/api/progress/days/2026-12-01", "{\"sleepQuality\":3}").body(), true);
+    }
+
+    @Test
+    @DisplayName("SLP-01d: sleep outside the ranges gives LOG_INVALID with the field and its range")
+    void invalidSleep() throws JSONException {
+        HttpResponse<String> response = api.put("/api/progress/days/2026-12-01", "{\"sleepHours\":17,\"sleepQuality\":0}");
+
+        assertThat(response.statusCode()).isEqualTo(422);
+        assertEquals("""
+                {"code":"LOG_INVALID","errors":[
+                  {"rule":"OUT_OF_RANGE","field":"sleepHours","min":0,"max":16},
+                  {"rule":"OUT_OF_RANGE","field":"sleepQuality","min":1,"max":5}]}""", response.body(), false);
+    }
+
+    @Test
+    @DisplayName("LOG-6: PATCH changes the values sent and keeps the day's others")
+    void changeDay() throws JSONException {
+        api.put("/api/progress/days/2026-12-01", "{\"weightKg\":95,\"waistCm\":101,\"steps\":8123,\"sleepHours\":7}");
+
+        HttpResponse<String> changed = api.patch("/api/progress/days/2026-12-01", "{\"weightKg\":94.5}");
+
+        assertThat(changed.statusCode()).isEqualTo(200);
+        assertEquals("{\"date\":\"2026-12-01\",\"weightKg\":94.5,\"waistCm\":101.0,\"steps\":8123,\"sleepHours\":7.0}",
+                changed.body(), true);
+        assertThat(api.patch("/api/progress/days/2026-12-01", "{}").statusCode()).isEqualTo(422);
+    }
+
+    @Test
+    @DisplayName("SLP-02c: the week summary has the sleep averages and nights, and no averages without sleep")
+    void weekSleep() throws JSONException {
+        api.put("/api/progress/days/2026-11-23", "{\"sleepHours\":7.5,\"sleepQuality\":4}");
+        api.put("/api/progress/days/2026-11-24", "{\"sleepHours\":6.5}");
+        api.put("/api/progress/days/2026-11-16", "{\"steps\":8000}");
+
+        JSONObject week = new JSONObject(api.get("/api/progress/weeks/2026-11-23").body());
+        JSONObject weekBefore = new JSONObject(api.get("/api/progress/weeks/2026-11-16").body());
+
+        assertEquals("{\"sleepHoursAverage\":7.0,\"sleepQualityAverage\":4.0,\"sleepNights\":2}", week.toString(), false);
+        assertThat(weekBefore.getInt("sleepNights")).isZero();
+        assertThat(weekBefore.has("sleepHoursAverage")).isFalse();
+        assertThat(weekBefore.has("sleepQualityAverage")).isFalse();
+    }
 }

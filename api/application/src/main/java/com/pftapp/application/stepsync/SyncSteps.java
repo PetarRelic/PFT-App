@@ -31,14 +31,14 @@ public class SyncSteps {
         this.clock = clock;
     }
 
-    /** Replaces that day's steps and keeps its weight and waist (SYNC-05, SYNC-08). Without a date, the day is today. */
+    /** Replaces that day's steps and keeps its other values (SYNC-05, SYNC-08). Without a date, the day is today. */
     public DayLog sync(String key, Double reportedSteps, Optional<LocalDate> date) {
         StepSyncKey stored = findKey(key);
         Instant now = clock.instant();
         allowRequest(stored.keyHash(), now);
         LocalDate day = checkedDay(date.orElseGet(() -> LocalDate.now(clock)));
         int steps = checkedSteps(reportedSteps);
-        DayLog saved = withSteps(existingDay(stored.userId(), day), steps);
+        DayLog saved = existingDay(stored.userId(), day).withSteps(steps);
         logs.save(stored.userId(), saved);
         keys.markUsed(stored.keyHash(), now);
         return saved;
@@ -78,9 +78,5 @@ public class SyncSteps {
                 .filter(log -> log.date().equals(day))
                 .findFirst()
                 .orElseGet(() -> DayLog.emptyOn(day));
-    }
-
-    private static DayLog withSteps(DayLog day, int steps) {
-        return new DayLog(day.date(), day.weightKg(), day.waistCm(), OptionalInt.of(steps));
     }
 }

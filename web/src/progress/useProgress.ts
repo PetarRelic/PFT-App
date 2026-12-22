@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { ChartRange, Progress } from '../api/progressTypes';
 import type { ProgressApi } from './progressApi';
 
-/** Loads the progress for a range, and loads it again after a change. */
+/** Loads the progress for a range, and loads it again after a change; the version counts the changes. */
 export function useProgress(api: ProgressApi, range: ChartRange, refreshKey = 0) {
   const [progress, setProgress] = useState<Progress>();
   const [version, setVersion] = useState(0);
@@ -19,5 +19,5 @@ export function useProgress(api: ProgressApi, range: ChartRange, refreshKey = 0)
   }, [api, range, version, refreshKey]);
 
   const reload = useCallback(() => setVersion((current) => current + 1), []);
-  return { progress, reload };
+  return { progress, version, reload };
 }

@@ -4,13 +4,17 @@ import type { ChartDay, DayLog, DayLogRequest } from '../api/progressTypes';
 import { Button } from '../ui/Button';
 import { NumberField } from '../ui/fields';
 import { formatDate, parseDecimal, toInputText } from '../ui/numbers';
-import { errorsFrom, FIELDS, type LogErrors as Errors } from './logErrors';
+import { errorsFrom, type LogErrors as Errors } from './logErrors';
 import { daysBack } from './progressText';
+import { SleepQualityField } from './SleepQualityField';
 
 /** PROG-01b. */
 const DAYS_BACK = 30;
-type Field = (typeof FIELDS)[number];
-type Texts = Record<Field, string>;
+/** SLP-01a: 7.25 has two decimals. */
+const QUARTER_HOUR_DIGITS = 2;
+type Texts = Record<'weightKg' | 'waistCm' | 'steps' | 'sleepHours', string>;
+/** What the form holds: the typed texts and the chosen sleep quality. */
+type Entry = Texts & { sleepQuality?: number };
 
 interface LogFormProps {
   today: string;
@@ -23,20 +27,24 @@ interface LogFormProps {
   onCancel: () => void;
 }
 
-/** UI-2: one day's weight, waist and steps, for today or up to 30 days back (PROG-01, PROG-05a, LOG-1, LOG-2). */
+/** UI-2: one day's weight, waist, steps and sleep, for today or up to 30 days back (PROG-01, PROG-05a, LOG-1, LOG-2, SLP-01). */
 export function LogForm({ today, days, latestWeightKg, save, remove, onDone, onCancel }: LogFormProps) {
   const { t, i18n } = useTranslation();
   const dateId = useId();
   const [date, setDate] = useState(today);
-  const [texts, setTexts] = useState<Texts>(() => textsFor(today, days, latestWeightKg, i18n.language));
+  const [entry, setEntry] = useState<Entry>(() => entryFor(today, days, latestWeightKg, i18n.language));
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
   const existing = days.some((day) => day.date === date);
 
   function chooseDate(next: string) {
     setDate(next);
-    setTexts(textsFor(next, days, latestWeightKg, i18n.language));
+    setEntry(entryFor(next, days, latestWeightKg, i18n.language));
     setErrors({});
+  }
+
+  function change(values: Partial<Entry>) {
+    setEntry({ ...entry, ...values });
   }
 
   async function run(action: () => Promise<unknown>) {
@@ -53,7 +61,7 @@ export function LogForm({ today, days, latestWeightKg, save, remove, onDone, onC
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    const log = requestOf(texts);
+    const log = requestOf(entry);
     if (Object.keys(log).length === 0) {
       setErrors({ form: t('progress.form.nothing') });
       return;
@@ -81,16 +89,27 @@ export function LogForm({ today, days, latestWeightKg, save, remove, onDone, onC
           ))}
         </select>
       </div>
-      <NumberField label={t('progress.form.weight')} unit={t('common.kg')} value={texts.weightKg} onChange={(text) => setTexts({ ...texts, weightKg: text })} error={errors.weightKg} />
+      <NumberField label={t('progress.form.weight')} unit={t('common.kg')} value={entry.weightKg} onChange={(text) => change({ weightKg: text })} error={errors.weightKg} />
       <NumberField
         label={t('progress.form.waist')}
         hint={t('progress.form.waistHint')}
         unit={t('common.cm')}
-        value={texts.waistCm}
-        onChange={(text) => setTexts({ ...texts, waistCm: text })}
+        value={entry.waistCm}
+        onChange={(text) => change({ waistCm: text })}
         error={errors.waistCm}
       />
-      <NumberField label={t('progress.form.steps')} unit="" decimal={false} value={texts.steps} onChange={(text) => setTexts({ ...texts, steps: text })} error={errors.steps} />
+      <NumberField label={t('progress.form.steps')} unit="" decimal={false} value={entry.steps} onChange={(text) => change({ steps: text })} error={errors.steps} />
+      <NumberField
+        label={t('progress.sleep.hours')}
+        hint={t('progress.sleep.hoursHint')}
+        unit={t('common.hours')}
+        value={entry.sleepHours}
+        onChange={(text) => change({ sleepHours: text })}
+        error={errors.sleepHours}
+      />
+      <div className="rounded-card bg-surface px-5 py-4">
+        <SleepQualityField value={entry.sleepQuality} onChange={(sleepQuality) => change({ sleepQuality })} error={errors.sleepQuality} />
+      </div>
       {errors.form && (
         <p role="alert" className="text-sm font-medium text-link">
           {errors.form}
@@ -114,22 +133,27 @@ export function LogForm({ today, days, latestWeightKg, save, remove, onDone, onC
 }
 
 /** A logged day starts with its values; a new day starts with the latest weight (UI-2). */
-function textsFor(date: string, days: ChartDay[], latestWeightKg: number | undefined, language: string): Texts {
+function entryFor(date: string, days: ChartDay[], latestWeightKg: number | undefined, language: string): Entry {
   const day = days.find((logged) => logged.date === date);
   return {
     weightKg: toInputText(day ? day.weightKg : latestWeightKg, language),
     waistCm: toInputText(day?.waistCm, language),
     steps: day?.steps === undefined ? '' : String(day.steps),
+    sleepHours: toInputText(day?.sleepHours, language, QUARTER_HOUR_DIGITS),
+    sleepQuality: day?.sleepQuality,
   };
 }
 
-function requestOf(texts: Texts): DayLogRequest {
+function requestOf(entry: Entry): DayLogRequest {
   const request: DayLogRequest = {};
-  const weightKg = parseDecimal(texts.weightKg);
-  const waistCm = parseDecimal(texts.waistCm);
-  const steps = parseDecimal(texts.steps);
+  const weightKg = parseDecimal(entry.weightKg);
+  const waistCm = parseDecimal(entry.waistCm);
+  const steps = parseDecimal(entry.steps);
+  const sleepHours = parseDecimal(entry.sleepHours);
   if (weightKg !== undefined) request.weightKg = weightKg;
   if (waistCm !== undefined) request.waistCm = waistCm;
   if (steps !== undefined) request.steps = Math.round(steps);
+  if (sleepHours !== undefined) request.sleepHours = sleepHours;
+  if (entry.sleepQuality !== undefined) request.sleepQuality = entry.sleepQuality;
   return request;
 }

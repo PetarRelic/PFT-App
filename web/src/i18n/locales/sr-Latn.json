@@ -23,6 +23,7 @@
     "loading": "Učitavam",
     "kg": "kg",
     "cm": "cm",
+    "hours": "h",
     "kcal": "kcal",
     "min": "min",
     "g": "g",
@@ -244,10 +245,14 @@
       "pick": "Izaberi",
       "pickLabel": "Izaberi: {{meal}}"
     },
+    "sleep": {
+      "title": "San prošle noći",
+      "saved": "San je sačuvan"
+    },
     "weight": {
       "label": "Jutarnja težina",
       "saved": "Sačuvano",
-      "more": "Koraci i struk",
+      "more": "Koraci, struk i san",
       "entry": "Brz upis težine"
     },
     "failed": "Učitavanje nije uspelo.",
@@ -490,6 +495,20 @@
       "needWeighIns": "Potrebno više merenja",
       "notLogged": "Još nije upisano"
     },
+    "sleep": {
+      "hours": "Sati sna",
+      "hoursHint": "7,5 je 7 h 30 min",
+      "quality": "Kvalitet sna",
+      "veryBad": "Veoma loš",
+      "veryGood": "Veoma dobar",
+      "qualities": {
+        "1": "1, veoma loš",
+        "2": "2, loš",
+        "3": "3, osrednji",
+        "4": "4, dobar",
+        "5": "5, veoma dobar"
+      }
+    },
     "waistCard": {
       "title": "Izmeri struk ove nedelje",
       "howTo": "Ujutru pre jela izmeri obim stomaka u visini pupka, opušteno, sa trakom vodoravno.",
@@ -567,6 +586,11 @@
       "steps": "Koraci",
       "stepsValue": "{{steps}} dnevno ({{days}} dana)",
       "noSteps": "Nije upisano",
+      "sleep": "San",
+      "sleepHours": "{{hours}} h po noći",
+      "sleepQuality": "kvalitet {{quality}}",
+      "sleepNights": "({{nights}} od 7 noći)",
+      "noSleep": "Nije upisano",
       "waist": "Struk",
       "topSets": "Najbolje serije",
       "trend": {
@@ -722,7 +746,7 @@
     "intro": "PFT je mala aplikacija napravljena za njenog vlasnika i nekoliko prijatelja. Ova stranica jednostavnim rečima kaže šta aplikacija čuva o tebi i šta možeš s tim da uradiš.",
     "stored": {
       "title": "Šta čuvamo",
-      "body": "Tvoj imejl i lozinku (lozinku samo kao šifrovani heš koji niko ne može da pročita), tvoje odgovore iz upitnika (pol, datum rođenja, visina, težina, aktivnost, cilj, dani treninga, izbor hrane, alergije, zdravstvena stanja i prihvaćeno odricanje od odgovornosti), tvoje ciljeve, treninge i serije, sopstvene vežbe, dnevnu težinu, struk i korake, odgovore na nedeljne provere, unose hrane, sopstvene obroke, skenirane ili dodate namirnice i šablone dana."
+      "body": "Tvoj imejl i lozinku (lozinku samo kao šifrovani heš koji niko ne može da pročita), tvoje odgovore iz upitnika (pol, datum rođenja, visina, težina, aktivnost, cilj, dani treninga, izbor hrane, alergije, zdravstvena stanja i prihvaćeno odricanje od odgovornosti), tvoje ciljeve, treninge i serije, sopstvene vežbe, dnevnu težinu, struk, korake i san, odgovore na nedeljne provere, unose hrane, sopstvene obroke, skenirane ili dodate namirnice i šablone dana."
     },
     "why": {
       "title": "Zašto",

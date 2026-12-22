@@ -23,6 +23,7 @@
     "loading": "Loading",
     "kg": "kg",
     "cm": "cm",
+    "hours": "h",
     "kcal": "kcal",
     "min": "min",
     "g": "g",
@@ -244,10 +245,14 @@
       "pick": "Pick",
       "pickLabel": "Pick {{meal}}"
     },
+    "sleep": {
+      "title": "Last night's sleep",
+      "saved": "Sleep saved"
+    },
     "weight": {
       "label": "Morning weight",
       "saved": "Saved",
-      "more": "Steps and waist",
+      "more": "Steps, waist and sleep",
       "entry": "Quick weight entry"
     },
     "failed": "Couldn't load this.",
@@ -490,6 +495,20 @@
       "needWeighIns": "Need more weigh-ins",
       "notLogged": "Not logged yet"
     },
+    "sleep": {
+      "hours": "Hours slept",
+      "hoursHint": "7.5 is 7 h 30 min",
+      "quality": "Sleep quality",
+      "veryBad": "Very bad",
+      "veryGood": "Very good",
+      "qualities": {
+        "1": "1, very bad",
+        "2": "2, bad",
+        "3": "3, okay",
+        "4": "4, good",
+        "5": "5, very good"
+      }
+    },
     "waistCard": {
       "title": "Measure your waist this week",
       "howTo": "In the morning before eating, measure around your belly at the navel, relaxed, tape level.",
@@ -567,6 +586,11 @@
       "steps": "Steps",
       "stepsValue": "{{steps}} a day ({{days}} days)",
       "noSteps": "Not logged",
+      "sleep": "Sleep",
+      "sleepHours": "{{hours}} h a night",
+      "sleepQuality": "quality {{quality}}",
+      "sleepNights": "({{nights}} of 7 nights)",
+      "noSleep": "Not logged",
       "waist": "Waist",
       "topSets": "Top sets",
       "trend": {
@@ -722,7 +746,7 @@
     "intro": "PFT is a small app made for its owner and a few friends. This page says, in plain words, what it keeps about you and what you can do about it.",
     "stored": {
       "title": "What we store",
-      "body": "Your email and password (the password only as a scrambled hash nobody can read back), your onboarding answers (sex, birth date, height, weight, activity, goal, training days, food choices, allergies, health conditions and the disclaimer you accepted), your targets, workouts and sets, own exercises, daily weight, waist and steps, check-in answers, food entries, your own meals, foods you scanned or added and day templates."
+      "body": "Your email and password (the password only as a scrambled hash nobody can read back), your onboarding answers (sex, birth date, height, weight, activity, goal, training days, food choices, allergies, health conditions and the disclaimer you accepted), your targets, workouts and sets, own exercises, daily weight, waist, steps and sleep, check-in answers, food entries, your own meals, foods you scanned or added and day templates."
     },
     "why": {
       "title": "Why",

@@ -37,6 +37,12 @@ describe('PrivacyPage', () => {
     expect(screen.getByText(/deletes it within 30 days/)).toBeInTheDocument();
   });
 
+  it('PRIV-02f: names sleep among the things stored', async () => {
+    await renderWithI18n(<PrivacyPage />);
+
+    expect(screen.getByText(/daily weight, waist, steps and sleep/)).toBeInTheDocument();
+  });
+
   it('SRC-1: links to the sources and licences page', async () => {
     await renderWithI18n(<PrivacyPage />);
 

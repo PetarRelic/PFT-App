@@ -73,7 +73,8 @@ public class ShowWeek {
                 week.latestWaistCm(),
                 difference(week.latestWaistCm(), weekBefore.latestWaistCm()),
                 foodLog.daysLogged(userId, monday, monday.plusDays(6)),
-                foodLog.daysOnTarget(userId, monday, monday.plusDays(6)));
+                foodLog.daysOnTarget(userId, monday, monday.plusDays(6)),
+                week.sleep());
     }
 
     /** PROG-03a: a Monday from the first week with an entry up to the last finished week. */

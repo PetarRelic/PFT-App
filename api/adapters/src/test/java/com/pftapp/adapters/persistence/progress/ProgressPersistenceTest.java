@@ -7,6 +7,7 @@ import com.pftapp.application.progress.PlanChange;
 import com.pftapp.application.progress.PlanChangeKind;
 import com.pftapp.domain.account.EmailAddress;
 import com.pftapp.domain.progress.DayLog;
+import com.pftapp.domain.progress.Sleep;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -39,9 +40,10 @@ class ProgressPersistenceTest {
     @DisplayName("LOG-1, DAT-6: a day is saved, replaced with values left out removed, read oldest first and deleted")
     void dailyLogs() {
         JdbcDailyLogs logs = new JdbcDailyLogs(jdbc);
-        DayLog full = new DayLog(DAY, OptionalDouble.of(94.5), OptionalDouble.of(99.5), OptionalInt.of(8123));
-        DayLog weightOnly = new DayLog(DAY, OptionalDouble.of(94.4), OptionalDouble.empty(), OptionalInt.empty());
-        DayLog earlier = new DayLog(DAY.minusDays(1), OptionalDouble.empty(), OptionalDouble.empty(), OptionalInt.of(0));
+        DayLog full = new DayLog(DAY, OptionalDouble.of(94.5), OptionalDouble.of(99.5), OptionalInt.of(8123),
+                Sleep.of(7.25, 4));
+        DayLog weightOnly = new DayLog(DAY, OptionalDouble.of(94.4), OptionalDouble.empty(), OptionalInt.empty(), Sleep.NOT_LOGGED);
+        DayLog earlier = new DayLog(DAY.minusDays(1), OptionalDouble.empty(), OptionalDouble.empty(), OptionalInt.of(0), Sleep.NOT_LOGGED);
 
         logs.save(user, full);
         assertThat(logs.all(user)).containsExactly(full);
@@ -56,7 +58,8 @@ class ProgressPersistenceTest {
     @Test
     @DisplayName("LOG-5: logs and plan changes go with the account (DAT-2)")
     void deletedWithAccount() {
-        new JdbcDailyLogs(jdbc).save(user, new DayLog(DAY, OptionalDouble.of(90), OptionalDouble.empty(), OptionalInt.empty()));
+        new JdbcDailyLogs(jdbc).save(user, new DayLog(DAY, OptionalDouble.of(90), OptionalDouble.empty(),
+                OptionalInt.empty(), Sleep.NOT_LOGGED));
         new JdbcPlanChanges(jdbc).save(user, new PlanChange(DAY, PlanChangeKind.SUGGESTION, -100, 0, OptionalDouble.empty(), true,
                 ANSWERED));
 
@@ -79,5 +82,18 @@ class ProgressPersistenceTest {
         changes.save(user, weight);
 
         assertThat(changes.all(user)).containsExactly(weight, steps);
+    }
+
+    @Test
+    @DisplayName("DAT-14, SLP-01b: a day can hold only sleep, and only one of its two values")
+    void onlySleep() {
+        JdbcDailyLogs logs = new JdbcDailyLogs(jdbc);
+        DayLog hoursOnly = DayLog.emptyOn(DAY.minusDays(1)).withSleep(new Sleep(OptionalDouble.of(6.75), OptionalInt.empty()));
+        DayLog qualityOnly = DayLog.emptyOn(DAY).withSleep(new Sleep(OptionalDouble.empty(), OptionalInt.of(2)));
+
+        logs.save(user, hoursOnly);
+        logs.save(user, qualityOnly);
+
+        assertThat(logs.all(user)).containsExactly(hoursOnly, qualityOnly);
     }
 }

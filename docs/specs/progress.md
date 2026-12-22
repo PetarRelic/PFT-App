@@ -39,7 +39,7 @@ As in milestone 4, the rules spec wins, and the product spec stories are updated
 
 **LOG Daily log mechanics and steps.**
 
-- **LOG-1** Weight, waist and steps for one day are one entry. Each value is optional, but an entry needs at least one of them. Saving a day only changes the values I send; clearing a value removes it. **\[ASSUMPTION\]**
+- **LOG-1** Weight, waist and steps for one day are one entry. Each value is optional, but an entry needs at least one of them. Saving a day only changes the values I send; clearing a value removes it. **\[ASSUMPTION\]** Sleep joined the entry in milestone 14 ([sleep-log.md](sleep-log.md)).
 - **LOG-2** Steps are a whole number from 0 to 100,000 for the day. Today shows the step target next to them: 8,000 (EXP-6), plus any step increase from ADJ-4. **\[ASSUMPTION: steps were moved here from milestone 4\]**
 - **LOG-3** The weight from onboarding counts as the first weight entry, on the plan date. Accounts made before milestone 5 get that entry from their saved profile when the database is migrated. **\[ASSUMPTION\]**
 - **LOG-4** Logging a weight does not change the calorie target by itself. The target changes only through the weekly check-in (CHK) or by editing the weight in Profile. Editing the weight in Profile also saves it as today's weight entry. **\[ASSUMPTION\]**

@@ -227,7 +227,7 @@ paths:
       operationId: syncSteps
       summary: A phone sends one day's steps with a step sync key (SYNC-05 to SYNC-11)
       description: >
-        Replaces that day's steps and keeps its weight and waist (SYNC-08). Without date, the day is today in
+        Replaces that day's steps and keeps its other values (SYNC-08). Without date, the day is today in
         Serbian time (SYNC-06). Sends no CORS headers. At most 30 requests per key per hour (SYNC-11).
       tags: [stepSync]
       requestBody:
@@ -799,10 +799,37 @@ paths:
           format: date
     put:
       operationId: saveDayLog
-      summary: Creates or replaces one day's weight, waist and steps (PROG-01, PROG-05a, LOG-1, LOG-2)
+      summary: Creates or replaces one day's weight, waist, steps and sleep (PROG-01, PROG-05a, LOG-1, LOG-2, SLP-01)
       description: >
-        Values left out are removed from the day (LOG-1). Weight and waist are rounded to 0.1. A saved weight may move
-        the profile weight and targets (CHK-7).
+        Values left out are removed from the day (LOG-1). Weight and waist are rounded to 0.1, hours slept to 0.25
+        (SLP-01c). A saved weight may move the profile weight and targets (CHK-7).
+      tags: [progress]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DayLogRequest"
+      responses:
+        "200":
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DayLog"
+        "400":
+          $ref: "#/components/responses/InvalidInput"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/StepMissing"
+        "422":
+          $ref: "#/components/responses/LogInvalid"
+    patch:
+      operationId: changeDayLog
+      summary: Changes the values sent and keeps the day's others (LOG-6)
+      description: >
+        Creates the day when it has no entry. The same rules and rounding as saveDayLog. Returns the whole day.
       tags: [progress]
       requestBody:
         required: true
@@ -1579,7 +1606,7 @@ components:
     LogInvalid:
       description: >
         The day's values break a rule. code LOG_INVALID. Each error has the rule: OUT_OF_RANGE with field weightKg,
-        waistCm or steps and min and max (PROG-01d), DATE_OUT_OF_RANGE with field date (PROG-01b), or NOTHING_TO_SAVE (LOG-1).
+        waistCm, steps, sleepHours or sleepQuality and min and max (PROG-01d, SLP-01d), DATE_OUT_OF_RANGE with field date (PROG-01b), or NOTHING_TO_SAVE (LOG-1).
       content:
         application/problem+json:
           schema:
@@ -2281,6 +2308,16 @@ components:
           type: integer
           minimum: 0
           maximum: 100000
+        sleepHours:
+          type: number
+          description: Hours slept the night before this day, kept to the nearest 0.25 (SLP-01).
+          minimum: 0
+          maximum: 16
+        sleepQuality:
+          type: integer
+          description: From 1 (very bad) to 5 (very good).
+          minimum: 1
+          maximum: 5
     DayLog:
       allOf:
         - $ref: "#/components/schemas/DayLogRequest"
@@ -2434,7 +2471,7 @@ components:
           enum: [UP, SAME, DOWN, NEW]
     WeekSummary:
       type: object
-      required: [weekStart, weighIns, followPlan, sessionsDone, sessionsPlanned, ownWorkouts, topSets, stepDays]
+      required: [weekStart, weighIns, followPlan, sessionsDone, sessionsPlanned, ownWorkouts, topSets, stepDays, sleepNights]
       properties:
         weekStart:
           type: string
@@ -2476,6 +2513,15 @@ components:
           description: >
             PROG-03e. Days whose eaten kcal were within 10% of that day's target, either way. Missing when no day of
             the week was food logged.
+        sleepHoursAverage:
+          type: number
+          description: SLP-02c. Over the days with hours, to 0.1. Missing without any.
+        sleepQualityAverage:
+          type: number
+          description: SLP-02c. Over the days with a quality, to 0.1. Missing without any.
+        sleepNights:
+          type: integer
+          description: Days with hours slept or a quality.
     MealType:
       type: string
       enum: [BREAKFAST, LUNCH, DINNER, SNACK]

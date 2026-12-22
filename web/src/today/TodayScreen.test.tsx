@@ -1,4 +1,4 @@
-import { act, screen, within } from '@testing-library/react';
+import { act, cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { entry, mealDay } from '../meals/mealsFixtures';
 import { checkIn, progress } from '../progress/progressFixtures';
@@ -131,16 +131,17 @@ describe('TodayScreen', () => {
     await userEvent.type(await screen.findByLabelText('Morning weight'), '94.6');
     await userEvent.click(within(screen.getByRole('form', { name: 'Quick weight entry' })).getByRole('button', { name: 'Save' }));
 
-    expect(progressApi.saveDayLog).toHaveBeenCalledWith('2026-12-01', { weightKg: 94.6 });
+    expect(progressApi.changeDayLog).toHaveBeenCalledWith('2026-12-01', { weightKg: 94.6 });
     await vi.waitFor(() => expect(progressApi.getProgress).toHaveBeenCalledTimes(2));
   });
 
-  it('HOME-01f: Steps and waist opens the full log form', async () => {
+  it('HOME-01f, SLP-02b: Steps, waist and sleep opens the full log form', async () => {
     setUp();
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Steps and waist' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Steps, waist and sleep' }));
 
     expect(screen.getByLabelText('Steps')).toBeInTheDocument();
+    expect(screen.getByLabelText('Hours slept')).toBeInTheDocument();
   });
 
   it('HOME-01g, PROG-04a: shows the check-in suggestion on Today', async () => {
@@ -162,6 +163,44 @@ describe('TodayScreen', () => {
     setUp({ progressApi: fakeApi({ getProgress: vi.fn(async () => progress({ waistDue: true })) }) });
 
     expect(await screen.findByRole('region', { name: 'Measure your waist this week' })).toBeInTheDocument();
+  });
+
+  describe('SLP-02a: sleep card', () => {
+    const card = () => screen.queryByRole('form', { name: "Last night's sleep" });
+
+    it('shows in the morning, just above the weight', async () => {
+      setUp();
+
+      const weight = await screen.findByRole('form', { name: 'Quick weight entry' });
+      expect(follows(card() as HTMLElement, weight)).toBe(true);
+    });
+
+    it('is not there after noon or offline', async () => {
+      setUp({ now: () => new Date('2026-12-01T11:00:00Z') });
+      await screen.findByLabelText('Morning weight');
+      expect(card()).not.toBeInTheDocument();
+      cleanup();
+
+      setUp({ readOnly: true });
+      await screen.findByLabelText('Morning weight');
+      expect(card()).not.toBeInTheDocument();
+    });
+
+    it('says it was saved and goes away', async () => {
+      const getProgress = vi
+        .fn()
+        .mockResolvedValueOnce(progress({ days: [] }))
+        .mockResolvedValue(progress({ days: [{ date: '2026-12-01', sleepHours: 7 }] }));
+      const progressApi = fakeApi({ getProgress });
+      setUp({ progressApi });
+
+      await userEvent.type(await screen.findByLabelText('Hours slept'), '7');
+      await userEvent.click(within(card() as HTMLElement).getByRole('button', { name: 'Save' }));
+
+      expect(await screen.findByText('Sleep saved')).toBeInTheDocument();
+      await vi.waitFor(() => expect(card()).not.toBeInTheDocument());
+      expect(progressApi.changeDayLog).toHaveBeenCalledWith('2026-12-01', { sleepHours: 7 });
+    });
   });
 
   describe('Dinner suggestion card', () => {
