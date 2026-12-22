@@ -267,4 +267,22 @@ class AnthropicMealTextInterpreterTest {
     void settingsHideKey() {
         assertThat(new AnthropicSettings("secret", URI.create("http://x"), "m", "low", 1, 1).toString()).doesNotContain("secret");
     }
+
+    @Test
+    @DisplayName("AIL-8: a connection the service closed since the last meal does not fail the next one")
+    void closedIdleConnection() throws Exception {
+        try (ClosingServer closing = new ClosingServer("""
+                {"id":"msg_1","type":"message","role":"assistant","model":"claude-haiku-5-5","stop_reason":"end_turn",
+                 "stop_sequence":null,"content":[{"type":"text","text":"{\\"foods\\":[]}"}],
+                 "usage":{"input_tokens":1,"output_tokens":1}}""")) {
+            AnthropicMealTextInterpreter claude = new AnthropicMealTextInterpreter(new AnthropicSettings("test-key",
+                    closing.url(), "claude-haiku-5-5", "low", 0.10, 0.50));
+            MealQuestion question = new MealQuestion(new MealText("2 jaja"), AppLanguage.SR, List.of());
+
+            claude.interpret(question, LIMIT);
+            Thread.sleep(ClosingServer.CLOSES_AFTER.multipliedBy(5));
+
+            assertThat(claude.interpret(question, LIMIT).foods()).isEmpty();
+        }
+    }
 }

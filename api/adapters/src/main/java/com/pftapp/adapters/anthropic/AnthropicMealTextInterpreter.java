@@ -48,12 +48,17 @@ public class AnthropicMealTextInterpreter implements MealTextInterpreter {
         this.client = settings.hasKey() ? client(settings) : null;
     }
 
-    /** The use case decides about retries (AIL-13), so the SDK makes none. */
+    /**
+     * The use case decides about retries (AIL-13), so the SDK makes none. Meals are minutes or hours apart, so no idle
+     * connection is kept: the service may have closed it since, and the next meal would fail.
+     */
     private static AnthropicClient client(AnthropicSettings settings) {
         return AnthropicOkHttpClient.builder()
                 .apiKey(settings.apiKey().strip())
                 .baseUrl(settings.baseUrl().toString())
                 .maxRetries(0)
+                .maxIdleConnections(0)
+                .keepAliveDuration(Duration.ofSeconds(1))
                 .build();
     }
 

@@ -47,6 +47,8 @@ test('E2E-28: a meal in words becomes a draft, is edited, confirmed, counted tod
   await draft.getByRole('button', { name: 'Confirm' }).click();
 
   await expect(draft.getByText('Logged to breakfast.')).toBeVisible();
+  // The day reloads behind the sheet and its rows fade in; axe would report the half-faded colours.
+  await expect(page.locator('ul[aria-label="In this meal"]').getByText('Jaja')).toBeVisible();
   await expectNoViolations(page, 'meal logged');
   await draft.getByLabel('Name').fill('Jaja i hleb');
   await draft.getByRole('button', { name: 'Save as my meal' }).click();
