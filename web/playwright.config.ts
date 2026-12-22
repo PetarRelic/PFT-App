@@ -7,6 +7,8 @@ import { defineConfig, devices } from '@playwright/test';
 const API_JAR = '../api/app/target/pft-api.jar';
 /** E2E-22: the API asks this stub instead of Open Food Facts (BAR-3). */
 const OFF_STUB_PORT = 8090;
+/** E2E-28: the API asks this stub instead of Anthropic, with a key that is not one. */
+const ANTHROPIC_STUB_PORT = 8091;
 const SPEED = '**/speed.e2e.ts';
 
 export default defineConfig({
@@ -41,11 +43,22 @@ export default defineConfig({
       env: { OFF_STUB_PORT: String(OFF_STUB_PORT) },
     },
     {
+      command: 'node e2e/support/anthropicStub.mjs',
+      url: `http://localhost:${ANTHROPIC_STUB_PORT}/health`,
+      reuseExistingServer: !process.env.CI,
+      env: { ANTHROPIC_STUB_PORT: String(ANTHROPIC_STUB_PORT) },
+    },
+    {
       command: `java -jar ${API_JAR}`,
       url: 'http://localhost:8080/api/health',
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
-      env: { WEB_ALLOWED_ORIGINS: 'http://localhost:4173', OFF_BASE_URL: `http://localhost:${OFF_STUB_PORT}` },
+      env: {
+        WEB_ALLOWED_ORIGINS: 'http://localhost:4173',
+        OFF_BASE_URL: `http://localhost:${OFF_STUB_PORT}`,
+        PFT_ANTHROPIC_BASE_URL: `http://localhost:${ANTHROPIC_STUB_PORT}`,
+        ANTHROPIC_API_KEY: 'e2e-no-real-key',
+      },
     },
     {
       command: 'npm run build && npm run preview -- --port 4173 --strictPort',

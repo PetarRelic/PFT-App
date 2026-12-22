@@ -14,16 +14,20 @@ export const MY_FOOD_GROUPS: readonly MyFoodGroup[] = [
 
 type SaveProblem = 'check' | 'taken' | 'limit' | 'failed' | 'offline';
 
-interface MyFoodFormProps {
+interface MyFoodFormProps<Saved> {
   initial: MyFoodDraft;
-  save: (request: MyFoodRequest) => Promise<MyFood>;
-  onSaved: (food: MyFood) => void;
+  save: (request: MyFoodRequest) => Promise<Saved>;
+  onSaved: (food: Saved) => void;
   /** SCN-5: after a scan, the empty values are marked as not found on the label. */
   markNotFound?: boolean;
+  /** The save button's text; Save to my foods when missing. */
+  saveLabel?: string;
+  /** AIL-3: an AI estimate has no serving. */
+  withServing?: boolean;
 }
 
 /** UI-13 Check step, UI-15, SCN-5: the my food form, pre-filled from a scan or empty, with the UFD-2 rules and the UFD-2a energy check. */
-export function MyFoodForm({ initial, save, onSaved, markNotFound = false }: MyFoodFormProps) {
+export function MyFoodForm<Saved = MyFood>({ initial, save, onSaved, markNotFound = false, saveLabel, withServing = true }: MyFoodFormProps<Saved>) {
   const { t } = useTranslation();
   const [draft, setDraft] = useState(initial);
   const [submitted, setSubmitted] = useState(false);
@@ -79,7 +83,9 @@ export function MyFoodForm({ initial, save, onSaved, markNotFound = false }: MyF
           ))}
         </div>
       </fieldset>
-      <TextInput label={t('scan.form.serving')} hint={t('scan.form.servingHint')} value={draft.servingText} inputMode="decimal" onChange={(servingText) => setDraft({ ...draft, servingText })} error={errorOf('servingG')} />
+      {withServing && (
+        <TextInput label={t('scan.form.serving')} hint={t('scan.form.servingHint')} value={draft.servingText} inputMode="decimal" onChange={(servingText) => setDraft({ ...draft, servingText })} error={errorOf('servingG')} />
+      )}
       <GroupSelect value={draft.group} onChange={(group) => setDraft({ ...draft, group })} />
       <CheckboxList
         legend={t('scan.form.allergens')}
@@ -95,7 +101,7 @@ export function MyFoodForm({ initial, save, onSaved, markNotFound = false }: MyF
         </p>
       )}
       <Button type="submit" disabled={busy}>
-        {t('scan.form.save')}
+        {saveLabel ?? t('scan.form.save')}
       </Button>
       {draft.source === 'OFF' && <p className="text-xs text-muted">{t('scan.form.offCredit')}</p>}
     </form>

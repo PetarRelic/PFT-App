@@ -4,6 +4,10 @@ import com.pftapp.application.account.DeleteAccount;
 import com.pftapp.application.account.GetAccount;
 import com.pftapp.application.account.LogIn;
 import com.pftapp.application.account.SignUp;
+import com.pftapp.application.foodlog.AiRequestReport;
+import com.pftapp.application.foodlog.ConfirmDraft;
+import com.pftapp.application.foodlog.DraftMealFromText;
+import com.pftapp.application.foodlog.EstimateFoods;
 import com.pftapp.application.gym.FollowPlan;
 import com.pftapp.application.gym.GetWorkouts;
 import com.pftapp.application.gym.GymData;
@@ -48,6 +52,8 @@ import com.pftapp.domain.food.TopUpList;
 import com.pftapp.domain.gym.ExerciseCatalogue;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 
 /** All use cases wired to in-memory adapters, as the Spring wiring does with real ones. */
 public class TestApplication {
@@ -68,7 +74,8 @@ public class TestApplication {
     public final RefreshSession refresh = new RefreshSession(refreshTokens, sessions, clock);
     public final LogOut logOut = new LogOut(refreshTokens);
     public final DeleteAccount deleteAccount = new DeleteAccount(accounts, refreshTokens);
-    public final GetAccount getAccount = new GetAccount(accounts, answers, clock);
+    public final InMemoryEntitlements entitlements = new InMemoryEntitlements();
+    public final GetAccount getAccount = new GetAccount(accounts, answers, entitlements, clock);
     public final InMemoryDailyLogs dailyLogs = new InMemoryDailyLogs();
     public final InMemoryPlanChanges planChanges = new InMemoryPlanChanges();
     public final RecordWeight recordWeight = new RecordWeight(dailyLogs);
@@ -124,8 +131,17 @@ public class TestApplication {
     public final LookUpBarcode lookUpBarcode = new LookUpBarcode(accounts, myFoodStore, productCache, productSource, clock);
     public final ParseLabel parseLabel = new ParseLabel();
 
+    public final FakeMealTextInterpreter interpreter = new FakeMealTextInterpreter();
+    public final InMemoryDraftCache draftCache = new InMemoryDraftCache();
+    public final InMemoryAiDailyUsage aiDailyUsage = new InMemoryAiDailyUsage();
+    public final List<AiRequestReport> aiRequests = new ArrayList<>();
+    public final DraftMealFromText draftMealFromText = new DraftMealFromText(entitlements, mealData, userFoods, myFoodStore,
+            draftCache, aiDailyUsage, new EstimateFoods(interpreter, clock), aiRequests::add, clock);
+    public final ConfirmDraft confirmDraft = new ConfirmDraft(mealData, myFoods, logFood, draftCache, interpreter,
+            Runnable::run, clock);
+
     public final ExportUserData exportUserData = new ExportUserData(
             new UserDataSources(accounts, answers, schedules, ownExercises, workouts, dailyLogs, planChanges, foodEntries,
-                    myMealStore, mealTemplateStore, stepSyncKeys, myFoodStore),
+                    myMealStore, mealTemplateStore, stepSyncKeys, myFoodStore, entitlements),
             showTargets, userFoods, clock);
 }

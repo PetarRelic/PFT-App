@@ -29,6 +29,8 @@ interface HomeProps {
   workoutStore: LocalWorkoutStore;
   onLogOut: () => void;
   onDeleted: () => void;
+  /** AIL-7: the account has AI food logging. */
+  canDescribeMeals?: boolean;
   /** PWA-5: set while the app runs offline from the copy of Today on this phone. */
   offline?: OfflineCopy;
 }
@@ -39,7 +41,7 @@ interface OfflineCopy {
 }
 
 /** The signed-in app: Today, Plan, Meals, Progress and Profile, and the Workout screen over them while a workout is open. */
-export function Home({ api, email, disclaimerVersion, workoutStore, onLogOut, onDeleted, offline }: HomeProps) {
+export function Home({ api, email, disclaimerVersion, workoutStore, onLogOut, onDeleted, canDescribeMeals = false, offline }: HomeProps) {
   const { i18n } = useTranslation();
   const [tab, setTab] = useState<Tab>('today');
   const [mealSlot, setMealSlot] = useState<MealType>();
@@ -122,7 +124,14 @@ export function Home({ api, email, disclaimerVersion, workoutStore, onLogOut, on
         )}
         {tab === 'plan' && <PlanScreen loadWeek={loadWeek} moveTrainingDays={api.moveTrainingDays} today={belgradeToday()} {...workoutActions} />}
         {tab === 'meals' && (
-          <MealsScreen api={api} today={belgradeToday()} initialSlot={mealSlot} openDinner={dinnerFromToday} onDinnerBack={() => openTab('today')} />
+          <MealsScreen
+            api={api}
+            today={belgradeToday()}
+            initialSlot={mealSlot}
+            openDinner={dinnerFromToday}
+            onDinnerBack={() => openTab('today')}
+            canDescribeMeals={canDescribeMeals}
+          />
         )}
         {tab === 'progress' && <ProgressScreen api={api} />}
         {tab === 'profile' && <ProfileScreen api={api} email={email} disclaimerVersion={disclaimerVersion} onLogOut={onLogOut} onDeleted={onDeleted} />}

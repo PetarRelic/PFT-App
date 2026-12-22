@@ -1,5 +1,6 @@
 package com.pftapp.application.privacy;
 
+import com.pftapp.application.account.Entitlements;
 import com.pftapp.application.account.UserAccounts;
 import com.pftapp.application.gym.OwnExerciseStore;
 import com.pftapp.application.gym.TrainingScheduleStore;
@@ -26,5 +27,6 @@ public record UserDataSources(
         MyMealStore myMeals,
         MealTemplateStore mealTemplates,
         StepSyncKeys stepSyncKeys,
-        MyFoodStore myFoods) {
+        MyFoodStore myFoods,
+        Entitlements entitlements) {
 }

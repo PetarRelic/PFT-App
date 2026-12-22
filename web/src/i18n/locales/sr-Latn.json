@@ -717,7 +717,7 @@
   },
   "privacy": {
     "title": "Privatnost",
-    "updated": "Poslednja izmena 12. decembra 2026.",
+    "updated": "Poslednja izmena 22. decembra 2026.",
     "back": "Nazad u aplikaciju",
     "intro": "PFT je mala aplikacija napravljena za njenog vlasnika i nekoliko prijatelja. Ova stranica jednostavnim rečima kaže šta aplikacija čuva o tebi i šta možeš s tim da uradiš.",
     "stored": {
@@ -726,7 +726,7 @@
     },
     "why": {
       "title": "Zašto",
-      "body": "Samo da bi aplikacija izračunala tvoj kalorijski cilj i plan treninga, predložila obroke i pokazala tvoj napredak. Ništa se ne prodaje, ne deli i ne koristi ni za šta drugo."
+      "body": "Samo da bi aplikacija izračunala tvoj kalorijski cilj i plan treninga, predložila obroke i pokazala tvoj napredak. Ništa se ne prodaje i ne koristi ni za šta drugo. Dva slučaja kad se nešto šalje drugom servisu, bar-kod i AI upis hrane, objašnjena su ispod."
     },
     "where": {
       "title": "Gde se čuva",
@@ -755,6 +755,10 @@
     "scanning": {
       "title": "Skeniranje hrane",
       "body": "Kad skeniraš namirnicu, fotografija deklaracije se čita na tvom telefonu i nikad se ne šalje; aplikaciji ide samo pročitani tekst. Skenirani bar-kod naš server traži u bazi Open Food Facts, bez ikakvih podataka o tebi. Namirnice koje sačuvaš vidiš samo ti."
+    },
+    "aiFoodLogging": {
+      "title": "AI upis hrane",
+      "body": "Ako tvoj nalog ima AI upis hrane i opišeš obrok rečima, taj tekst se šalje kompaniji Anthropic, koja vodi AI servis, da bi se odredile namirnice. Tvoje ime, imejl, podaci o telu i alergije se nikad ne šalju, zato ne upisuj lične podatke u tekst. Anthropic ga briše u roku od 30 dana, osim teksta koji njegovi bezbednosni sistemi označe kao kršenje pravila, a koji može da čuva do 2 godine. Mi ne čuvamo sam tekst, već samo namirnice koje potvrdiš i šifrovani kod po kome se isti tekst ponovo prepoznaje."
     },
     "sourcesLink": "Izvori i licence"
   },
@@ -999,5 +1003,42 @@
     "main": "(glavni)",
     "pictureAlt": "{{name}}, slika {{number}} od {{count}}",
     "credit": "Slike: {{authors}}, {{licences}}, preko {{sources}}. Pozadinu smo izbelili, slike opsekli i smanjili."
+  },
+  "aiFood": {
+    "aiEstimate": "AI procena",
+    "describe": "Opiši obrok",
+    "placeholder": "2 jaja i parče hleba",
+    "hint": "AI servisu (Anthropic) se šalje samo ovaj tekst, ništa o tebi.",
+    "calculate": "Izračunaj",
+    "calculating": "Računam",
+    "noFood": "U tom tekstu nema hrane.",
+    "couldNotWorkOut": "Nije uspeo proračun: {{name}}. Dodaj kroz pretragu.",
+    "check": "Proveri obrok",
+    "rows": "Namirnice u ovom obroku",
+    "meal": "Obrok",
+    "day": "Dan",
+    "total": "Ukupno",
+    "amount": {
+      "STATED": "navedeno",
+      "ESTIMATED": "procenjena količina"
+    },
+    "swap": "Zameni",
+    "swapName": "Zameni: {{name}}",
+    "insteadOf": "Umesto: {{name}}",
+    "values": "Izmeni vrednosti",
+    "valuesOf": "Izmeni vrednosti: {{name}}",
+    "useValues": "Koristi ove vrednosti",
+    "confirm": "Potvrdi",
+    "logged": "Upisano: {{meal}}.",
+    "saveHint": "Često ovo jedeš? Sačuvaj, pa sledeći put upiši jednim dodirom.",
+    "done": "Gotovo",
+    "problems": {
+      "limit": "Za danas je iskorišćeno svih 30 AI zahteva. Nađi namirnicu kroz pretragu.",
+      "unavailable": "AI se nije javio. Pokušaj ponovo ili nađi namirnicu kroz pretragu.",
+      "paid": "Opisivanje obroka svojim rečima je plaćena opcija.",
+      "offline": "Za ovo je potrebna veza. Pokušaj ponovo kad budeš na mreži.",
+      "myFoodsFull": "Imaš 500 namirnica, koliko aplikacija najviše čuva. Prvo obriši neku.",
+      "failed": "Nešto nije u redu. Pokušaj ponovo."
+    }
   }
 }

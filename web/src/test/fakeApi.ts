@@ -1,4 +1,5 @@
 import type { PftApi } from '../api/apiClient';
+import { aiDraft, loggedEntries } from '../aiFood/aiFoodFixtures';
 import type { Account, BodyData, ProfileAnswers, Targets } from '../api/types';
 import { dinnerSuggestion } from '../dinner/dinnerFixtures';
 import { entry, food, mealDay, myMeal, recipe, suggestions } from '../meals/mealsFixtures';
@@ -98,6 +99,8 @@ export function fakeApi(overrides: Partial<PftApi> = {}): PftApi & Record<keyof 
     deleteMyFood: vi.fn(async () => undefined),
     lookUpBarcode: vi.fn(async (code) => ({ result: 'NOT_FOUND' as const, code })),
     parseLabel: vi.fn(async () => ({})),
+    draftMealFromText: vi.fn(async (request) => aiDraft({ mealType: request.mealType, date: request.date })),
+    confirmMealDraft: vi.fn(async (confirmation) => loggedEntries(confirmation)),
     ...overrides,
   };
   return api as PftApi & Record<keyof PftApi, ReturnType<typeof vi.fn>>;

@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Food } from '../api/mealTypes';
 import { formatNumber } from '../ui/numbers';
+import { FoodTag } from './FoodTag';
 import { localName, otherName, SEARCH_MIN_LETTERS } from './mealsText';
 
 interface FoodPickerProps {
@@ -64,7 +65,7 @@ export function FoodPicker({ label, search, onPick, accept = () => true }: FoodP
                 <span className="flex flex-col">
                   <span className="flex items-center gap-2 text-[15px] font-semibold">
                     {localName(food, i18n.language)}
-                    {food.mine && <span className="rounded-pill bg-tint px-2 py-0.5 text-[11px] font-bold tracking-wide text-link uppercase">{t('meals.search.mine')}</span>}
+                    <FoodTag food={food} />
                   </span>
                   {otherName(food, i18n.language) && <span className="text-xs text-muted">{otherName(food, i18n.language)}</span>}
                 </span>

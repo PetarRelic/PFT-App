@@ -1,5 +1,6 @@
 package com.pftapp.app;
 
+import com.pftapp.adapters.persistence.account.JdbcEntitlements;
 import com.pftapp.adapters.persistence.account.JdbcLoginAttempts;
 import com.pftapp.adapters.persistence.account.JdbcRefreshTokens;
 import com.pftapp.adapters.persistence.account.JdbcUserAccounts;
@@ -12,6 +13,7 @@ import com.pftapp.adapters.security.Argon2PasswordHasher;
 import com.pftapp.adapters.security.JwtAccessTokenIssuer;
 import com.pftapp.adapters.security.SecureRandomTokenGenerator;
 import com.pftapp.application.account.DeleteAccount;
+import com.pftapp.application.account.Entitlements;
 import com.pftapp.application.account.GetAccount;
 import com.pftapp.application.account.LogIn;
 import com.pftapp.application.account.LoginAttempts;
@@ -96,8 +98,13 @@ class AccountsConfiguration {
     }
 
     @Bean
-    GetAccount getAccount(UserAccounts accounts, AnswersStore answers, Clock clock) {
-        return new GetAccount(accounts, answers, clock);
+    Entitlements entitlements(JdbcClient jdbc) {
+        return new JdbcEntitlements(jdbc);
+    }
+
+    @Bean
+    GetAccount getAccount(UserAccounts accounts, AnswersStore answers, Entitlements entitlements, Clock clock) {
+        return new GetAccount(accounts, answers, entitlements, clock);
     }
 
     @Bean

@@ -1,6 +1,7 @@
 package com.pftapp.app;
 
 import com.pftapp.adapters.rest.privacy.PrivacyController;
+import com.pftapp.application.account.Entitlements;
 import com.pftapp.application.account.UserAccounts;
 import com.pftapp.application.gym.OwnExerciseStore;
 import com.pftapp.application.gym.TrainingScheduleStore;
@@ -31,9 +32,9 @@ class PrivacyConfiguration {
                                     OwnExerciseStore ownExercises, WorkoutStore workouts, DailyLogStore dailyLogs,
                                     PlanChangeStore planChanges, FoodEntryStore foodEntries, MyMealStore myMeals,
                                     MealTemplateStore mealTemplates, StepSyncKeys stepSyncKeys,
-                                    MyFoodStore myFoods) {
+                                    MyFoodStore myFoods, Entitlements entitlements) {
         return new UserDataSources(accounts, answers, schedules, ownExercises, workouts, dailyLogs, planChanges,
-                foodEntries, myMeals, mealTemplates, stepSyncKeys, myFoods);
+                foodEntries, myMeals, mealTemplates, stepSyncKeys, myFoods, entitlements);
     }
 
     @Bean

@@ -32,6 +32,7 @@ api/                 Java 25 API, Maven multi-module (Maven Wrapper pinned to 3.
   adapters/          REST controllers and JDBC persistence
   app/               Spring Boot wiring and configuration (runnable jar)
 web/                 React 19 + TypeScript + Vite + Tailwind CSS 4, i18n in en and sr-Latn
+evals/               phrases and results of the AI food logging accuracy check
 contract/            OpenAPI contract, written before controllers
 design/              design tokens from the approved mock-ups
 docs/                specs and plans
@@ -64,12 +65,40 @@ npm run e2e                          # E2E-1 to E2E-5 at 390 and 1280 px; needs 
 The API tests use Testcontainers when Docker runs. Without Docker, point them at any PostgreSQL with
 `PFT_TEST_DATABASE_URL`, `PFT_TEST_DATABASE_USERNAME` and `PFT_TEST_DATABASE_PASSWORD`.
 
+## AI food logging
+
+A paid extra, off for everyone until switched on ([spec](docs/specs/ai-food-logging.md)). Without a key the app works as before and only this feature says it is not available.
+
+**Keys.** Never put a key in the repo, in `notes/` or in a chat.
+
+- Local (`pft-local`): copy `.env.example` to `.env` in the repository root and set `ANTHROPIC_API_KEY=` to the key. Git ignores `.env`. Restart the API.
+- Production (`pft-production`): Render > `pft-api` > Environment > Add Environment Variable, key `ANTHROPIC_API_KEY`. Render does not ask for new `sync: false` values on a service that already exists, so add it by hand.
+
+**Switch it on for an account (ENT-3).** Run this on the database (Neon > SQL Editor in production), then reload the app:
+
+```sql
+INSERT INTO user_entitlement (user_id, entitlement)
+SELECT id, 'AI_FOOD_LOG' FROM user_account WHERE email = 'name@example.com'
+ON CONFLICT DO NOTHING;
+```
+
+To switch it off: `DELETE FROM user_entitlement WHERE user_id = (SELECT id FROM user_account WHERE email = 'name@example.com');`
+
+**Accuracy check.** Sends the 30 phrases in `evals/ail-phrases.yaml` to the real model with the local key, costs about a cent and adds a line to `evals/results.csv`. The bar is 27 of 30. It never runs in CI.
+
+```bash
+cd api
+./mvnw -pl app -am test "-Dtest=AiFoodLogEval" "-Dsurefire.failIfNoSpecifiedTests=false"   # Windows: .\mvnw.cmd
+```
+
+Optional settings: `AI_FOOD_LOG_MODEL` (default `claude-haiku-5-5`) and `AI_FOOD_LOG_EFFORT` (default `low`).
+
 ## Deploy (Render + Neon, free plans)
 
 1. In Neon, create a project with a database named `pft`, and copy its host, user and password.
 2. In Render, choose New > Blueprint and pick this repository; it reads `render.yaml`.
 3. Fill in the values Render asks for:
-   - `pft-api`: `DATABASE_URL` = `jdbc:postgresql://<neon-host>/pft?sslmode=require`, `DATABASE_USERNAME`, `DATABASE_PASSWORD`, `WEB_ALLOWED_ORIGINS` = the `pft-web` URL. Render generates `JWT_SECRET` itself.
+   - `pft-api`: `DATABASE_URL` = `jdbc:postgresql://<neon-host>/pft?sslmode=require`, `DATABASE_USERNAME`, `DATABASE_PASSWORD`, `WEB_ALLOWED_ORIGINS` = the `pft-web` URL. `ANTHROPIC_API_KEY` is only for AI food logging (see above). Render generates `JWT_SECRET` itself.
    - `pft-web` needs nothing: it forwards `/api/*` to `pft-api` (AUT-6), so the login cookie stays on the web's own address.
 4. Render deploys `main` after the CI checks pass. The free API sleeps when idle, so the first call can take about a minute.
 5. Before a deploy that adds a database migration (a new file in `api/adapters/src/main/resources/db/migration`),

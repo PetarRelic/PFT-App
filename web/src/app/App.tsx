@@ -167,6 +167,7 @@ function SessionApp({ api, loadApiStatus, workoutStore, todayCache: givenCache, 
       api={homeApi}
       email={account.email}
       disclaimerVersion={account.currentDisclaimerVersion}
+      canDescribeMeals={account.entitlements?.includes('AI_FOOD_LOG')}
       workoutStore={workoutStore}
       onLogOut={() => void logOut()}
       onDeleted={() => {

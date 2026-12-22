@@ -13,6 +13,8 @@ import com.pftapp.domain.food.Food;
 import com.pftapp.domain.food.FoodCatalogue;
 import com.pftapp.domain.food.Ingredient;
 import com.pftapp.domain.food.MealOption;
+import com.pftapp.domain.food.MealSlots;
+import com.pftapp.domain.food.MealType;
 import com.pftapp.domain.food.MyMeal;
 import com.pftapp.domain.food.Recipe;
 import com.pftapp.domain.food.RecipeBook;
@@ -63,6 +65,13 @@ public class MealData {
         }
         return new UserMeals(userAnswers.food().orElseThrow(), showTargets.current(userId),
                 userAnswers.body().orElseThrow().sex().calorieFloorKcal());
+    }
+
+    /** SUG-1: the meals the user has on a day they can plan (DAY-3). */
+    public List<MealType> mealsOn(UserId userId, LocalDate date) {
+        UserMeals user = load(userId);
+        ShowMealDay.Dates.requirePlannable(date, today());
+        return MealSlots.forMealsPerDay(user.food().mealsPerDay());
     }
 
     /** SUG-2: a day with a planned session or a logged workout is a training day. */
@@ -118,7 +127,7 @@ public class MealData {
         return new LoggableItem(option.nameSr(), option.nameEn(), option.perServing(), option.allergens());
     }
 
-    FoodCatalogue catalogue() {
+    public FoodCatalogue catalogue() {
         return catalogue;
     }
 
@@ -126,7 +135,7 @@ public class MealData {
         return recipes;
     }
 
-    LocalDate today() {
+    public LocalDate today() {
         return LocalDate.now(clock);
     }
 }

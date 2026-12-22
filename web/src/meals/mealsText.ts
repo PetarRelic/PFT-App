@@ -1,5 +1,6 @@
 import type { EntryKind, Food, MealType, Named, Nutrients } from '../api/mealTypes';
 import { addDays } from '../progress/progressText';
+import { toInputText } from '../ui/numbers';
 
 /** DAY-3: days can be planned from 7 days before today to 7 days after. */
 export const DAYS_AROUND_TODAY = 7;
@@ -7,6 +8,9 @@ export const DAYS_AROUND_TODAY = 7;
 /** DAY-2: servings from 0.5 to 2 in steps of 0.25; grams from 1 to 2000. */
 export const SERVINGS = { min: 0.5, max: 2, step: 0.25 } as const;
 export const GRAMS = { min: 1, max: 2000, step: 25 } as const;
+
+/** UI-14: the grams a food without a household unit starts with. */
+const DEFAULT_GRAMS = 100;
 
 /** FOOD-6: the search needs at least 2 letters. */
 export const SEARCH_MIN_LETTERS = 2;
@@ -40,8 +44,13 @@ export function stepAmount(kind: EntryKind, amount: number, direction: 1 | -1): 
   return Math.min(limits.max, Math.max(limits.min, next));
 }
 
+/** FOOD-6, UI-14: one household unit or serving when the food has one, else 100 g. */
+export function startingGrams(food: Food, language: string): string {
+  return toInputText(food.unit?.grams ?? DEFAULT_GRAMS, language);
+}
+
 /** FOOD-1: a food's nutrients for some grams. */
-export function forGrams(food: Food, grams: number): Nutrients {
+export function forGrams(food: Pick<Food, 'per100g'>, grams: number): Nutrients {
   const factor = grams / 100;
   const n = food.per100g;
   return { kcal: n.kcal * factor, proteinG: n.proteinG * factor, fatG: n.fatG * factor, carbsG: n.carbsG * factor, fiberG: n.fiberG * factor };

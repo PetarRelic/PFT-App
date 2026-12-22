@@ -26,6 +26,12 @@ class ArchitectureTest {
             .as("SKL-04: application depends only on Java, the domain and itself");
 
     @ArchTest
+    static final ArchRule AIL_only_the_anthropic_adapter_knows_the_ai_library = noClasses()
+            .that().resideOutsideOfPackage("com.pftapp.adapters.anthropic..")
+            .should().dependOnClassesThat().resideInAPackage("com.anthropic..")
+            .as("AIL: only the Anthropic adapter depends on the AI library");
+
+    @ArchTest
     static final ArchRule SKL_04_adapters_do_not_depend_on_wiring = noClasses()
             .that().resideInAPackage("com.pftapp.adapters..")
             .should().dependOnClassesThat().resideInAPackage("com.pftapp.app..")

@@ -199,6 +199,22 @@ Only the meal text leaves PFT: no user id, name, email, body data or goals are s
 - [x] **Q10 Milestone, migration and test numbers.** The trainer spec and the v1.1 plan also use M13 (sleep and trainer basics) and M14, and plan V8 for kettlebell and V9 and V10 for trainers. Open: does AI logging keep M13, with trainers moving later, or take another name, and which V number does it take? Decided by Petar, 21 Dec 2026: AI food logging keeps M13 and takes migration V8; kettlebell takes V9; the trainer feature moves after M11 as M14 and M15, with V10 and V11. The E2E test is now E2E-28, because the trainer spec has E2E-23 to E2E-26 and step sync has E2E-27.
 - [x] **Q11 When step 2 starts.** Recommended: after a few weeks of real use, when the cache, my foods and the eval show which foods repeat and where estimates miss. Decided by Petar, 21 Dec 2026: yes.
 
+## Build notes (step 1, 22 Dec 2026)
+
+Choices made while building, where the spec left room:
+
+- **Client:** the official Anthropic Java SDK, with structured output. It is tested against a small JDK HTTP stub instead of WireMock, so there is no extra library.
+- **Confirm** is one new endpoint, `POST /api/food-log/ai-draft/confirmation`: it saves the AI rows as my foods, logs every row and writes the phrase cache, all or nothing. Rows for today or earlier are logged as eaten, future ones as planned.
+- **Meal:** a meal word in the text ("za dorucak", "for lunch") sets the meal; otherwise it is the tab that is open.
+- **Limit:** a request that reaches the AI counts toward the 30 a day also when it fails; a cache hit never counts and never calls the AI.
+- **Prompt version** is a fingerprint of the prompt and the answer's schema, so a changed prompt makes old cached drafts miss by itself.
+- **Editing grams** turns the row's amount into "stated".
+- **Food search** now also finds foods typed in Cyrillic, because it shares the name matching of AIL-12.
+- **Privacy page:** a new section says what is sent to Anthropic and how long it is kept.
+- **Greek yogurt** without a fat content means full fat, about 10% (decided by Petar, 22 Dec 2026).
+- **Accuracy check, first run (22 Dec 2026):** 26 of 30. The coffee size in the prompt was fixed after it.
+- **Console:** Petar bought $5 of credits, not $10.
+
 ## Change log
 
 | Date | Version | Change |

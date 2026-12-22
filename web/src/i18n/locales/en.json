@@ -717,7 +717,7 @@
   },
   "privacy": {
     "title": "Privacy",
-    "updated": "Last updated 12 December 2026",
+    "updated": "Last updated 22 December 2026",
     "back": "Back to the app",
     "intro": "PFT is a small app made for its owner and a few friends. This page says, in plain words, what it keeps about you and what you can do about it.",
     "stored": {
@@ -726,7 +726,7 @@
     },
     "why": {
       "title": "Why",
-      "body": "Only to work out your calorie target and gym plan, suggest meals and show your progress. Nothing is sold, shared or used for anything else."
+      "body": "Only to work out your calorie target and gym plan, suggest meals and show your progress. Nothing is sold or used for anything else. The two times something is sent to another service, for a barcode and for AI food logging, are explained below."
     },
     "where": {
       "title": "Where it is kept",
@@ -755,6 +755,10 @@
     "scanning": {
       "title": "Scanning food",
       "body": "When you scan a food, the photo of the label is read on your phone and never uploaded; only the text read from it goes to the app. A scanned barcode is looked up in Open Food Facts by our server, without anything about you. Foods you save are visible only to you."
+    },
+    "aiFoodLogging": {
+      "title": "AI food logging",
+      "body": "If your account has AI food logging and you describe a meal in words, that text is sent to Anthropic, the company that runs the AI, to work out the foods. Your name, email, body data and allergies are never sent, so leave personal details out of the text. Anthropic deletes it within 30 days, except text its safety systems flag as breaking its rules, which it can keep for up to 2 years. We don't keep the text itself, only the foods you confirm and a scrambled code that recognises the same text again."
     },
     "sourcesLink": "Sources and licences"
   },
@@ -999,5 +1003,42 @@
     "main": "(main)",
     "pictureAlt": "{{name}}, picture {{number}} of {{count}}",
     "credit": "Pictures: {{authors}}, {{licences}}, via {{sources}}. We made the background white, trimmed and resized them."
+  },
+  "aiFood": {
+    "aiEstimate": "AI estimate",
+    "describe": "Describe your meal",
+    "placeholder": "2 eggs and a slice of bread",
+    "hint": "Only this text is sent to the AI (Anthropic), nothing about you.",
+    "calculate": "Calculate",
+    "calculating": "Calculating",
+    "noFood": "No food found in that text.",
+    "couldNotWorkOut": "Couldn't work out {{name}}. Add it by search.",
+    "check": "Check your meal",
+    "rows": "Foods in this meal",
+    "meal": "Meal",
+    "day": "Day",
+    "total": "Total",
+    "amount": {
+      "STATED": "stated",
+      "ESTIMATED": "estimated amount"
+    },
+    "swap": "Swap",
+    "swapName": "Swap {{name}}",
+    "insteadOf": "Use instead of {{name}}",
+    "values": "Edit values",
+    "valuesOf": "Edit values of {{name}}",
+    "useValues": "Use these values",
+    "confirm": "Confirm",
+    "logged": "Logged to {{meal}}.",
+    "saveHint": "Eat this often? Save it, and next time log it with one tap.",
+    "done": "Done",
+    "problems": {
+      "limit": "You used all 30 AI requests for today. Find the food by search instead.",
+      "unavailable": "The AI did not answer. Try again, or find the food by search.",
+      "paid": "Describing a meal in your own words is a paid feature.",
+      "offline": "This needs a connection. Try again when you are online.",
+      "myFoodsFull": "You have 500 foods, the most the app keeps. Delete one first.",
+      "failed": "Something went wrong. Try again."
+    }
   }
 }

@@ -19,7 +19,7 @@ export type LabelField = keyof LabelValues;
 /** UFD-1: the four values a my food must have. */
 export type MyFoodValues = LabelValues & Required<Pick<LabelValues, 'kcal' | 'proteinG' | 'fatG' | 'carbsG'>>;
 
-export type MyFoodSource = 'SCAN' | 'OFF' | 'MANUAL';
+export type MyFoodSource = 'SCAN' | 'OFF' | 'MANUAL' | 'AI_ESTIMATE';
 
 export type MyFoodGroup = Food['category'];
 

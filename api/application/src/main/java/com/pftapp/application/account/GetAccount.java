@@ -9,17 +9,19 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.OptionalInt;
 
-/** The caller's account and questionnaire progress (PRF-00a, PRF-00c, PRF-06d). */
+/** The caller's account and questionnaire progress (PRF-00a, PRF-00c, PRF-06d) with the paid features (ENT-1). */
 public class GetAccount {
 
     private final UserAccounts accounts;
     private final AnswersStore answersStore;
+    private final Entitlements entitlements;
     private final Clock clock;
     private final Questionnaire questionnaire = new Questionnaire();
 
-    public GetAccount(UserAccounts accounts, AnswersStore answersStore, Clock clock) {
+    public GetAccount(UserAccounts accounts, AnswersStore answersStore, Entitlements entitlements, Clock clock) {
         this.accounts = accounts;
         this.answersStore = answersStore;
+        this.entitlements = entitlements;
         this.clock = clock;
     }
 
@@ -34,6 +36,7 @@ public class GetAccount {
                 questionnaire.nextStep(answers, LocalDate.now(clock)),
                 answers.isComplete(),
                 accepted,
-                Disclaimer.CURRENT_VERSION);
+                Disclaimer.CURRENT_VERSION,
+                entitlements.of(id).stream().map(GrantedEntitlement::entitlement).toList());
     }
 }

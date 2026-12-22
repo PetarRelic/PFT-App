@@ -25,6 +25,8 @@ export type MealsApi = Pick<
   | 'deleteMyFood'
   | 'lookUpBarcode'
   | 'parseLabel'
+  | 'draftMealFromText'
+  | 'confirmMealDraft'
 >;
 
 /** Food search and lookup by id, for the disliked foods (PRF-04e) and the my meal editor (MEAL-09a). */

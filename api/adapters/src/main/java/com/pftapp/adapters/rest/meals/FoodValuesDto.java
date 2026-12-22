@@ -35,13 +35,13 @@ public record FoodValuesDto(Double kcal, Double proteinG, Double fatG, Double sa
                 all.get(LabelField.FIBER), all.get(LabelField.SALT));
     }
 
-    static FoodValuesDto from(MyFoodNutrients values) {
+    public static FoodValuesDto from(MyFoodNutrients values) {
         return new FoodValuesDto(values.kcal(), values.proteinG(), values.fatG(), orNull(values.saturatedFatG()),
                 values.carbsG(), orNull(values.sugarsG()), orNull(values.fiberG()), orNull(values.saltG()));
     }
 
     /** UFD-1: kcal, protein, fat and carbs are required. */
-    MyFoodNutrients toMyFoodNutrients() {
+    public MyFoodNutrients toMyFoodNutrients() {
         new RequiredFields()
                 .check(kcal, "kcal")
                 .check(proteinG, "proteinG")

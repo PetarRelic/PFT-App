@@ -1230,6 +1230,88 @@ paths:
           $ref: "#/components/responses/StepMissing"
         "422":
           $ref: "#/components/responses/MealInvalid"
+  /api/food-log/ai-draft:
+    post:
+      operationId: draftMealFromText
+      summary: Turns one sentence about a meal into a draft to confirm; logs nothing (AIL-1, AIL-2, AIL-5, AIL-9, AIL-13)
+      description: >
+        A phrase the user confirmed before is answered from the cache, without the AI and without counting toward the
+        daily limit (CCH-2, CCH-7).
+      tags: [ai food log]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AiDraftRequest"
+      responses:
+        "200":
+          description: The draft. No rows means no food was found (AIL-9), or none could be worked out (AIL-13).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiDraft"
+        "400":
+          $ref: "#/components/responses/InvalidInput"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: PAID_FEATURE, the account has no AI_FOOD_LOG entitlement (AIL-7, ENT-2).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          $ref: "#/components/responses/StepMissing"
+        "422":
+          $ref: "#/components/responses/MealInvalid"
+        "429":
+          description: AI_LIMIT_REACHED, 30 AI requests were made today (AIL-8).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: AI_UNAVAILABLE, the AI service failed, timed out or is not set up (AIL-8).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/food-log/ai-draft/confirmation:
+    post:
+      operationId: confirmMealDraft
+      summary: Logs a draft's rows, saves its AI estimates as my foods and remembers the phrase (AIL-4, AIL-11, CCH-3)
+      description: >
+        All rows are logged or none. Rows are eaten, or planned when the date is in the future (DAY-3). Needs no
+        entitlement, because no AI is asked (ENT-5).
+      tags: [ai food log]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AiDraftConfirmation"
+      responses:
+        "201":
+          description: The new entries, in row order.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/FoodEntry"
+        "400":
+          description: INVALID_INPUT, FOOD_ENERGY_MISMATCH (UFD-2a) or MY_FOODS_LIMIT (UFD-8). Nothing is saved.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/StepMissing"
+        "422":
+          $ref: "#/components/responses/MealInvalid"
   /api/meals/entries/{entryId}:
     parameters:
       - name: entryId
@@ -1528,8 +1610,17 @@ components:
       type: object
       description: PRIV-01c. Keys are English in both languages; choices use the API's enum names (PRIV-01g).
       required: [formatVersion, exportedAt, account, profile, trainingSchedule, ownExercises, workouts, dailyLogs,
-                 planChanges, foodEntries, myMeals, mealTemplates]
+                 planChanges, foodEntries, myMeals, mealTemplates, entitlements]
       properties:
+        entitlements:
+          type: array
+          description: The account's paid features and when each was switched on (ENT-1).
+          items:
+            type: object
+            required: [entitlement, grantedAt]
+            properties:
+              entitlement: { $ref: "#/components/schemas/Entitlement" }
+              grantedAt: { type: string, format: date-time }
         formatVersion: { type: integer, enum: [1] }
         exportedAt: { type: string, format: date-time }
         account:
@@ -1609,7 +1700,7 @@ components:
           type: string
         code:
           type: string
-          enum: [INVALID_INPUT, EMAIL_TAKEN, BAD_CREDENTIALS, TOO_MANY_ATTEMPTS, SESSION_EXPIRED, UNAUTHORIZED, CONFIRMATION_MISMATCH, STEP_MISSING, RULE_VIOLATION, SCHEDULE_CONFLICT, WORKOUT_INVALID, WORKOUT_LOCKED, NOT_FOUND, LOG_INVALID, SUGGESTION_CLOSED, MEAL_INVALID, SYNC_KEY_INVALID, SYNC_STEPS_INVALID, SYNC_DATE_OUT_OF_RANGE, SYNC_RATE_LIMITED, FOOD_ENERGY_MISMATCH, BARCODE_TAKEN, MY_FOODS_LIMIT, MY_FOOD_IN_USE, PRODUCT_LOOKUP_UNAVAILABLE]
+          enum: [INVALID_INPUT, EMAIL_TAKEN, BAD_CREDENTIALS, TOO_MANY_ATTEMPTS, SESSION_EXPIRED, UNAUTHORIZED, CONFIRMATION_MISMATCH, STEP_MISSING, RULE_VIOLATION, SCHEDULE_CONFLICT, WORKOUT_INVALID, WORKOUT_LOCKED, NOT_FOUND, LOG_INVALID, SUGGESTION_CLOSED, MEAL_INVALID, SYNC_KEY_INVALID, SYNC_STEPS_INVALID, SYNC_DATE_OUT_OF_RANGE, SYNC_RATE_LIMITED, FOOD_ENERGY_MISMATCH, BARCODE_TAKEN, MY_FOODS_LIMIT, MY_FOOD_IN_USE, PRODUCT_LOOKUP_UNAVAILABLE, PAID_FEATURE, AI_LIMIT_REACHED, AI_UNAVAILABLE]
         errors:
           type: array
           items:
@@ -1662,8 +1753,13 @@ components:
           example: 900
     Account:
       type: object
-      required: [email, onboarding, currentDisclaimerVersion]
+      required: [email, onboarding, currentDisclaimerVersion, entitlements]
       properties:
+        entitlements:
+          type: array
+          description: The paid features this account has (ENT-1). New accounts have none.
+          items:
+            $ref: "#/components/schemas/Entitlement"
         email:
           type: string
         onboarding:
@@ -1674,6 +1770,9 @@ components:
         currentDisclaimerVersion:
           type: integer
           example: 1
+    Entitlement:
+      type: string
+      enum: [AI_FOOD_LOG]
     OnboardingProgress:
       type: object
       required: [nextStep, complete]
@@ -2457,10 +2556,123 @@ components:
                   type: number
             source:
               type: string
-              description: usda:<id> or label:<brand or typical> (FOOD-3); mine:scan, mine:off or mine:manual for my foods.
+              description: usda:<id> or label:<brand or typical> (FOOD-3); mine:scan, mine:off, mine:manual or mine:ai_estimate for my foods.
             mine:
               type: boolean
               description: True for the user's own foods (UFD-3), whose id is my:<id>.
+    AmountSource:
+      type: string
+      description: STATED when the text gives the amount, ESTIMATED when the AI worked it out (AIL-5).
+      enum: [STATED, ESTIMATED]
+    AiDraftRequest:
+      type: object
+      required: [text, mealType, date, language]
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 300
+        mealType:
+          $ref: "#/components/schemas/MealType"
+        date:
+          type: string
+          format: date
+        language:
+          type: string
+          description: The app's language; part of the phrase cache's key (CCH-1).
+          enum: [SR, EN]
+    AiDraft:
+      type: object
+      required: [mealType, date, rows, total, couldNotWorkOut]
+      properties:
+        mealType:
+          allOf:
+            - $ref: "#/components/schemas/MealType"
+          description: The meal the text names ("za dorucak"), else the requested one (AIL-a).
+        date:
+          type: string
+          format: date
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/AiDraftRow"
+        total:
+          $ref: "#/components/schemas/Nutrients"
+        couldNotWorkOut:
+          type: array
+          description: Names of foods left out because their numbers don't add up (AIL-13).
+          items:
+            type: string
+    AiDraftRow:
+      type: object
+      description: Has either food (one of my foods, or a food the user swapped in before) or estimate.
+      required: [grams, amountSource, nutrients]
+      properties:
+        food:
+          $ref: "#/components/schemas/Food"
+        estimate:
+          $ref: "#/components/schemas/AiEstimate"
+        grams:
+          type: number
+        amountSource:
+          $ref: "#/components/schemas/AmountSource"
+        nutrients:
+          $ref: "#/components/schemas/Nutrients"
+    AiEstimate:
+      type: object
+      description: A food whose per-100 g values the AI estimated.
+      required: [name, per100g, group, allergens]
+      properties:
+        name:
+          type: string
+          maxLength: 80
+        per100g:
+          $ref: "#/components/schemas/MyFoodValues"
+        group:
+          type: string
+          enum: [FISH, SEAFOOD, RED_MEAT, PORK, POULTRY, OFFAL, MUSHROOMS, DAIRY, EGGS, LEGUMES, GRAINS, VEGETABLES, FRUIT, NUTS_SEEDS, FATS_OILS, SWEETS_SAUCES, OTHER]
+        allergens:
+          type: array
+          items:
+            $ref: "#/components/schemas/Allergen"
+        confirmedOdd:
+          type: boolean
+          description: Only in a confirmation; the user kept edited values that don't add up (UFD-2a).
+    AiDraftConfirmation:
+      type: object
+      required: [text, mealType, date, language, rows]
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 300
+        mealType:
+          $ref: "#/components/schemas/MealType"
+        date:
+          type: string
+          format: date
+        language:
+          type: string
+          enum: [SR, EN]
+        rows:
+          type: array
+          minItems: 1
+          maxItems: 30
+          items:
+            type: object
+            description: Exactly one of foodId and estimate.
+            required: [grams, amountSource]
+            properties:
+              foodId:
+                type: string
+              estimate:
+                $ref: "#/components/schemas/AiEstimate"
+              grams:
+                type: number
+                minimum: 1
+                maximum: 2000
+              amountSource:
+                $ref: "#/components/schemas/AmountSource"
     IngredientAmount:
       allOf:
         - $ref: "#/components/schemas/FoodName"
@@ -2850,7 +3062,7 @@ components:
             $ref: "#/components/schemas/Allergen"
         source:
           type: string
-          enum: [SCAN, "OFF", MANUAL]
+          enum: [SCAN, "OFF", MANUAL, AI_ESTIMATE]
         confirmedOdd:
           type: boolean
           description: The user ticked "The label says so" for values that don't add up (UFD-2a).

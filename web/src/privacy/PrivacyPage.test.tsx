@@ -29,6 +29,14 @@ describe('PrivacyPage', () => {
     expect(screen.getByText(/foods you scanned or added/)).toBeInTheDocument();
   });
 
+  it('PRIV-02, AIL: explains that only the meal text goes to Anthropic, and for how long', async () => {
+    await renderWithI18n(<PrivacyPage />);
+
+    expect(screen.getByRole('heading', { level: 2, name: 'AI food logging' })).toBeInTheDocument();
+    expect(screen.getByText(/that text is sent to Anthropic/)).toBeInTheDocument();
+    expect(screen.getByText(/deletes it within 30 days/)).toBeInTheDocument();
+  });
+
   it('SRC-1: links to the sources and licences page', async () => {
     await renderWithI18n(<PrivacyPage />);
 
@@ -38,7 +46,7 @@ describe('PrivacyPage', () => {
   it('PRIV-02c, UI-2: shows when it was last updated and has a way back', async () => {
     await renderWithI18n(<PrivacyPage />);
 
-    expect(screen.getByText('Last updated 12 December 2026')).toBeInTheDocument();
+    expect(screen.getByText('Last updated 22 December 2026')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Back to the app' })).toHaveAttribute('href', '/');
   });
 

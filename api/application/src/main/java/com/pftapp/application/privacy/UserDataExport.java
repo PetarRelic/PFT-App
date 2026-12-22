@@ -1,5 +1,6 @@
 package com.pftapp.application.privacy;
 
+import com.pftapp.application.account.GrantedEntitlement;
 import com.pftapp.application.gym.OwnExercise;
 import com.pftapp.application.gym.TrainingSchedule;
 import com.pftapp.application.meals.FoodEntry;
@@ -36,5 +37,6 @@ public record UserDataExport(
         List<ExportedMyMeal> myMeals,
         List<MealTemplate> mealTemplates,
         Optional<StepSyncKeyView> stepSyncKey,
-        List<MyFood> myFoods) {
+        List<MyFood> myFoods,
+        List<GrantedEntitlement> entitlements) {
 }

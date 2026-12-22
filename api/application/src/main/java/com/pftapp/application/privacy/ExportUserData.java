@@ -55,7 +55,8 @@ public class ExportUserData {
                 sources.mealTemplates().all(userId).values().stream()
                         .sorted(Comparator.comparing(MealTemplate::kind)).toList(),
                 sources.stepSyncKeys().findFor(userId).map(StepSyncKey::view),
-                sources.myFoods().all(userId));
+                sources.myFoods().all(userId),
+                sources.entitlements().of(userId));
     }
 
     private Optional<PlanTargets> targetsFor(UserId userId, Answers answers) {

@@ -1,6 +1,12 @@
 spring:
   application:
     name: pft-api
+  config:
+    # Local settings and keys in a git-ignored .env file at the top of the repo, whichever folder the API starts from.
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:../.env[.properties]
+      - optional:file:../../.env[.properties]
   datasource:
     url: ${DATABASE_URL:jdbc:postgresql://localhost:5433/pft}
     username: ${DATABASE_USERNAME:pft}
@@ -27,3 +33,12 @@ pft:
     # BAR-3, BAR-5: OFF's read API; the User-Agent names the app, without an email (plan decision 8).
     base-url: ${OFF_BASE_URL:https://world.openfoodfacts.org}
     user-agent: ${OFF_USER_AGENT:PFTApp/1.1}
+  ai-food-log:
+    # docs/specs/ai-food-logging.md. Without a key the feature answers "not available"; the key never goes in the repo.
+    api-key: ${ANTHROPIC_API_KEY:}
+    base-url: ${PFT_ANTHROPIC_BASE_URL:https://api.anthropic.com}
+    model: ${AI_FOOD_LOG_MODEL:claude-haiku-5-5}
+    effort: ${AI_FOOD_LOG_EFFORT:low}
+    # US dollars per million tokens, for the cost in the log. Change them together with the model.
+    input-price-usd: ${AI_FOOD_LOG_INPUT_PRICE_USD:0.10}
+    output-price-usd: ${AI_FOOD_LOG_OUTPUT_PRICE_USD:0.50}

@@ -24,7 +24,10 @@ public final class FoodCatalogue {
 
     private final Map<String, Food> foods = new LinkedHashMap<>();
 
-    private FoodCatalogue(List<Food> rows) {
+    private final String version;
+
+    private FoodCatalogue(List<Food> rows, String version) {
+        this.version = version;
         for (Food food : rows) {
             if (foods.putIfAbsent(food.id(), food) != null) {
                 throw new IllegalArgumentException("Food id repeats: " + food.id());
@@ -38,7 +41,13 @@ public final class FoodCatalogue {
 
     /** FOOD-4: an unknown value, a missing name or source, an impossible amount or a repeated id is refused. */
     public static FoodCatalogue parse(String csv) {
-        return new FoodCatalogue(CatalogueColumns.dataLines(csv, HEADER).stream().map(FoodCatalogue::row).toList());
+        return new FoodCatalogue(CatalogueColumns.dataLines(csv, HEADER).stream().map(FoodCatalogue::row).toList(),
+                Fingerprint.of(csv));
+    }
+
+    /** CCH-1: changes whenever the catalogue's content does. */
+    public String version() {
+        return version;
     }
 
     public List<Food> all() {

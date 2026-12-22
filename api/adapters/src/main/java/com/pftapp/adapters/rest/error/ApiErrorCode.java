@@ -28,7 +28,10 @@ public enum ApiErrorCode {
     BARCODE_TAKEN(HttpStatus.CONFLICT, "This barcode is already saved with another of your foods"),
     MY_FOODS_LIMIT(HttpStatus.BAD_REQUEST, "You have the most foods allowed (500)"),
     MY_FOOD_IN_USE(HttpStatus.CONFLICT, "This food is used in one of your meals"),
-    PRODUCT_LOOKUP_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "Product lookup is busy. Try again in a minute, or photo the label.");
+    PRODUCT_LOOKUP_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "Product lookup is busy. Try again in a minute, or photo the label."),
+    PAID_FEATURE(HttpStatus.FORBIDDEN, "This is a paid feature"),
+    AI_LIMIT_REACHED(HttpStatus.TOO_MANY_REQUESTS, "You used all of today's AI requests. Try again tomorrow"),
+    AI_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "The AI is not available right now. Add the food by search.");
 
     private final HttpStatus status;
     private final String title;

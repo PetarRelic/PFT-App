@@ -58,6 +58,23 @@ describe('App', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeInTheDocument();
   });
 
+  it.each([
+    [['AI_FOOD_LOG' as const], true],
+    [[], false],
+    [undefined, false],
+  ])('AIL-7, ENT-1: with entitlements %j, describing a meal is offered: %s', async (entitlements, offered) => {
+    const api = fakeApi({
+      restoreSession: vi.fn(async () => true),
+      getAccount: vi.fn(async () => account({ onboarding: { nextStep: 'SUMMARY', complete: true }, entitlements })),
+    });
+    await renderWithI18n(<App workoutStore={memoryStore()} api={api} loadApiStatus={up} />);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Meals' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Log other food' }));
+
+    expect(screen.queryAllByRole('button', { name: 'Calculate' })).toHaveLength(offered ? 1 : 0);
+  });
+
   it('ACC-02a: a completed account lands on Today after login', async () => {
     const api = fakeApi({ getAccount: vi.fn(async () => account({ onboarding: { nextStep: 'SUMMARY', complete: true } })) });
     await renderWithI18n(<App workoutStore={memoryStore()} api={api} loadApiStatus={up} />);

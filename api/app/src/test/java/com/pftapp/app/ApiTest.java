@@ -18,7 +18,9 @@ import java.time.Instant;
 
 /** Base for tests of the running API against a real, migrated PostgreSQL, on a fixed day: 1 Dec 2026. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = "pft.auth.jwt-secret=test-secret-with-at-least-thirty-two-bytes")
+        properties = {"pft.auth.jwt-secret=test-secret-with-at-least-thirty-two-bytes",
+                // No test may reach the real AI, even with a key in a developer's .env file.
+                "pft.ai-food-log.api-key="})
 @EnabledIf("com.pftapp.app.TestPostgres#isAvailable")
 @Import(ApiTest.FixedDay.class)
 abstract class ApiTest {

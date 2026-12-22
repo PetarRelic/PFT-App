@@ -1,0 +1,23 @@
+Add AI food logging, step 1 (M13)
+
+- Log other food: describe a meal in up to 300 characters, in Serbian or
+  English, and get a draft with grams, calories and macros per food (AIL-1).
+  Change grams, swap, remove, add by search or edit the values per 100 g, pick
+  the meal and the day, then Confirm. Nothing is logged before that. A logged
+  draft can be saved as a my meal (AIL-10).
+- One Claude Haiku 5.5 call with structured output; Java checks every row
+  (UFD-2, UFD-2a), asks once more when numbers don't add up and does all the
+  maths. Confirmed estimates become my foods tagged "AI estimate" and are
+  reused by name, so they are never estimated twice.
+- Phrase cache: a text confirmed before gives its draft without an AI call.
+- Paid only: the AI_FOOD_LOG entitlement, set by SQL (ENT-1 to ENT-3), checked
+  by the API. 30 AI requests a day per user.
+- Privacy: only the meal text goes to Anthropic. Logs have no text and no user.
+  New section on the privacy page; entitlements are in the data export.
+- Migration V8: user_entitlement, ai_draft_cache, ai_daily_usage.
+- New libraries: anthropic-java 3.24.0 (API), pg (web, end-to-end tests only).
+- Tests: domain, application, adapter (stub server) and API tests, web unit
+  tests, E2E-28 with a stand-in for the AI, and a 30-phrase accuracy check that
+  runs on demand.
+
+Spec: docs/specs/ai-food-logging.md

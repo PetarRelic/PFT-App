@@ -11,6 +11,7 @@ import com.pftapp.adapters.rest.profile.GoalDto;
 import com.pftapp.adapters.rest.profile.TargetsResponse;
 import com.pftapp.adapters.rest.profile.TrainingDto;
 import com.pftapp.adapters.rest.progress.DayLogResponse;
+import com.pftapp.application.account.GrantedEntitlement;
 import com.pftapp.application.gym.OwnExercise;
 import com.pftapp.application.gym.TrainingSchedule;
 import com.pftapp.application.privacy.AccountData;
@@ -53,7 +54,8 @@ public record ExportResponse(
         List<MyFoodResponse> myFoods,
         List<MyMealEntry> myMeals,
         List<MealTemplateResponse> mealTemplates,
-        StepSyncKeyEntry stepSyncKey) {
+        StepSyncKeyEntry stepSyncKey,
+        List<GrantedEntitlement> entitlements) {
 
     static final int FORMAT_VERSION = 1;
 
@@ -73,7 +75,8 @@ public record ExportResponse(
                 export.myFoods().stream().map(MyFoodResponse::from).toList(),
                 export.myMeals().stream().map(MyMealEntry::from).toList(),
                 export.mealTemplates().stream().map(MealTemplateResponse::from).toList(),
-                export.stepSyncKey().map(StepSyncKeyEntry::from).orElse(null));
+                export.stepSyncKey().map(StepSyncKeyEntry::from).orElse(null),
+                export.entitlements());
     }
 
     /** PRIV-01j: when my step sync key was made and last used, never the key or its hash. */

@@ -33,11 +33,16 @@ export interface OnboardingProgress {
   complete: boolean;
 }
 
+/** ENT-1: paid features an account can have. */
+export type Entitlement = 'AI_FOOD_LOG';
+
 export interface Account {
   email: string;
   onboarding: OnboardingProgress;
   acceptedDisclaimerVersion?: number;
   currentDisclaimerVersion: number;
+  /** ENT-1. Missing while an API from before AI food logging still runs. */
+  entitlements?: Entitlement[];
 }
 
 export interface BodyData {
@@ -127,7 +132,10 @@ export type ProblemCode =
   | 'BARCODE_TAKEN'
   | 'MY_FOODS_LIMIT'
   | 'MY_FOOD_IN_USE'
-  | 'PRODUCT_LOOKUP_UNAVAILABLE';
+  | 'PRODUCT_LOOKUP_UNAVAILABLE'
+  | 'PAID_FEATURE'
+  | 'AI_LIMIT_REACHED'
+  | 'AI_UNAVAILABLE';
 
 export type FieldRule =
   | 'UNDERAGE'

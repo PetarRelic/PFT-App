@@ -7,6 +7,9 @@ import com.pftapp.application.account.EmailTakenException;
 import com.pftapp.application.account.InputProblem;
 import com.pftapp.application.account.InvalidInputException;
 import com.pftapp.application.account.TooManyAttemptsException;
+import com.pftapp.application.foodlog.AiLimitReachedException;
+import com.pftapp.application.foodlog.AiUnavailableException;
+import com.pftapp.application.foodlog.PaidFeatureException;
 import com.pftapp.application.gym.ScheduleConflictException;
 import com.pftapp.application.gym.WorkoutInvalidException;
 import com.pftapp.application.gym.WorkoutLockedException;
@@ -183,6 +186,23 @@ public class ApiExceptionHandler {
     @ExceptionHandler(ProductLookupUnavailableException.class)
     ResponseEntity<ProblemResponse> productLookupUnavailable() {
         return problem(ApiErrorCode.PRODUCT_LOOKUP_UNAVAILABLE, List.of());
+    }
+
+    /** ENT-2. */
+    @ExceptionHandler(PaidFeatureException.class)
+    ResponseEntity<ProblemResponse> paidFeature() {
+        return problem(ApiErrorCode.PAID_FEATURE, List.of());
+    }
+
+    /** AIL-8. */
+    @ExceptionHandler(AiLimitReachedException.class)
+    ResponseEntity<ProblemResponse> aiLimitReached() {
+        return problem(ApiErrorCode.AI_LIMIT_REACHED, List.of());
+    }
+
+    @ExceptionHandler(AiUnavailableException.class)
+    ResponseEntity<ProblemResponse> aiUnavailable() {
+        return problem(ApiErrorCode.AI_UNAVAILABLE, List.of());
     }
 
     /** SYNC-10, SYNC-11b: refused step syncs are logged with the reason only, never the key or the steps. */

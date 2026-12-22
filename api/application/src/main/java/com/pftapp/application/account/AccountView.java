@@ -2,6 +2,7 @@ package com.pftapp.application.account;
 
 import com.pftapp.domain.onboarding.OnboardingStep;
 
+import java.util.List;
 import java.util.OptionalInt;
 
 public record AccountView(
@@ -9,5 +10,6 @@ public record AccountView(
         OnboardingStep nextStep,
         boolean complete,
         OptionalInt acceptedDisclaimerVersion,
-        int currentDisclaimerVersion) {
+        int currentDisclaimerVersion,
+        List<Entitlement> entitlements) {
 }

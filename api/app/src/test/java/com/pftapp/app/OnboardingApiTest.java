@@ -35,7 +35,7 @@ class OnboardingApiTest extends ApiTest {
 
         assertThat(response.statusCode()).isEqualTo(200);
         assertEquals("""
-                {"email":"petar@mail.com","onboarding":{"nextStep":"BODY","complete":false},"currentDisclaimerVersion":1}
+                {"email":"petar@mail.com","onboarding":{"nextStep":"BODY","complete":false},"currentDisclaimerVersion":1,"entitlements":[]}
                 """, response.body(), true);
     }
 

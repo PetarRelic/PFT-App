@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DinnerSuggestionScreen } from '../dinner/DinnerSuggestionScreen';
+import { DescribeMeal } from '../aiFood/DescribeMeal';
+import { MealDraftSheet } from '../aiFood/MealDraftSheet';
+import type { AiDraft } from '../api/aiFoodLogTypes';
 import type { EntryChange, EntryRequest, Food, FoodEntry, MealDay, MealSuggestions, MealType, SuggestedMeal } from '../api/mealTypes';
 import { MyFoodsPanel } from '../scan/MyFoodsPanel';
 import { foodOf } from '../scan/myFoodText';
@@ -19,7 +22,7 @@ import { MyMealsPanel } from './MyMealsPanel';
 import { SuggestionList } from './SuggestionList';
 import { useMealDay } from './useMealDay';
 
-type OpenSheet = { kind: 'meal'; meal: SuggestedMeal } | { kind: 'food' };
+type OpenSheet = { kind: 'meal'; meal: SuggestedMeal } | { kind: 'food' } | { kind: 'draft'; draft: AiDraft };
 type View = 'day' | 'myMeals' | 'myFoods' | 'scan' | 'dinner';
 
 interface MealsScreenProps {
@@ -33,18 +36,21 @@ interface MealsScreenProps {
   openDinner?: boolean;
   /** DIN-10c: Back from a Dinner suggestion opened on Today goes back to Today. */
   onDinnerBack?: () => void;
+  /** AIL-7: the account has AI food logging. */
+  canDescribeMeals?: boolean;
 }
 
 /**
  * UI-6 to UI-8, UI-14, DIN-10c: one day of meals, its suggestions, my meals and templates, my foods, Scan a food and
  * the Dinner suggestion.
  */
-export function MealsScreen({ api, today, initialSlot, scanTools, openDinner = false, onDinnerBack }: MealsScreenProps) {
+export function MealsScreen({ api, today, initialSlot, scanTools, openDinner = false, onDinnerBack, canDescribeMeals = false }: MealsScreenProps) {
   const { t } = useTranslation();
   const [date, setDate] = useState(today);
   const [view, setView] = useState<View>(openDinner ? 'dinner' : 'day');
   const [dinnerFromToday, setDinnerFromToday] = useState(openDinner);
   const [scannedFood, setScannedFood] = useState<Food>();
+  const [mealText, setMealText] = useState('');
   const { day, failed, reload } = useMealDay(api.getMealDay, date);
 
   if (view === 'myMeals') {
@@ -107,6 +113,9 @@ export function MealsScreen({ api, today, initialSlot, scanTools, openDinner = f
             onOpenDinner={() => setView('dinner')}
             scannedFood={scannedFood}
             onScannedFoodDone={() => setScannedFood(undefined)}
+            canDescribeMeals={canDescribeMeals}
+            mealText={mealText}
+            onMealTextChange={setMealText}
           />
         )}
       </section>
@@ -140,9 +149,25 @@ interface MealDayViewProps {
   /** UI-14: a food just scanned, shown chosen in the Log other food sheet. */
   scannedFood?: Food;
   onScannedFoodDone: () => void;
+  canDescribeMeals: boolean;
+  /** AIL-2: what I wrote stays when the sheet closes, until it is logged. */
+  mealText: string;
+  onMealTextChange: (text: string) => void;
 }
 
-function MealDayView({ day, api, onChanged, initialSlot, onScan, onOpenDinner, scannedFood, onScannedFoodDone }: MealDayViewProps) {
+function MealDayView({
+  day,
+  api,
+  onChanged,
+  initialSlot,
+  onScan,
+  onOpenDinner,
+  scannedFood,
+  onScannedFoodDone,
+  canDescribeMeals,
+  mealText,
+  onMealTextChange,
+}: MealDayViewProps) {
   const { t, i18n } = useTranslation();
   const [chosen, setChosen] = useState<MealType | undefined>(initialSlot);
   const [sheet, setSheet] = useState<OpenSheet>();
@@ -188,6 +213,12 @@ function MealDayView({ day, api, onChanged, initialSlot, onScan, onOpenDinner, s
       await api.saveMealTemplate(day.dayKind, day.date);
       setTemplateSaved(true);
     });
+  const language = i18n.language.startsWith('sr') ? 'SR' : 'EN';
+  const draftConfirmed = (loggedAs: MealType) => {
+    onMealTextChange('');
+    setChosen(loggedAs);
+    onChanged();
+  };
   const kindName = t(`meals.dayKind.${day.dayKind}`);
 
   return (
@@ -243,12 +274,37 @@ function MealDayView({ day, api, onChanged, initialSlot, onScan, onOpenDinner, s
           onClose={() => setSheet(undefined)}
         />
       )}
+      {sheet?.kind === 'draft' && (
+        <MealDraftSheet
+          draft={sheet.draft}
+          today={day.today}
+          slots={day.slots}
+          allergies={day.filters.allergies}
+          search={api.searchFoods}
+          confirm={(confirmed) => api.confirmMealDraft({ ...confirmed, text: mealText.trim(), language })}
+          onConfirmed={draftConfirmed}
+          saveAsMyMeal={api.addMyMeal}
+          onClose={closeSheet}
+        />
+      )}
       {(sheet?.kind === 'food' || scannedFood) && (
         <FoodSearchSheet
           key={scannedFood?.id ?? 'search'}
           search={api.searchFoods}
           canEat={eatable}
           initialFood={scannedFood}
+          describeMeal={
+            canDescribeMeals ? (
+              <DescribeMeal
+                text={mealText}
+                onTextChange={onMealTextChange}
+                draftFrom={(text) => api.draftMealFromText({ text, mealType, date: day.date, language })}
+                onDraft={(draft) => setSheet({ kind: 'draft', draft })}
+              />
+            ) : (
+              <p className="text-sm text-muted">{t('aiFood.problems.paid')}</p>
+            )
+          }
           onAdd={(food, grams, eaten) => add({ kind: 'FOOD', refId: food.id, amount: grams, eaten })}
           onClose={closeSheet}
           onScan={() => {

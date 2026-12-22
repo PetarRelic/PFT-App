@@ -4,6 +4,7 @@ import type { PftApi } from '../api/apiClient';
 import { ApiError } from '../api/ApiError';
 import type { MyFood } from '../api/scanTypes';
 import { Button } from '../ui/Button';
+import { Tag } from '../ui/Tag';
 import { formatNumber } from '../ui/numbers';
 import { MyFoodForm } from './MyFoodForm';
 import { draftFor } from './myFoodForm';
@@ -127,6 +128,11 @@ function MyFoodRow({ food, language, onEdit, remove, onRemoved }: MyFoodRowProps
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1">
           <span className="text-[15px] font-semibold">{food.name}</span>
+          {food.source === 'AI_ESTIMATE' && (
+            <span className="self-start">
+              <Tag>{t('aiFood.aiEstimate')}</Tag>
+            </span>
+          )}
           <span className="text-xs text-muted">{facts}</span>
         </div>
         <div className="flex shrink-0 gap-1.5">

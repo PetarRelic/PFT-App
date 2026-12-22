@@ -1,4 +1,5 @@
 import { ApiError, apiErrorFrom } from './ApiError';
+import type { AiDraft, AiDraftConfirmation, AiDraftRequest } from './aiFoodLogTypes';
 import type {
   ExerciseItem,
   ExerciseResult,
@@ -101,6 +102,8 @@ export interface PftApi {
   deleteMyFood(id: string): Promise<void>;
   lookUpBarcode(code: string): Promise<BarcodeLookup>;
   parseLabel(text: string): Promise<LabelValues>;
+  draftMealFromText(request: AiDraftRequest): Promise<AiDraft>;
+  confirmMealDraft(confirmation: AiDraftConfirmation): Promise<FoodEntry[]>;
 }
 
 /** PRIV-01: the downloaded file with everything the app stores about me. */
@@ -121,6 +124,7 @@ function fileNameOf(response: Response): string {
 const STEP_SYNC_KEY_PATH = '/api/me/step-sync-key';
 
 /** UFD: my foods. */
+const AI_DRAFT_PATH = '/api/food-log/ai-draft';
 const MY_FOODS_PATH = '/api/my-foods';
 
 /** Workouts between two days (oldest first), or the latest ones (newest first). */
@@ -264,5 +268,7 @@ export function createApiClient(fetcher: typeof fetch = fetch.bind(globalThis)):
     deleteMyFood: (id) => send('DELETE', `${MY_FOODS_PATH}/${encodeURIComponent(id)}`),
     lookUpBarcode: (code) => send('GET', `/api/barcodes/${encodeURIComponent(code)}`),
     parseLabel: async (text) => (await send<{ per100g: LabelValues }>('POST', '/api/foods/label-parse', { text })).per100g,
+    draftMealFromText: (request) => send('POST', AI_DRAFT_PATH, request),
+    confirmMealDraft: (confirmation) => send('POST', `${AI_DRAFT_PATH}/confirmation`, confirmation),
   };
 }

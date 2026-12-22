@@ -37,6 +37,12 @@
             <artifactId>bcprov-jdk18on</artifactId>
             <version>${bouncycastle.version}</version>
         </dependency>
+        <dependency>
+            <!-- Claude, for AI food logging (docs/specs/ai-food-logging.md) -->
+            <groupId>com.anthropic</groupId>
+            <artifactId>anthropic-java</artifactId>
+            <version>${anthropic.version}</version>
+        </dependency>
 
         <dependency>
             <groupId>org.springframework.boot</groupId>

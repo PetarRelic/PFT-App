@@ -5,7 +5,7 @@ import com.pftapp.domain.food.Nutrients;
 /** Nutrients rounded to 0.1 (contract schema Nutrients). */
 public record NutrientsResponse(double kcal, double proteinG, double fatG, double carbsG, double fiberG) {
 
-    static NutrientsResponse from(Nutrients n) {
+    public static NutrientsResponse from(Nutrients n) {
         return new NutrientsResponse(tenth(n.kcal()), tenth(n.proteinG()), tenth(n.fatG()), tenth(n.carbsG()),
                 tenth(n.fiberG()));
     }

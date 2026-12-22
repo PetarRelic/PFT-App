@@ -36,6 +36,12 @@ describe('MyFoodsPanel', () => {
     expect(within(rows[1] as HTMLElement).getByText('250 kcal / 100 g · serving 40 g')).toBeInTheDocument();
   });
 
+  it('AIL-11: a food the AI estimated is tagged', async () => {
+    await openPanel(fakeApi({ listMyFoods: vi.fn(async () => [AJVAR, myFood({ source: 'AI_ESTIMATE' })]) }));
+
+    expect(await screen.findAllByText('AI estimate')).toHaveLength(1);
+  });
+
   it('UFD-7: with no foods yet it says where they come from', async () => {
     await openPanel(fakeApi());
 

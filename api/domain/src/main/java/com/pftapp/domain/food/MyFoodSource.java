@@ -4,5 +4,7 @@ package com.pftapp.domain.food;
 public enum MyFoodSource {
     SCAN,
     OFF,
-    MANUAL
+    MANUAL,
+    /** AIL-11: estimated by the AI and confirmed by the user. */
+    AI_ESTIMATE
 }

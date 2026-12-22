@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Food, HouseholdUnit } from '../api/mealTypes';
 import { Button } from '../ui/Button';
@@ -6,10 +6,8 @@ import { NumberField } from '../ui/fields';
 import { formatNumber, parseDecimal, toInputText } from '../ui/numbers';
 import { FoodPicker } from './FoodPicker';
 import { MacroLine } from './MacroLine';
-import { forGrams, GRAMS, localName } from './mealsText';
+import { forGrams, GRAMS, localName, startingGrams } from './mealsText';
 import { Sheet } from './Sheet';
-
-const DEFAULT_GRAMS = 100;
 
 interface FoodSearchSheetProps {
   search: (query: string) => Promise<Food[]>;
@@ -20,10 +18,12 @@ interface FoodSearchSheetProps {
   onScan?: () => void;
   /** UI-14: the food just scanned, chosen with one serving or 100 g. */
   initialFood?: Food;
+  /** AIL-1, AIL-7: describe a meal in words, above the search. */
+  describeMeal?: ReactNode;
 }
 
 /** UI-7, FOOD-6, MEAL-03b, UI-14: find or scan a single food and log it in grams or household units. */
-export function FoodSearchSheet({ search, canEat, onAdd, onClose, onScan, initialFood }: FoodSearchSheetProps) {
+export function FoodSearchSheet({ search, canEat, onAdd, onClose, onScan, initialFood, describeMeal }: FoodSearchSheetProps) {
   const { t, i18n } = useTranslation();
   const [food, setFood] = useState<Food | undefined>(initialFood);
   const [gramsText, setGramsText] = useState(() => (initialFood ? startingGrams(initialFood, i18n.language) : ''));
@@ -37,6 +37,7 @@ export function FoodSearchSheet({ search, canEat, onAdd, onClose, onScan, initia
 
   return (
     <Sheet title={t('meals.logOther')} onClose={onClose}>
+      {!food && describeMeal}
       {!food && onScan && (
         <Button variant="secondary" onClick={onScan}>
           {t('meals.search.scan')}
@@ -64,11 +65,6 @@ export function FoodSearchSheet({ search, canEat, onAdd, onClose, onScan, initia
       )}
     </Sheet>
   );
-}
-
-/** FOOD-6, UI-14: one household unit or serving when the food has one, else 100 g. */
-function startingGrams(food: Food, language: string): string {
-  return toInputText(food.unit?.grams ?? DEFAULT_GRAMS, language);
 }
 
 /** FOOD-6: 1, 2 or 3 household units, such as eggs or slices. */

@@ -1,12 +1,10 @@
 package com.pftapp.domain.food;
 
-import java.text.Normalizer;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 
-/** FOOD-6: matching ignores case, Serbian accents and word order. */
+/** FOOD-6: matching ignores case, Serbian accents, Cyrillic or Latin, and word order. */
 final class FoodSearch {
 
     static final int MAX_RESULTS = 20;
@@ -21,26 +19,20 @@ final class FoodSearch {
     }
 
     static Optional<FoodSearch> of(String query) {
-        String text = plain(query == null ? "" : query);
+        String text = SerbianText.plain(query == null ? "" : query);
         return text.length() < MIN_LETTERS ? Optional.empty() : Optional.of(new FoodSearch(text));
     }
 
     boolean matches(Food food) {
-        return matches(plain(food.nameSr())) || matches(plain(food.nameEn()));
+        return matches(SerbianText.plain(food.nameSr())) || matches(SerbianText.plain(food.nameEn()));
     }
 
     boolean startsName(Food food) {
-        return plain(food.nameSr()).startsWith(text) || plain(food.nameEn()).startsWith(text)
-                || plain(food.nameSr()).startsWith(words.getFirst()) || plain(food.nameEn()).startsWith(words.getFirst());
+        return SerbianText.plain(food.nameSr()).startsWith(text) || SerbianText.plain(food.nameEn()).startsWith(text)
+                || SerbianText.plain(food.nameSr()).startsWith(words.getFirst()) || SerbianText.plain(food.nameEn()).startsWith(words.getFirst());
     }
 
     private boolean matches(String name) {
         return words.stream().allMatch(name::contains);
-    }
-
-    /** Lower case, đ as dj, other accents removed (č, ć, š, ž). */
-    static String plain(String value) {
-        String lower = value.strip().toLowerCase(Locale.ROOT).replace("đ", "dj");
-        return Normalizer.normalize(lower, Normalizer.Form.NFD).replaceAll("\\p{M}", "");
     }
 }

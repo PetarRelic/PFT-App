@@ -19,10 +19,10 @@ class ExportCoverageTest {
 
     private static final Set<String> EXPORTED = Set.of(
             "user_account", "profile", "training_schedule", "own_exercise", "workout", "daily_log", "plan_change",
-            "food_entry", "my_meal", "meal_template", "step_sync_key", "user_food");
+            "food_entry", "my_meal", "meal_template", "step_sync_key", "user_food", "user_entitlement");
 
-    /** Security data and bookkeeping that is not about the user (PRIV-01d). */
-    private static final Set<String> NOT_EXPORTED = Set.of("refresh_token", "food_day");
+    /** Security data and bookkeeping that is not about the user (PRIV-01d); AI drafts hold a code, not the text (CCH-1). */
+    private static final Set<String> NOT_EXPORTED = Set.of("refresh_token", "food_day", "ai_draft_cache", "ai_daily_usage");
 
     @Test
     @DisplayName("PRIV-01f: every table with a user_id column is exported or named as left out")

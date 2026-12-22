@@ -156,4 +156,20 @@ describe('apiClient', () => {
 
     await expect(createApiClient(fetcher).exportMyData()).rejects.toMatchObject({ code: 'NETWORK' });
   });
+
+  it('AIL-1, AIL-4: asks for a draft from text, and confirms one', async () => {
+    const request = { text: '2 jaja', mealType: 'BREAKFAST' as const, date: '2026-12-01', language: 'SR' as const };
+    const { fetcher, calls } = fakeFetch({
+      '/api/food-log/ai-draft': [json(200, { rows: [] })],
+      '/api/food-log/ai-draft/confirmation': [json(201, [])],
+    });
+    const api = createApiClient(fetcher);
+
+    await api.draftMealFromText(request);
+    await api.confirmMealDraft({ ...request, rows: [{ foodId: 'egg', grams: 100, amountSource: 'STATED' }] });
+
+    expect(calls.map((call) => call.init.method)).toEqual(['POST', 'POST']);
+    expect(JSON.parse(String(calls[0]?.init.body))).toEqual(request);
+    expect(JSON.parse(String(calls[1]?.init.body))).toMatchObject({ rows: [{ foodId: 'egg', grams: 100, amountSource: 'STATED' }] });
+  });
 });
