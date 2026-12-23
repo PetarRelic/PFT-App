@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { MealDay, MealType } from '../api/mealTypes';
 import { formatNumber } from '../ui/numbers';
@@ -9,10 +10,12 @@ interface MealsListProps {
   onOpenMeals: (mealType?: MealType) => void;
   /** PWA-5: offline, meals can't be changed. */
   readOnly?: boolean;
+  /** ORG-2a: takes the place of the dinner row when it is time for dinner. */
+  dinner?: ReactNode;
 }
 
 /** HOME-01e: one row per meal slot with its state and kcal; an empty slot can be picked from the kcal left. */
-export function MealsList({ day, onOpenMeals, readOnly = false }: MealsListProps) {
+export function MealsList({ day, onOpenMeals, readOnly = false, dinner }: MealsListProps) {
   const { t, i18n } = useTranslation();
   const kcalLeft = calories(day).left;
   return (
@@ -24,15 +27,21 @@ export function MealsList({ day, onOpenMeals, readOnly = false }: MealsListProps
         {readOnly ? (
           <span className="text-sm text-muted">{t('offline.needsConnection')}</span>
         ) : (
-          <button type="button" onClick={() => onOpenMeals(undefined)} className="min-h-11 text-sm font-semibold text-link">
+          <button type="button" onClick={() => onOpenMeals(undefined)} className="min-h-12 text-sm font-semibold text-link">
             {t('today.meals.add')}
           </button>
         )}
       </div>
       <ul className="flex flex-col">
-        {mealRows(day, i18n.language).map((row) => (
-          <Row key={row.mealType} row={row} kcalLeft={kcalLeft} onPick={readOnly ? undefined : () => onOpenMeals(row.mealType)} />
-        ))}
+        {mealRows(day, i18n.language).map((row) =>
+          row.mealType === 'DINNER' && dinner ? (
+            <li key={row.mealType} aria-label={t('meals.types.DINNER')} className="-mx-2 border-t border-line py-2">
+              {dinner}
+            </li>
+          ) : (
+            <Row key={row.mealType} row={row} kcalLeft={kcalLeft} onPick={readOnly ? undefined : () => onOpenMeals(row.mealType)} />
+          ),
+        )}
       </ul>
     </section>
   );
@@ -60,7 +69,7 @@ function Row({ row, kcalLeft, onPick }: { row: MealRow; kcalLeft: number; onPick
       </div>
       {row.state !== 'empty' && <span className="text-sm font-semibold whitespace-nowrap">{`${formatNumber(row.kcal, i18n.language, 0)} ${t('common.kcal')}`}</span>}
       {row.state === 'empty' && onPick && (
-        <button type="button" aria-label={t('today.meals.pickLabel', { meal: mealName })} onClick={onPick} className="min-h-11 px-1 text-sm font-semibold text-link">
+        <button type="button" aria-label={t('today.meals.pickLabel', { meal: mealName })} onClick={onPick} className="min-h-12 px-1 text-sm font-semibold text-link">
           {t('today.meals.pick')}
         </button>
       )}

@@ -135,10 +135,10 @@ A disclaimer lowers the risk but cannot remove every liability; for example, Ser
 
 **PRF-05 Edit profile.**
 
-- **PRF-05a** Given onboarding is complete, the Profile screen shows every answer grouped like the questionnaire steps, and I can change any group and save it.
+- **PRF-05a** Given onboarding is complete, the Profile screen shows every answer grouped like the questionnaire steps, and I can change any group and save it. *(Replaced on 23 Dec 2026 by ORG-5, every group of answers has its own page: [redesign.md](redesign.md).)*
 - **PRF-05b** Given I change weight, activity level, goal, pace, meals or carb style, when I save, then the calorie target and macros are worked out again and the new values are shown. The goal date is worked out again from the new weight.
 - **PRF-05c** The same server checks as the questionnaire apply. A change that would stop the questionnaire (for example a new goal under BMI 18.5) is refused with the same message and nothing is saved.
-- **PRF-05d** The Profile screen also has the language and theme switches, Log out (ACC-02e) and Delete account (ACC-03).
+- **PRF-05d** The Profile screen also has the language and theme switches, Log out (ACC-02e) and Delete account (ACC-03). *(Replaced on 23 Dec 2026 by ORG-5, three lists of rows: [redesign.md](redesign.md).)*
 
 ## Data and migrations
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PftApi } from '../api/apiClient';
 import type { StepSyncKeyStatus } from '../api/stepSyncTypes';
@@ -19,7 +19,6 @@ type Confirming = 'newKey' | 'revoke';
 /** UI-11: my step sync key in Profile: create it, see the last sync, make a new one or revoke it (SYNC-01 to SYNC-04). */
 export function StepSyncCard({ api, copy = copyToClipboard, now = () => new Date() }: StepSyncCardProps) {
   const { t } = useTranslation();
-  const titleId = useId();
   const [status, setStatus] = useState<StepSyncKeyStatus>();
   const [newKey, setNewKey] = useState<string>();
   const [confirming, setConfirming] = useState<Confirming>();
@@ -57,10 +56,7 @@ export function StepSyncCard({ api, copy = copyToClipboard, now = () => new Date
   }
 
   return (
-    <section aria-labelledby={titleId} className="flex flex-col gap-3 rounded-card bg-surface-2 p-5">
-      <h2 id={titleId} className="font-display text-xl font-bold">
-        {t('stepSync.card.title')}
-      </h2>
+    <section aria-label={t('stepSync.card.title')} className="flex flex-col gap-3 rounded-card bg-surface p-5">
       {status && !status.exists && (
         <>
           <p className="text-sm">{t('stepSync.card.intro')}</p>
@@ -119,10 +115,10 @@ function KeyActions({ lastSync, confirming, busy, onAsk, onConfirm }: KeyActions
         {t('stepSync.card.guide')}
       </a>
       <div className="flex flex-wrap gap-3">
-        <Button variant="secondary" className="min-h-11 px-4 text-sm" disabled={busy} onClick={() => onAsk('newKey')}>
+        <Button variant="secondary" className="min-h-12 px-4 text-sm" disabled={busy} onClick={() => onAsk('newKey')}>
           {t('stepSync.card.newKey')}
         </Button>
-        <Button variant="danger" className="min-h-11 px-4 text-sm" disabled={busy} onClick={() => onAsk('revoke')}>
+        <Button variant="danger" className="min-h-12 px-4 text-sm" disabled={busy} onClick={() => onAsk('revoke')}>
           {t('stepSync.card.revoke')}
         </Button>
       </div>

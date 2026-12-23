@@ -118,3 +118,53 @@ export function ProfileIcon({ size }: { size?: number }) {
     </StrokeIcon>
   );
 }
+
+export function BackIcon({ size = 18 }: { size?: number }) {
+  return (
+    <StrokeIcon size={size}>
+      <path d="M15 18l-6-6 6-6" />
+    </StrokeIcon>
+  );
+}
+
+export function NextIcon({ size = 16 }: { size?: number }) {
+  return (
+    <StrokeIcon size={size}>
+      <path d="M9 6l6 6-6 6" />
+    </StrokeIcon>
+  );
+}
+
+export function DownIcon({ size = 16 }: { size?: number }) {
+  return (
+    <StrokeIcon size={size}>
+      <path d="M6 9l6 6 6-6" />
+    </StrokeIcon>
+  );
+}
+
+export function DescribeIcon({ size = 24 }: { size?: number }) {
+  return (
+    <StrokeIcon size={size}>
+      <path d="M4 5h16v11H9l-5 4z" />
+      <path d="M8 9h8M8 12h5" />
+    </StrokeIcon>
+  );
+}
+
+export function ScanIcon({ size = 24 }: { size?: number }) {
+  return (
+    <StrokeIcon size={size}>
+      <path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 8v8M12 8v8M16 8v8" />
+    </StrokeIcon>
+  );
+}
+
+export function SearchIcon({ size = 24 }: { size?: number }) {
+  return (
+    <StrokeIcon size={size}>
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="M16 16l4 4" />
+    </StrokeIcon>
+  );
+}

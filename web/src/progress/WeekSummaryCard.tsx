@@ -36,11 +36,11 @@ export function WeekSummaryCard({ firstWeek, lastFinishedWeek, loadWeek, version
   return (
     <section aria-label={title} className="flex flex-col gap-3 rounded-card bg-surface p-5">
       <div className="flex items-center justify-between gap-2">
-        <button type="button" aria-label={t('progress.week.previous')} disabled={weekStart <= firstWeek} onClick={() => setWeekStart(addDays(weekStart, -7))} className="min-h-11 min-w-11 rounded-pill bg-surface-2 font-bold disabled:opacity-40">
+        <button type="button" aria-label={t('progress.week.previous')} disabled={weekStart <= firstWeek} onClick={() => setWeekStart(addDays(weekStart, -7))} className="min-h-12 min-w-12 rounded-pill bg-surface-2 font-bold disabled:opacity-40">
           ‹
         </button>
         <h2 className="text-center text-[15px] font-semibold">{title}</h2>
-        <button type="button" aria-label={t('progress.week.next')} disabled={weekStart >= lastFinishedWeek} onClick={() => setWeekStart(addDays(weekStart, 7))} className="min-h-11 min-w-11 rounded-pill bg-surface-2 font-bold disabled:opacity-40">
+        <button type="button" aria-label={t('progress.week.next')} disabled={weekStart >= lastFinishedWeek} onClick={() => setWeekStart(addDays(weekStart, 7))} className="min-h-12 min-w-12 rounded-pill bg-surface-2 font-bold disabled:opacity-40">
           ›
         </button>
       </div>

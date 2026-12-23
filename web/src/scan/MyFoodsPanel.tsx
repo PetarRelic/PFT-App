@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { PftApi } from '../api/apiClient';
 import { ApiError } from '../api/ApiError';
 import type { MyFood } from '../api/scanTypes';
+import { useBack } from '../navigation/useBack';
 import { Button } from '../ui/Button';
 import { Tag } from '../ui/Tag';
 import { formatNumber } from '../ui/numbers';
@@ -32,6 +33,8 @@ export function MyFoodsPanel({ api, onBack, scanTools }: MyFoodsPanelProps) {
     setView({ kind: 'list' });
     setVersion((current) => current + 1);
   }, []);
+
+  useBack(() => setView({ kind: 'list' }), view.kind !== 'list');
 
   useEffect(() => {
     let active = true;
@@ -88,7 +91,7 @@ function Header({ id, title, backLabel, onBack }: { id: string; title: string; b
       <h1 id={id} className="font-display text-3xl leading-tight font-bold tracking-tight">
         {title}
       </h1>
-      <button type="button" onClick={onBack} className="min-h-11 shrink-0 rounded-pill border border-line bg-surface px-4 text-[13px] font-semibold">
+      <button type="button" onClick={onBack} className="min-h-12 shrink-0 rounded-pill border border-line bg-surface px-4 text-[13px] font-semibold">
         {backLabel}
       </button>
     </div>
@@ -136,10 +139,10 @@ function MyFoodRow({ food, language, onEdit, remove, onRemoved }: MyFoodRowProps
           <span className="text-xs text-muted">{facts}</span>
         </div>
         <div className="flex shrink-0 gap-1.5">
-          <button type="button" aria-label={t('myFoods.edit', { name: food.name })} onClick={onEdit} className="min-h-11 rounded-pill bg-surface-2 px-3 text-sm font-semibold">
+          <button type="button" aria-label={t('myFoods.edit', { name: food.name })} onClick={onEdit} className="min-h-12 rounded-pill bg-surface-2 px-3 text-sm font-semibold">
             {t('common.edit')}
           </button>
-          <button type="button" aria-label={t('myFoods.delete', { name: food.name })} onClick={() => setConfirming(true)} className="min-h-11 min-w-11 rounded-pill bg-surface-2 font-bold">
+          <button type="button" aria-label={t('myFoods.delete', { name: food.name })} onClick={() => setConfirming(true)} className="min-h-12 min-w-12 rounded-pill bg-surface-2 font-bold">
             ×
           </button>
         </div>
@@ -147,10 +150,10 @@ function MyFoodRow({ food, language, onEdit, remove, onRemoved }: MyFoodRowProps
       {confirming && (
         <div className="flex flex-wrap items-center gap-2 border-t border-line pt-2">
           <span className="flex-1 text-sm">{t('myFoods.confirmDelete', { name: food.name })}</span>
-          <button type="button" onClick={() => void confirmDelete()} className="min-h-11 rounded-pill border-2 border-accent px-4 text-sm font-semibold">
+          <button type="button" onClick={() => void confirmDelete()} className="min-h-12 rounded-pill border-2 border-accent px-4 text-sm font-semibold">
             {t('myFoods.confirm')}
           </button>
-          <button type="button" onClick={() => setConfirming(false)} className="min-h-11 rounded-pill bg-surface-2 px-4 text-sm font-semibold">
+          <button type="button" onClick={() => setConfirming(false)} className="min-h-12 rounded-pill bg-surface-2 px-4 text-sm font-semibold">
             {t('common.cancel')}
           </button>
         </div>

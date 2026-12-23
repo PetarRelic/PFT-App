@@ -65,7 +65,7 @@ export function CropEditor({ photoUrl, box, onChange }: CropEditorProps) {
           onPointerDown={(event) => event.currentTarget.setPointerCapture?.(event.pointerId)}
           onPointerMove={(event) => drag(corner, event)}
           onKeyDown={(event) => nudge(corner, event)}
-          className="absolute size-11 -translate-x-1/2 -translate-y-1/2 rounded-full border-4 border-white bg-accent shadow-md"
+          className="absolute size-12 -translate-x-1/2 -translate-y-1/2 rounded-full border-4 border-white bg-accent shadow-md"
           style={{ left: percent(corner.endsWith('Left') ? box.left : box.right), top: percent(corner.startsWith('top') ? box.top : box.bottom) }}
         />
       ))}

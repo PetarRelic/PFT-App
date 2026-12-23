@@ -34,7 +34,7 @@ export function ProgressScreen({ api }: { api: ProgressApi }) {
           {t('nav.progress')}
         </h1>
         {!logging && (
-          <button type="button" onClick={() => setLogging(true)} className="min-h-11 rounded-pill bg-accent px-5 text-sm font-semibold text-accent-ink">
+          <button type="button" onClick={() => setLogging(true)} className="min-h-12 rounded-pill bg-accent px-5 text-sm font-semibold text-accent-ink">
             {t('progress.log')}
           </button>
         )}
@@ -90,7 +90,7 @@ function TrendCard({ progress, range, onRange }: { progress: Progress; range: Ch
               type="button"
               aria-pressed={option === range}
               onClick={() => onRange(option)}
-              className="min-h-11 min-w-11 rounded-pill px-2.5 text-xs font-semibold text-muted aria-pressed:bg-surface aria-pressed:text-ink"
+              className="min-h-12 min-w-12 rounded-pill px-2.5 text-xs font-semibold text-muted aria-pressed:bg-surface aria-pressed:text-ink"
             >
               {t(`progress.range.${option}`)}
             </button>

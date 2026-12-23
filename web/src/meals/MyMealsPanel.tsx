@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { DayKind, MealTemplate, MyMeal } from '../api/mealTypes';
+import { useBack } from '../navigation/useBack';
 import { Button } from '../ui/Button';
 import { MacroLine } from './MacroLine';
 import type { MealsApi } from './mealsApi';
@@ -18,6 +19,8 @@ export function MyMealsPanel({ api, onBack }: { api: MealsApi; onBack: () => voi
   const [editing, setEditing] = useState<Editing>();
   const [version, setVersion] = useState(0);
   const reload = useCallback(() => setVersion((current) => current + 1), []);
+
+  useBack(() => setEditing(undefined), editing !== undefined);
 
   useEffect(() => {
     let active = true;
@@ -58,7 +61,7 @@ export function MyMealsPanel({ api, onBack }: { api: MealsApi; onBack: () => voi
         <h1 id="my-meals-title" className="font-display text-3xl leading-tight font-bold tracking-tight">
           {t('meals.my.title')}
         </h1>
-        <button type="button" onClick={onBack} className="min-h-11 rounded-pill border border-line bg-surface px-4 text-[13px] font-semibold">
+        <button type="button" onClick={onBack} className="min-h-12 rounded-pill border border-line bg-surface px-4 text-[13px] font-semibold">
           {t('meals.my.back')}
         </button>
       </div>
@@ -75,10 +78,10 @@ export function MyMealsPanel({ api, onBack }: { api: MealsApi; onBack: () => voi
                 <MacroLine nutrients={meal.perServing} />
               </div>
               <div className="flex shrink-0 gap-1.5">
-                <button type="button" aria-label={t('meals.my.edit', { name: meal.name })} onClick={() => setEditing({ meal })} className="min-h-11 rounded-pill bg-surface-2 px-3 text-sm font-semibold">
+                <button type="button" aria-label={t('meals.my.edit', { name: meal.name })} onClick={() => setEditing({ meal })} className="min-h-12 rounded-pill bg-surface-2 px-3 text-sm font-semibold">
                   {t('common.edit')}
                 </button>
-                <button type="button" aria-label={t('meals.my.delete', { name: meal.name })} onClick={() => void run(() => api.deleteMyMeal(meal.id))} className="min-h-11 min-w-11 rounded-pill bg-surface-2 font-bold">
+                <button type="button" aria-label={t('meals.my.delete', { name: meal.name })} onClick={() => void run(() => api.deleteMyMeal(meal.id))} className="min-h-12 min-w-12 rounded-pill bg-surface-2 font-bold">
                   ×
                 </button>
               </div>
@@ -99,7 +102,7 @@ export function MyMealsPanel({ api, onBack }: { api: MealsApi; onBack: () => voi
                 <span className="text-xs text-muted">{template ? t('meals.template.meals', { count: template.entries.length }) : t('meals.template.none')}</span>
               </span>
               {template && (
-                <button type="button" aria-label={t('meals.template.delete', { kind: name })} onClick={() => void run(() => api.deleteMealTemplate(kind))} className="min-h-11 rounded-pill bg-surface-2 px-3 text-sm font-semibold">
+                <button type="button" aria-label={t('meals.template.delete', { kind: name })} onClick={() => void run(() => api.deleteMealTemplate(kind))} className="min-h-12 rounded-pill bg-surface-2 px-3 text-sm font-semibold">
                   {t('meals.template.deleteShort')}
                 </button>
               )}

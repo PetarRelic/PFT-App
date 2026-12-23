@@ -21,7 +21,7 @@ const NO_CAMERA: ScanTools = {
 };
 
 async function openMeals(api = fakeApi()) {
-  await renderWithI18n(<MealsScreen api={api} today={TODAY} />);
+  await renderWithI18n(<MealsScreen api={api} today={TODAY} account="petar@mail.com" />);
   await screen.findByRole('region', { name: 'Calories left' });
   return api;
 }
@@ -130,11 +130,11 @@ describe('MealsScreen', () => {
     expect(within(sheet).getByText('Saved to my meals')).toBeInTheDocument();
   });
 
-  it('FOOD-6, MEAL-03b: Log other food finds a food and logs grams as eaten, with household units', async () => {
+  it('ORG-3b, FOOD-6, MEAL-03b: Search finds a food and logs grams as eaten, with household units', async () => {
     const api = await openMeals();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Log other food' }));
-    const sheet = screen.getByRole('dialog', { name: 'Log other food' });
+    await userEvent.click(screen.getByRole('button', { name: 'Search' }));
+    const sheet = screen.getByRole('dialog', { name: 'Log a food' });
     await userEvent.type(within(sheet).getByLabelText('Find a food'), 'ja');
     await userEvent.click(await within(sheet).findByRole('button', { name: /Egg/ }));
     expect(within(sheet).getByLabelText('Amount')).toHaveValue('50');
@@ -148,7 +148,7 @@ describe('MealsScreen', () => {
   it('UFD-3: my foods come first in the search, tagged Mine', async () => {
     await openMeals(fakeApi({ searchFoods: vi.fn(async () => [foodOf(myFood()), food()]) }));
 
-    await userEvent.click(screen.getByRole('button', { name: 'Log other food' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Search' }));
     await userEvent.type(screen.getByLabelText('Find a food'), 'to');
 
     const results = await screen.findAllByRole('button', { name: /kcal \/ 100 g/ });
@@ -157,18 +157,16 @@ describe('MealsScreen', () => {
     expect(within(results[1] as HTMLElement).queryByText('Mine')).not.toBeInTheDocument();
   });
 
-  it('UI-14, UFD-3: Scan in Log other food comes back with the scanned food chosen and one serving filled in', async () => {
+  it('ORG-3b, UI-14, UFD-3: Scan comes back with the scanned food chosen and one serving filled in', async () => {
     const tortilla = myFood();
     const api = fakeApi({ lookUpBarcode: vi.fn(async () => ({ result: 'MINE' as const, code: '8600043003055', myFood: tortilla })) });
-    await renderWithI18n(<MealsScreen api={api} today={TODAY} scanTools={NO_CAMERA} />);
-    await screen.findByRole('button', { name: 'Log other food' });
+    await renderWithI18n(<MealsScreen api={api} today={TODAY} account="petar@mail.com" scanTools={NO_CAMERA} />);
 
-    await userEvent.click(screen.getByRole('button', { name: 'Log other food' }));
-    await userEvent.click(within(screen.getByRole('dialog', { name: 'Log other food' })).getByRole('button', { name: 'Scan' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Scan' }));
     await userEvent.type(screen.getByLabelText('Type the barcode'), '8600043003055');
     await userEvent.click(screen.getByRole('button', { name: 'Find' }));
 
-    const sheet = await screen.findByRole('dialog', { name: 'Log other food' });
+    const sheet = await screen.findByRole('dialog', { name: 'Log a food' });
     expect(within(sheet).getByText('Protein tortilla')).toBeInTheDocument();
     expect(within(sheet).getByLabelText('Amount')).toHaveValue('40');
     await userEvent.click(within(sheet).getByRole('button', { name: 'Add as eaten' }));
@@ -190,7 +188,7 @@ describe('MealsScreen', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Next day' }));
     await screen.findByText('Wednesday, December 2');
-    await userEvent.click(screen.getByRole('button', { name: 'Log other food' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Search' }));
     await userEvent.type(screen.getByLabelText('Find a food'), 'ja');
     await userEvent.click(await screen.findByRole('button', { name: /Egg/ }));
 
@@ -199,7 +197,7 @@ describe('MealsScreen', () => {
   });
 
   it('DAY-3: the next day button stops 7 days after today', async () => {
-    await renderWithI18n(<MealsScreen api={fakeApi()} today={TODAY} />);
+    await renderWithI18n(<MealsScreen api={fakeApi()} today={TODAY} account="petar@mail.com" />);
 
     for (let day = 0; day < 7; day++) {
       await userEvent.click(screen.getByRole('button', { name: 'Next day' }));
@@ -224,53 +222,77 @@ describe('MealsScreen', () => {
   });
 
   it('SKL-06: shows the screen in Serbian', async () => {
-    await renderWithI18n(<MealsScreen api={fakeApi()} today={TODAY} />, 'sr-Latn');
+    await renderWithI18n(<MealsScreen api={fakeApi()} today={TODAY} account="petar@mail.com" />, 'sr-Latn');
 
     expect(await screen.findByRole('tab', { name: 'Doručak' })).toBeInTheDocument();
     expect(await screen.findByText('Salata sa tunjevinom i pasuljem')).toBeInTheDocument();
   });
 
-  describe('Dinner suggestion', () => {
-    it('DIN-10c: the dinner tab has a Dinner suggestion button that opens the screen for the day shown', async () => {
+  describe('ORG-3: Log food', () => {
+    const buttons = () => within(screen.getByRole('region', { name: 'Log food' })).getAllByRole('button').map((button) => button.textContent);
+
+    it('ORG-3a: Describe, Scan and Search are above the calories', async () => {
+      await renderWithI18n(<MealsScreen api={fakeApi()} today={TODAY} account="petar@mail.com" canDescribeMeals />);
+
+      const calories = await screen.findByRole('region', { name: 'Calories left' });
+      expect(buttons()).toEqual(['Describe', 'Scan', 'Search']);
+      expect(screen.getByRole('region', { name: 'Log food' }).compareDocumentPosition(calories) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('ORG-3d: without AI logging only Scan and Search', async () => {
+      await openMeals();
+
+      expect(buttons()).toEqual(['Scan', 'Search']);
+    });
+
+    it('ORG-3b: the food goes to the meal chosen in the tabs', async () => {
       const api = await openMeals();
 
-      expect(screen.queryByRole('button', { name: 'Dinner suggestion' })).not.toBeInTheDocument();
-      await userEvent.click(screen.getByRole('tab', { name: 'Dinner' }));
-      await userEvent.click(screen.getByRole('button', { name: 'Dinner suggestion' }));
+      await userEvent.click(screen.getByRole('tab', { name: 'Lunch' }));
+      expect(screen.getByText('Goes to: Lunch')).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Search' }));
+      await userEvent.type(screen.getByLabelText('Find a food'), 'ja');
+      await userEvent.click(await screen.findByRole('button', { name: /Egg/ }));
+      await userEvent.click(screen.getByRole('button', { name: 'Add as eaten' }));
 
-      expect(await screen.findByRole('heading', { level: 1, name: 'Dinner suggestion' })).toBeInTheDocument();
-      expect(api.getDinnerSuggestion).toHaveBeenCalledWith(TODAY);
+      expect(api.addFoodEntry).toHaveBeenCalledWith(TODAY, expect.objectContaining({ mealType: 'LUNCH' }));
     });
+  });
 
-    it('DIN-10c: See all dinners and Back return to the dinner tab', async () => {
-      await openMeals();
-      await userEvent.click(screen.getByRole('tab', { name: 'Dinner' }));
-      await userEvent.click(screen.getByRole('button', { name: 'Dinner suggestion' }));
-
-      await userEvent.click(await screen.findByRole('button', { name: 'See all dinners' }));
-
-      expect(screen.getByRole('tab', { name: 'Dinner' })).toHaveAttribute('aria-selected', 'true');
-      expect(screen.queryByRole('heading', { level: 1, name: 'Dinner suggestion' })).not.toBeInTheDocument();
-    });
-
-    it('DIN-9: adding a dinner loads the day again', async () => {
-      const api = fakeApi();
+  describe('ORG-2: the Dinner tab', () => {
+    const openDinner = async (api = fakeApi()) => {
       await openMeals(api);
       await userEvent.click(screen.getByRole('tab', { name: 'Dinner' }));
-      await userEvent.click(screen.getByRole('button', { name: 'Dinner suggestion' }));
+      return api;
+    };
+
+    it('ORG-2b, ORG-2e: starts with the best dinners for the day, and there is no Dinner suggestion button', async () => {
+      const api = await openDinner();
+
+      expect(await screen.findByRole('list', { name: 'Dinners' })).toBeInTheDocument();
+      expect(api.getDinnerSuggestion).toHaveBeenCalledWith(TODAY);
+      expect(screen.queryByRole('button', { name: 'Dinner suggestion' })).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole('tab', { name: 'Lunch' }));
+      expect(screen.queryByRole('list', { name: 'Dinners' })).not.toBeInTheDocument();
+    });
+
+    it('ORG-2b: the other dinners do not repeat the best ones', async () => {
+      const turkey = suggested({ id: 'grilled-turkey-vegetables', nameEn: 'Grilled turkey with vegetables' });
+      const soup = suggested({ id: 'soup', nameEn: 'Chicken soup' });
+      await openDinner(fakeApi({ getMealSuggestions: vi.fn(async (_date, mealType) => suggestions({ mealType, top: [turkey, soup], all: [turkey, soup] })) }));
+
+      expect(await screen.findByText('Chicken soup')).toBeInTheDocument();
+      await screen.findByRole('list', { name: 'Dinners' });
+      expect(screen.getAllByRole('heading', { name: 'Grilled turkey with vegetables' })).toHaveLength(1);
+    });
+
+    it('DIN-9: adding a dinner loads the day and the best dinners again', async () => {
+      const api = await openDinner();
 
       await userEvent.click(await screen.findByRole('button', { name: 'Add Cauliflower, cheese and egg bake to dinner' }));
 
       await vi.waitFor(() => expect(api.getMealDay).toHaveBeenCalledTimes(2));
-    });
-
-    it('DIN-10c: opened from Today it starts on the Dinner suggestion, and Back goes back to Today', async () => {
-      const onDinnerBack = vi.fn();
-      await renderWithI18n(<MealsScreen api={fakeApi()} today={TODAY} initialSlot="DINNER" openDinner onDinnerBack={onDinnerBack} />);
-
-      await userEvent.click(await screen.findByRole('button', { name: 'Back' }));
-
-      expect(onDinnerBack).toHaveBeenCalled();
+      await vi.waitFor(() => expect(api.getDinnerSuggestion).toHaveBeenCalledTimes(2));
     });
   });
 });

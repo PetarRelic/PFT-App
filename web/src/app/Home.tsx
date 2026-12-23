@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { PftApi } from '../api/apiClient';
 import type { PlanDay, Workout } from '../api/gymTypes';
 import type { MealType } from '../api/mealTypes';
+import { useBack } from '../navigation/useBack';
 import { MealsIcon, PlanIcon, ProfileIcon, ProgressIcon, TodayIcon } from '../shell/icons';
 import { TodayScreen } from '../today/TodayScreen';
 import { editOf, startOwn, startPlanned, type WorkoutDraft } from '../workout/draft';
@@ -45,7 +46,6 @@ export function Home({ api, email, disclaimerVersion, workoutStore, onLogOut, on
   const { i18n } = useTranslation();
   const [tab, setTab] = useState<Tab>('today');
   const [mealSlot, setMealSlot] = useState<MealType>();
-  const [dinnerFromToday, setDinnerFromToday] = useState(false);
   const [open, setOpen] = useState<WorkoutDraft>();
   const screenRef = useScreenFocus(tab);
   const sync = useMemo(() => new WorkoutSync(workoutStore, api.saveWorkout, email), [workoutStore, api, email]);
@@ -57,18 +57,13 @@ export function Home({ api, email, disclaimerVersion, workoutStore, onLogOut, on
   const loadWeek = useCallback((date?: string) => api.getWeekPlan(date), [api]);
   const openTab = (next: Tab) => {
     setMealSlot(undefined);
-    setDinnerFromToday(false);
     setTab(next);
   };
   const openMeals = (slot?: MealType) => {
     setMealSlot(slot);
     setTab('meals');
   };
-  /** DIN-10c: the Dinner suggestion over Meals, with Back to Today. */
-  const openDinner = () => {
-    openMeals('DINNER');
-    setDinnerFromToday(true);
-  };
+  useBack(() => openTab('today'), tab !== 'today');
   const kept = (id: string) => snapshot.workouts.find((workout) => workout.draft.id === id)?.draft;
 
   function start(day: PlanDay, deload: boolean) {
@@ -118,20 +113,12 @@ export function Home({ api, email, disclaimerVersion, workoutStore, onLogOut, on
             loadMealDay={api.getMealDay}
             onOpenMeals={openMeals}
             dinnerApi={api}
-            onOpenDinner={openDinner}
             {...workoutActions}
           />
         )}
         {tab === 'plan' && <PlanScreen loadWeek={loadWeek} moveTrainingDays={api.moveTrainingDays} today={belgradeToday()} {...workoutActions} />}
         {tab === 'meals' && (
-          <MealsScreen
-            api={api}
-            today={belgradeToday()}
-            initialSlot={mealSlot}
-            openDinner={dinnerFromToday}
-            onDinnerBack={() => openTab('today')}
-            canDescribeMeals={canDescribeMeals}
-          />
+          <MealsScreen api={api} today={belgradeToday()} initialSlot={mealSlot} account={email} canDescribeMeals={canDescribeMeals} />
         )}
         {tab === 'progress' && <ProgressScreen api={api} />}
         {tab === 'profile' && <ProfileScreen api={api} email={email} disclaimerVersion={disclaimerVersion} onLogOut={onLogOut} onDeleted={onDeleted} />}

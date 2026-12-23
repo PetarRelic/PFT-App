@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Food, HouseholdUnit } from '../api/mealTypes';
 import { Button } from '../ui/Button';
@@ -14,16 +14,12 @@ interface FoodSearchSheetProps {
   canEat: boolean;
   onAdd: (food: Food, grams: number, eaten: boolean) => void;
   onClose: () => void;
-  /** UI-14: opens Scan a food. */
-  onScan?: () => void;
   /** UI-14: the food just scanned, chosen with one serving or 100 g. */
   initialFood?: Food;
-  /** AIL-1, AIL-7: describe a meal in words, above the search. */
-  describeMeal?: ReactNode;
 }
 
-/** UI-7, FOOD-6, MEAL-03b, UI-14: find or scan a single food and log it in grams or household units. */
-export function FoodSearchSheet({ search, canEat, onAdd, onClose, onScan, initialFood, describeMeal }: FoodSearchSheetProps) {
+/** FOOD-6, MEAL-03b, ORG-3b: find a single food, or take the one just scanned (UI-14), and log it in grams or household units. */
+export function FoodSearchSheet({ search, canEat, onAdd, onClose, initialFood }: FoodSearchSheetProps) {
   const { t, i18n } = useTranslation();
   const [food, setFood] = useState<Food | undefined>(initialFood);
   const [gramsText, setGramsText] = useState(() => (initialFood ? startingGrams(initialFood, i18n.language) : ''));
@@ -36,19 +32,13 @@ export function FoodSearchSheet({ search, canEat, onAdd, onClose, onScan, initia
   }
 
   return (
-    <Sheet title={t('meals.logOther')} onClose={onClose}>
-      {!food && describeMeal}
-      {!food && onScan && (
-        <Button variant="secondary" onClick={onScan}>
-          {t('meals.search.scan')}
-        </Button>
-      )}
+    <Sheet title={t('meals.log.foodTitle')} onClose={onClose}>
       {!food && <FoodPicker label={t('meals.search.label')} search={search} onPick={choose} />}
       {food && (
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-3">
             <span className="text-base font-semibold">{localName(food, i18n.language)}</span>
-            <button type="button" onClick={() => setFood(undefined)} className="min-h-11 rounded-pill px-3 text-sm font-semibold text-link">
+            <button type="button" onClick={() => setFood(undefined)} className="min-h-12 rounded-pill px-3 text-sm font-semibold text-link">
               {t('meals.search.change')}
             </button>
           </div>
@@ -73,7 +63,7 @@ function UnitButtons({ unit, onPick }: { unit: HouseholdUnit; onPick: (grams: nu
   return (
     <div className="flex flex-wrap gap-2">
       {[1, 2, 3].map((count) => (
-        <button key={count} type="button" onClick={() => onPick(count * unit.grams)} className="min-h-11 rounded-pill border-2 border-line bg-surface px-4 text-sm font-semibold">
+        <button key={count} type="button" onClick={() => onPick(count * unit.grams)} className="min-h-12 rounded-pill border-2 border-line bg-surface px-4 text-sm font-semibold">
           {count} × {localName(unit, i18n.language)} ({formatNumber(count * unit.grams, i18n.language, 0)} {t('common.g')})
         </button>
       ))}

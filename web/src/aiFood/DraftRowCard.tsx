@@ -45,7 +45,7 @@ export function DraftRowCard({ row, allergies, search, onChange, onRemove }: Dra
           <MacroLine nutrients={nutrientsOf(row)} />
           {warnsAbout(row, allergies) && <span className="text-xs font-semibold text-link">{t('meals.allergenWarning')}</span>}
         </div>
-        <button type="button" aria-label={t('meals.remove', { name })} onClick={onRemove} className="min-h-11 min-w-11 shrink-0 rounded-pill bg-surface-2 font-bold">
+        <button type="button" aria-label={t('meals.remove', { name })} onClick={onRemove} className="min-h-12 min-w-12 shrink-0 rounded-pill bg-surface-2 font-bold">
           ×
         </button>
       </div>
@@ -89,7 +89,7 @@ function GramsInput({ id, name, row, onChange }: { id: string; name: string; row
           onChange={(event) => onChange(event.target.value)}
           aria-invalid={valid ? undefined : true}
           aria-describedby={valid ? undefined : `${id}-message`}
-          className="min-h-11 w-20 rounded-control bg-surface-2 px-3 text-right font-display text-lg font-bold"
+          className="min-h-12 w-20 rounded-control bg-surface-2 px-3 text-right font-display text-lg font-bold"
         />
         <span className="text-sm text-muted">{t('common.g')}</span>
         <span className="text-xs text-muted">{t(`aiFood.amount.${row.amountSource}`)}</span>
@@ -101,7 +101,7 @@ function GramsInput({ id, name, row, onChange }: { id: string; name: string; row
 
 function PanelButton({ label, name, open, onClick }: { label: string; name: string; open: boolean; onClick: () => void }) {
   return (
-    <button type="button" aria-label={name} aria-expanded={open} onClick={onClick} className="min-h-11 rounded-pill bg-surface-2 px-4 text-sm font-semibold">
+    <button type="button" aria-label={name} aria-expanded={open} onClick={onClick} className="min-h-12 rounded-pill bg-surface-2 px-4 text-sm font-semibold">
       {label}
     </button>
   );

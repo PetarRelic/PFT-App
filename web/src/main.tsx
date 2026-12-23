@@ -35,12 +35,12 @@ const updates =
 const install = watchInstall(window);
 
 const i18n = await createI18n(startingLanguage());
-const systemPrefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
 
 createRoot(document.getElementById('root') as HTMLElement).render(
   <StrictMode>
     <PwaProvider install={install} updates={updates}>
-      <AppShell i18n={i18n} systemPrefersDark={systemPrefersDark}>
+      <AppShell i18n={i18n} systemDark={systemDark}>
         <UpdateBar />
         <App api={api} loadApiStatus={loadApiStatus} workoutStore={workoutStore} todayCache={todayCache} />
       </AppShell>

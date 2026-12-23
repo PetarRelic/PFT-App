@@ -8,18 +8,10 @@ import { YourData } from './YourData';
 const FILE: ExportFile = { fileName: 'pft-export-2026-12-01.json', content: new Blob(['{}']) };
 
 describe('YourData', () => {
-  it('PRIV-01a, UI-1: the card explains the file and links to the privacy notice', async () => {
+  it('PRIV-01a: the page explains the file', async () => {
     await renderWithI18n(<YourData exportMyData={vi.fn(async () => FILE)} save={vi.fn()} />);
 
-    expect(screen.getByRole('heading', { name: 'Your data' })).toBeInTheDocument();
     expect(screen.getByText('One file with your profile, workouts, weights, meals and check-ins.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Privacy notice' })).toHaveAttribute('href', '/privacy');
-  });
-
-  it('SRC-1: links to the sources and licences page next to the privacy notice', async () => {
-    await renderWithI18n(<YourData exportMyData={vi.fn(async () => FILE)} save={vi.fn()} />);
-
-    expect(screen.getByRole('link', { name: 'Sources and licences' })).toHaveAttribute('href', '/sources');
   });
 
   it('PRIV-01, PRIV-01b: pressing Download my data saves the file from the API', async () => {

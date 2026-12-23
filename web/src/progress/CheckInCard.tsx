@@ -47,10 +47,10 @@ export function CheckInCard({ checkIn, targetKcal, onAnswer }: CheckInCardProps)
       {suggestion && checkIn.answer === 'DISMISSED' && <p className="text-sm text-muted">{t('progress.checkIn.dismissed')}</p>}
       {suggestion && !checkIn.answer && (
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => onAnswer(true)} className="min-h-11 rounded-pill bg-accent px-5 text-sm font-semibold text-accent-ink">
+          <button type="button" onClick={() => onAnswer(true)} className="min-h-12 rounded-pill bg-accent px-5 text-sm font-semibold text-accent-ink">
             {t('progress.checkIn.accept')}
           </button>
-          <button type="button" onClick={() => onAnswer(false)} className="min-h-11 rounded-pill border border-line bg-surface px-5 text-sm font-semibold">
+          <button type="button" onClick={() => onAnswer(false)} className="min-h-12 rounded-pill border border-line bg-surface px-5 text-sm font-semibold">
             {t('progress.checkIn.notNow')}
           </button>
         </div>

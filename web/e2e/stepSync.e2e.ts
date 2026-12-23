@@ -1,19 +1,15 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { expectNoViolations } from './accessibility';
-import { onboardBeginner, uniqueEmail } from './journey';
+import { onboardBeginner, openProfilePage, openTab, uniqueEmail } from './journey';
 
 const SYNC_URL = '/api/sync/steps';
-
-async function openTab(page: Page, name: string) {
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name, exact: true }).click();
-}
 
 test('E2E-27: a step sync key from Profile sends steps like the iPhone shortcut; after Revoke it no longer works', async ({
   page,
   request,
 }) => {
   await onboardBeginner(page, uniqueEmail('step-sync'));
-  await openTab(page, 'Profile');
+  await openProfilePage(page, 'Step sync');
 
   await page.getByRole('button', { name: 'Create step sync key' }).click();
   const dialog = page.getByRole('dialog', { name: 'Your step sync key' });
@@ -31,7 +27,7 @@ test('E2E-27: a step sync key from Profile sends steps like the iPhone shortcut;
   await expect(page.getByRole('form', { name: 'Log a day' }).getByLabel('Steps')).toHaveValue('8123');
   await page.keyboard.press('Escape');
 
-  await openTab(page, 'Profile');
+  await openProfilePage(page, 'Step sync');
   await expect(page.getByText(/^Last sync: today, \d{2}:\d{2}$/)).toBeVisible();
   await page.getByRole('button', { name: 'Revoke' }).click();
   await page.getByRole('button', { name: 'Yes, revoke' }).click();

@@ -79,7 +79,7 @@ export function ScanScreen({ api, tools = phoneScanTools, onFound, onBack, isOnl
   return (
     <section className="flex flex-col gap-4" aria-labelledby="scan-title">
       <div className="flex items-center gap-3">
-        <button type="button" onClick={onBack} aria-label={t('scan.back')} className="min-h-11 min-w-11 rounded-pill bg-surface-2 font-bold">
+        <button type="button" onClick={onBack} aria-label={t('scan.back')} className="min-h-12 min-w-12 rounded-pill bg-surface-2 font-bold">
           ‹
         </button>
         <h1 id="scan-title" className="font-display text-3xl leading-tight font-bold tracking-tight">
@@ -149,7 +149,7 @@ function StepBar({ current }: { current: Step }) {
         <li
           key={step}
           aria-current={step === current ? 'step' : undefined}
-          className="flex min-h-11 items-center justify-center rounded-pill px-2 text-center text-xs font-semibold text-muted aria-[current=step]:bg-surface aria-[current=step]:text-ink aria-[current=step]:shadow-sm"
+          className="flex min-h-12 items-center justify-center rounded-pill px-2 text-center text-xs font-semibold text-muted aria-[current=step]:bg-surface aria-[current=step]:text-ink aria-[current=step]:shadow-sm"
         >
           {t(`scan.steps.${step}`)}
         </li>

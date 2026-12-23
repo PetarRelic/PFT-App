@@ -1,0 +1,17 @@
+Tidy up the app: redesign step 1
+
+- Today: one morning card saves sleep and weight together, then becomes one
+  line; the workout to do comes first and hides its exercises; a finished
+  workout or a rest day is one line; Today checks the day and time again when
+  the app comes back (ORG-1, ORG-4).
+- One dinner list: the dinner row on Today opens with the same sized dinners as
+  the Dinner tab; the Dinner suggestion screen is gone (ORG-2).
+- Meals starts with Log food: Describe, Scan and Search. Describe asks for Allow
+  once per account on each phone (ORG-3).
+- Profile: my targets, then three lists of rows, each opening its own page.
+  Appearance can follow the phone (ORG-5).
+- Back closes the sheet, then the page, then goes to Today (ORG-6).
+- Buttons, fields and rows are at least 48 px high (ORG-11a).
+- No API change and no migration.
+
+Spec: docs/specs/redesign.md

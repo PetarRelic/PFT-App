@@ -4,10 +4,12 @@ import type { ApiStatus } from '../api/health';
 import type { PftApi } from '../api/apiClient';
 import type { Account } from '../api/types';
 import { useApiStatus } from '../api/useApiStatus';
+import { forgetAiConsent } from '../aiFood/aiConsent';
 import { AuthScreen } from '../auth/AuthScreen';
 import { offlineApi, rememberingApi } from '../offline/offlineApi';
 import { memoryTodayCache, type TodayCache, type TodaySnapshot } from '../offline/todayCache';
 import { ApiStatusBadge } from '../shell/ApiStatusBadge';
+import { ShowHeader } from '../shell/ShowHeader';
 import { GUIDE_PATH } from '../stepsync/stepSyncText';
 import type { LocalWorkoutStore } from '../workout/localWorkouts';
 import { Home } from './Home';
@@ -45,6 +47,7 @@ export function App({ path = window.location.pathname, ...props }: AppProps) {
   if (PublicPage) {
     return (
       <Suspense fallback={<p className="text-muted">{t('common.loading')}</p>}>
+        <ShowHeader />
         <PublicPage />
       </Suspense>
     );
@@ -113,6 +116,7 @@ function SessionApp({ api, loadApiStatus, workoutStore, todayCache: givenCache, 
   if (view.kind === 'signedOut') {
     return (
       <>
+        <ShowHeader />
         {view.notice && (
           <p role="status" className="rounded-control bg-tint px-4 py-3 text-sm font-semibold">
             {view.notice}
@@ -152,6 +156,7 @@ function SessionApp({ api, loadApiStatus, workoutStore, todayCache: givenCache, 
   if (!account.onboarding.complete || account.onboarding.nextStep !== 'SUMMARY') {
     return (
       <Suspense fallback={<p className="text-muted">{t('common.loading')}</p>}>
+        <ShowHeader />
         <Questionnaire
           api={api}
           disclaimerVersion={account.currentDisclaimerVersion}
@@ -172,6 +177,7 @@ function SessionApp({ api, loadApiStatus, workoutStore, todayCache: givenCache, 
       onLogOut={() => void logOut()}
       onDeleted={() => {
         forget();
+        forgetAiConsent(account.email);
         setView({ kind: 'signedOut', notice: t('profile.deleted') });
       }}
     />

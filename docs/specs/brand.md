@@ -13,7 +13,7 @@ Draft written 12 Dec 2026 by Claude. Mark chosen by Petar on 12 Dec 2026: **opti
 
 ## Header (LOOK-2 update)
 
-- **BRAND-3 Header logo.** The top left of every screen shows the mark (28 px) followed by the word "PFT" in the display font, where the plain "PFT" text was. The language and theme switches stay where they are.
+- **BRAND-3 Header logo.** The top left of every screen shows the mark (28 px) followed by the word "PFT" in the display font, where the plain "PFT" text was. The language and theme switches stay where they are. *(Replaced on 23 Dec 2026 by ORG-5f, the logo is on login, the questionnaire and the bottom of Profile: [redesign.md](redesign.md).)*
 - **BRAND-3a Full name (Petar, 12 Dec 2026).** The word next to the mark is the full name "Personal Fitness Trainer" instead of "PFT", in English in both languages (it is the app's name, not a description). On a narrow phone (down to 320 px, A11Y-6) it may wrap to two lines, but it never pushes the language and theme switches off the screen or makes the page scroll sideways. Other places that say "PFT" (manifest short name, legal text, step sync guide) stay as they are.
 - **BRAND-4 Accessible.** The mark is decoration (`aria-hidden`); screen readers read the name once. The word stays text (from `app.name`), not part of an image, so it is translated and searchable.
 

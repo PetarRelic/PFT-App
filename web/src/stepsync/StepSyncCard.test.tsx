@@ -23,7 +23,7 @@ describe('StepSyncCard', () => {
   it('UI-11: without a key the card explains step sync and offers to create one', async () => {
     await renderCard();
 
-    expect(screen.getByRole('heading', { name: 'Step sync' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Step sync' })).toBeInTheDocument();
     expect(await screen.findByText('Log your steps from iPhone Health every night, automatically.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Create step sync key' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Revoke' })).not.toBeInTheDocument();

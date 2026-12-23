@@ -20,7 +20,7 @@ export function LoadedCard<T>({ loaded, onRetry, skeletonClass, children }: Load
     return (
       <div className="flex items-center justify-between gap-3 rounded-card bg-surface px-5 py-4">
         <p className="text-sm text-muted">{t('today.failed')}</p>
-        <button type="button" onClick={onRetry} className="min-h-11 rounded-pill border border-line px-4 text-sm font-semibold">
+        <button type="button" onClick={onRetry} className="min-h-12 rounded-pill border border-line px-4 text-sm font-semibold">
           {t('today.retry')}
         </button>
       </div>

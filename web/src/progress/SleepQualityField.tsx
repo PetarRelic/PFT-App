@@ -27,7 +27,7 @@ export function SleepQualityField({ value, onChange, error }: SleepQualityFieldP
             aria-pressed={quality === value}
             aria-label={t(`progress.sleep.qualities.${quality}`)}
             onClick={() => onChange(quality === value ? undefined : quality)}
-            className="motion-press min-h-11 rounded-control bg-surface-2 font-display text-lg font-bold text-ink aria-pressed:bg-accent aria-pressed:text-accent-ink"
+            className="motion-press min-h-12 rounded-control bg-surface-2 font-display text-lg font-bold text-ink aria-pressed:bg-accent aria-pressed:text-accent-ink"
           >
             {quality}
           </button>

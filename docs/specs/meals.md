@@ -107,7 +107,7 @@ The screens follow the approved [meals mock-up](https://claude.ai/artifact/G5MZn
 
 - **UI-5** A new **Meals** tab between Plan and Progress, so the tabs are Today, Plan, Meals, Progress, Profile (the mock-up order, with Plan for Train).
 - **UI-6** Meals screen, top to bottom as in the mock-up: the day (Today by default, with previous and next day buttons inside the DAY-3 window), the template button ("Training day template" or "Rest day template"), the dark card with kcal left, the planned/eaten bar and protein, fat and carbs left, the meal type tabs, the filter line (PRF-04j), the entries of that meal type with Eaten, portion and remove, then the suggestion cards with the Fits or over tag and the add button, and Show all.
-- **UI-7** Tapping a suggestion opens the recipe sheet (MEAL-04a) with a portion stepper, **Add**, **Add as eaten** and **Save as my meal**. **Log other food** opens a search sheet (FOOD-6) with grams or units.
+- **UI-7** Tapping a suggestion opens the recipe sheet (MEAL-04a) with a portion stepper, **Add**, **Add as eaten** and **Save as my meal**. **Log other food** opens a search sheet (FOOD-6) with grams or units. *(Replaced on 23 Dec 2026 by ORG-3, for the Log other food button: [redesign.md](redesign.md).)*
 - **UI-8** My meals and templates are managed from the Meals screen's menu: a list of my meals with an editor (search foods, grams, live totals), and the two templates with Delete.
 - **UI-9** Today gets a small meals card: eaten and planned kcal against the target, protein eaten, and **Open meals**. The full Today screen is milestone 7.
 - **UI-10** Profile's food section and onboarding's food step get the disliked foods search and the exceptions per disliked group (PRF-04e, PRF-04f).

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { EntryRequest, SuggestedDinner, TopUp } from '../api/mealTypes';
+import type { DinnerSuggestion, EntryRequest, SuggestedDinner, TopUp } from '../api/mealTypes';
 import type { DinnerApi } from './dinnerApi';
 
 type DinnerEntry = Omit<EntryRequest, 'mealType'>;
@@ -15,29 +15,32 @@ export function topUpEntry(topUp: TopUp): DinnerEntry {
   return { kind: 'FOOD', refId: topUp.foodId, amount: topUp.grams };
 }
 
-/** DIN-9: plans the entries in the dinner slot, one after the other, and remembers which option was added. */
-export function useDinnerAdding(api: DinnerApi, date: string, onAdded: () => void) {
-  const [addedKey, setAddedKey] = useState<string>();
+/**
+ * DIN-9: plans the entries in the dinner slot, one after the other. It stays busy until the day is loaded again with
+ * a new suggestion, so a second tap can't plan the dinner twice.
+ */
+export function useDinnerAdding(api: DinnerApi, date: string, suggestion: DinnerSuggestion, onAdded: () => void) {
+  const [saving, setSaving] = useState(false);
+  const [addedFrom, setAddedFrom] = useState<DinnerSuggestion>();
   const [failed, setFailed] = useState(false);
-  const [busy, setBusy] = useState(false);
 
-  async function add(key: string, entries: DinnerEntry[]) {
-    setBusy(true);
+  async function add(entries: DinnerEntry[]) {
+    setSaving(true);
     try {
       for (const entry of entries) {
         await api.addFoodEntry(date, { mealType: 'DINNER', ...entry });
       }
-      setAddedKey(key);
+      setAddedFrom(suggestion);
       setFailed(false);
       onAdded();
     } catch {
       setFailed(true);
     } finally {
-      setBusy(false);
+      setSaving(false);
     }
   }
 
-  return { addedKey, failed, busy, add: (key: string, entries: DinnerEntry[]) => void add(key, entries) };
+  return { failed, busy: saving || addedFrom === suggestion, add: (entries: DinnerEntry[]) => void add(entries) };
 }
 
 export type DinnerAdding = ReturnType<typeof useDinnerAdding>;

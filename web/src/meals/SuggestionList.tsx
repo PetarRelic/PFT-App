@@ -4,21 +4,25 @@ import type { MealSuggestions, MealType, SuggestedMeal } from '../api/mealTypes'
 import { formatNumber } from '../ui/numbers';
 import { MacroLine } from './MacroLine';
 import { localName, otherName } from './mealsText';
+import { withoutShown } from './shownSuggestions';
 
 interface SuggestionListProps {
   suggestions: MealSuggestions;
   mealType: MealType;
   lowCarb: boolean;
+  /** ORG-2b: the dinners already shown above this list. */
+  shownIds?: string[];
   onOpen: (meal: SuggestedMeal) => void;
   onAdd: (meal: SuggestedMeal) => void;
 }
 
 /** SUG-4 to SUG-6: the top meals, Show all with Fits or over, and the no-match help. */
-export function SuggestionList({ suggestions, mealType, lowCarb, onOpen, onAdd }: SuggestionListProps) {
+export function SuggestionList({ suggestions, mealType, lowCarb, shownIds = [], onOpen, onAdd }: SuggestionListProps) {
   const { t } = useTranslation();
   const [showAll, setShowAll] = useState(false);
-  const meals = suggestions.noMatch ? suggestions.closest : showAll ? suggestions.all : suggestions.top;
-  const hasMore = !suggestions.noMatch && suggestions.all.length > suggestions.top.length;
+  const { top, all } = withoutShown(suggestions, shownIds);
+  const meals = suggestions.noMatch ? suggestions.closest : showAll ? all : top;
+  const hasMore = !suggestions.noMatch && all.length > top.length;
 
   return (
     <section aria-label={t('meals.suggestions.label')} className="flex flex-col gap-2.5">
@@ -33,8 +37,8 @@ export function SuggestionList({ suggestions, mealType, lowCarb, onOpen, onAdd }
         <SuggestionCard key={meal.id} meal={meal} mealType={mealType} lowCarb={lowCarb} onOpen={() => onOpen(meal)} onAdd={() => onAdd(meal)} />
       ))}
       {hasMore && (
-        <button type="button" aria-expanded={showAll} onClick={() => setShowAll(!showAll)} className="min-h-11 self-center rounded-pill px-5 text-sm font-semibold text-link">
-          {showAll ? t('meals.suggestions.showTop') : t('meals.suggestions.showAll', { count: suggestions.all.length })}
+        <button type="button" aria-expanded={showAll} onClick={() => setShowAll(!showAll)} className="min-h-12 self-center rounded-pill px-5 text-sm font-semibold text-link">
+          {showAll ? t('meals.suggestions.showTop') : t('meals.suggestions.showAll', { count: all.length })}
         </button>
       )}
     </section>
@@ -65,7 +69,7 @@ function SuggestionCard({ meal, mealType, lowCarb, onOpen, onAdd }: SuggestionCa
           {meal.prepMinutes !== undefined && <span className="text-xs text-muted">{t('meals.minutes', { minutes: meal.prepMinutes })}</span>}
           {meal.origin === 'MY_MEAL' && <span className="text-xs font-semibold text-muted">{t('meals.mine')}</span>}
         </div>
-        <button type="button" onClick={onOpen} className="text-left">
+        <button type="button" onClick={onOpen} className="min-h-12 text-left">
           <h3 className="text-base leading-snug font-semibold">{name}</h3>
           {other && <span className="text-[13px] text-muted">{other}</span>}
         </button>

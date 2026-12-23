@@ -8,7 +8,7 @@ const variants: Record<Variant, string> = {
   danger: 'border-2 border-accent bg-transparent text-ink hover:bg-surface-2',
 };
 
-/** ONB-3: every button is at least 44 px tall, thumb friendly. */
+/** ONB-3: every button is at least 48 px (ORG-11a) tall, thumb friendly. */
 export function Button({ variant = 'primary', className = '', type = 'button', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {
   return (
     <button

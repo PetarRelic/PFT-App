@@ -10,10 +10,7 @@ export function InstallApp() {
     return null;
   }
   return (
-    <section aria-labelledby="install-title" className="flex flex-col gap-2 rounded-card bg-surface p-5">
-      <h2 id="install-title" className="font-display text-xl font-bold">
-        {t('pwa.install.title')}
-      </h2>
+    <section aria-label={t('pwa.install.title')} className="flex flex-col gap-2 rounded-card bg-surface p-5">
       <p className="text-sm text-muted">{t('pwa.install.why')}</p>
       {option.kind === 'prompt' ? (
         <Button className="self-start" onClick={() => void option.install()}>
@@ -36,7 +33,7 @@ export function UpdateBar() {
   return (
     <div role="status" className="flex items-center justify-between gap-3 rounded-control bg-ink px-4 py-2 text-bg">
       <span className="text-sm font-semibold">{t('pwa.update.ready')}</span>
-      <button type="button" onClick={apply} className="motion-press min-h-11 rounded-pill bg-accent px-4 text-sm font-semibold text-accent-ink">
+      <button type="button" onClick={apply} className="motion-press min-h-12 rounded-pill bg-accent px-4 text-sm font-semibold text-accent-ink">
         {t('pwa.update.reload')}
       </button>
     </div>

@@ -45,9 +45,8 @@ async function kcalLeft(page: Page): Promise<number> {
   return Number(text.replace(/[^\d]/g, ''));
 }
 
-async function openScanFromLogOtherFood(page: Page) {
-  await page.getByRole('button', { name: 'Log other food' }).click();
-  await page.getByRole('dialog', { name: 'Log other food' }).getByRole('button', { name: 'Scan' }).click();
+async function openScan(page: Page) {
+  await page.getByRole('button', { name: 'Scan', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Scan a food' })).toBeVisible();
 }
 
@@ -58,7 +57,7 @@ test('E2E-22: a barcode nobody knows, then the label read on the phone, saved, l
   await expect(page.getByRole('region', { name: 'Calories left' })).toBeVisible();
   const before = await kcalLeft(page);
 
-  await openScanFromLogOtherFood(page);
+  await openScan(page);
   await expect(page.getByText(`${BARCODE} is not in Open Food Facts yet. Take a photo of the nutrition table instead.`)).toBeVisible({ timeout: 20_000 });
   await page.getByLabel('Pick from gallery').setInputFiles({ name: 'label.png', mimeType: 'image/png', buffer: await photoOfLabel(page) });
   await expect(page.getByText('Read on your phone. The photo is not uploaded.')).toBeVisible();
@@ -74,14 +73,14 @@ test('E2E-22: a barcode nobody knows, then the label read on the phone, saved, l
   await expectNoViolations(page, 'scan check');
   await page.getByRole('button', { name: 'Save to my foods' }).click();
 
-  const sheet = page.getByRole('dialog', { name: 'Log other food' });
+  const sheet = page.getByRole('dialog', { name: 'Log a food' });
   await expect(sheet.getByText('Protein tortilla')).toBeVisible();
   await sheet.getByLabel('Amount').fill('50');
   await sheet.getByRole('button', { name: 'Add as eaten' }).click();
   await expect.poll(() => kcalLeft(page)).toBe(before - 125);
 
-  await openScanFromLogOtherFood(page);
-  await expect(page.getByRole('dialog', { name: 'Log other food' }).getByText('Protein tortilla')).toBeVisible({ timeout: 20_000 });
+  await openScan(page);
+  await expect(page.getByRole('dialog', { name: 'Log a food' }).getByText('Protein tortilla')).toBeVisible({ timeout: 20_000 });
 });
 
 test('SRC-1, A11Y-1: the sources and licences page opens without logging in', async ({ page }) => {

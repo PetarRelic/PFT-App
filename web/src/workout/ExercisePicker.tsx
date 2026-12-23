@@ -61,7 +61,7 @@ export function ExercisePicker({ listExercises, createOwnExercise, onPick, onCan
       <ul className="flex max-h-80 flex-col gap-1 overflow-y-auto">
         {matches.slice(0, MAX_RESULTS).map((item) => (
           <li key={item.id}>
-            <button type="button" onClick={() => onPick(item)} className="min-h-11 w-full rounded-control px-3 text-left font-semibold hover:bg-surface-2">
+            <button type="button" onClick={() => onPick(item)} className="min-h-12 w-full rounded-control px-3 text-left font-semibold hover:bg-surface-2">
               {exerciseName(item, i18n.language)}
             </button>
           </li>
@@ -69,16 +69,16 @@ export function ExercisePicker({ listExercises, createOwnExercise, onPick, onCan
       </ul>
       {name !== '' && !exactMatch && (
         <div className="flex flex-col gap-2 border-t border-line pt-3">
-          <label className="flex min-h-11 items-center gap-3 text-sm">
+          <label className="flex min-h-12 items-center gap-3 text-sm">
             <input type="checkbox" checked={bodyweight} onChange={(event) => setBodyweight(event.target.checked)} className="size-5 accent-accent" />
             {t('gym.workout.ownBodyweight')}
           </label>
-          <button type="button" onClick={() => void addOwn()} className="min-h-11 rounded-pill bg-accent px-4 text-sm font-semibold text-accent-ink">
+          <button type="button" onClick={() => void addOwn()} className="min-h-12 rounded-pill bg-accent px-4 text-sm font-semibold text-accent-ink">
             {t('gym.workout.addOwn', { name })}
           </button>
         </div>
       )}
-      <button type="button" onClick={onCancel} className="min-h-11 self-start rounded-pill border border-line px-4 text-sm font-semibold">
+      <button type="button" onClick={onCancel} className="min-h-12 self-start rounded-pill border border-line px-4 text-sm font-semibold">
         {t('common.cancel')}
       </button>
     </section>

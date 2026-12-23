@@ -70,9 +70,9 @@ describe('App', () => {
     await renderWithI18n(<App workoutStore={memoryStore()} api={api} loadApiStatus={up} />);
 
     await userEvent.click(await screen.findByRole('button', { name: 'Meals' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Log other food' }));
+    await screen.findByRole('button', { name: 'Scan' });
 
-    expect(screen.queryAllByRole('button', { name: 'Calculate' })).toHaveLength(offered ? 1 : 0);
+    expect(screen.queryAllByRole('button', { name: 'Describe' })).toHaveLength(offered ? 1 : 0);
   });
 
   it('ACC-02a: a completed account lands on Today after login', async () => {
@@ -122,11 +122,14 @@ describe('App', () => {
     await renderWithI18n(<App workoutStore={memoryStore()} api={api} loadApiStatus={up} />);
 
     await userEvent.click(await screen.findByRole('button', { name: 'Profile' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete account' }));
+    localStorage.setItem('pft.aiAllowed.petar@mail.com', 'yes');
     await userEvent.type(await screen.findByLabelText('Type your email to confirm'), 'Petar@mail.com');
     await userEvent.click(screen.getByRole('button', { name: 'Delete my account' }));
 
     expect(api.deleteAccount).toHaveBeenCalledWith('Petar@mail.com');
     expect(await screen.findByText('Your account and data were deleted.')).toBeInTheDocument();
+    expect(localStorage.getItem('pft.aiAllowed.petar@mail.com')).toBeNull();
   });
 
   it('AUT-5: an account that can no longer be loaded shows the login screen', async () => {
@@ -170,8 +173,7 @@ describe('App', () => {
     it('PWA-5: offline, the weight and the other tabs need a connection', async () => {
       await renderWithI18n(<App workoutStore={memoryStore()} todayCache={memoryTodayCache(copy())} isOnline={() => false} api={fakeApi()} loadApiStatus={up} />);
 
-      const save = await screen.findByRole('button', { name: 'Save' });
-      expect(save).toBeDisabled();
+      expect(await screen.findByRole('region', { name: 'Sleep and weight' })).toHaveTextContent('Needs a connection');
       expect(screen.getAllByText('Needs a connection').length).toBeGreaterThan(0);
       expect(screen.getByRole('button', { name: 'Meals' })).toBeDisabled();
       expect(screen.getByRole('button', { name: 'Today' })).toBeEnabled();

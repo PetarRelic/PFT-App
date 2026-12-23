@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { moveDaysSoTodayIsTraining, onboardBeginner, todaysSessionOfWeek, uniqueEmail } from './journey';
+import { deleteTodaysLog, moveDaysSoTodayIsTraining, onboardBeginner, setTimeToday, todaysSessionOfWeek, uniqueEmail } from './journey';
 
 const MAX_TABS = 80;
 
@@ -14,10 +14,12 @@ async function tabTo(page: Page, target: Locator) {
   throw new Error(`Could not reach ${target} with Tab`);
 }
 
+/** In the morning, so the morning card shows whatever time the test runs (ORG-1a). */
 async function onboardedOnATrainingDay(page: Page, name: string) {
+  await setTimeToday(page, '07:00');
   await onboardBeginner(page, uniqueEmail(name), '3');
   await moveDaysSoTodayIsTraining(page);
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Today', exact: true }).click();
+  await deleteTodaysLog(page);
   await expect(page.getByRole('region', { name: 'Calories today' })).toBeVisible();
 }
 
@@ -38,10 +40,10 @@ test('E2E-12, HOME-01: Today shows an eaten breakfast in the ring, bars and meal
   await expect(page.getByText('Breakfast · eaten')).toBeVisible();
 
   await page.getByLabel('Morning weight').fill('94.6');
-  await page.getByRole('form', { name: 'Quick weight entry' }).getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('form', { name: 'Good morning' }).getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();
   await page.reload();
-  await expect(page.getByLabel('Morning weight')).toHaveValue('94.6');
+  await expect(page.getByRole('region', { name: 'Sleep and weight' }).getByText('94.6 kg')).toBeVisible();
 });
 
 test('E2E-14, A11Y-3: the morning routine works with the keyboard alone', async ({ page }) => {
@@ -49,7 +51,6 @@ test('E2E-14, A11Y-3: the morning routine works with the keyboard alone', async 
   await page.locator('body').focus();
 
   await tabTo(page, page.getByLabel('Morning weight'));
-  await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.type('94.8');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();

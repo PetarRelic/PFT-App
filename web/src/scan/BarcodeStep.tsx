@@ -47,7 +47,7 @@ export function BarcodeStep({ tools, onCode, onSkip }: BarcodeStepProps) {
           {t('scan.barcode.find')}
         </button>
       </form>
-      <button type="button" onClick={onSkip} className="min-h-11 self-start text-sm font-semibold text-link underline">
+      <button type="button" onClick={onSkip} className="min-h-12 self-start text-sm font-semibold text-link underline">
         {t('scan.barcode.skip')}
       </button>
     </div>

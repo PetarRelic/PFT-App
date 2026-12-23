@@ -33,7 +33,7 @@ export function WorkoutSettings() {
           restStore.resetRests();
           setReset(true);
         }}
-        className="mt-1 min-h-11 self-start rounded-pill border border-line px-4 text-sm font-semibold"
+        className="mt-1 min-h-12 self-start rounded-pill border border-line px-4 text-sm font-semibold"
       >
         {t('gym.rest.settings.reset')}
       </button>
@@ -48,7 +48,7 @@ export function WorkoutSettings() {
 
 function Switch({ label, checked, onChange }: { label: string; checked: boolean; onChange: (on: boolean) => void }) {
   return (
-    <label className="flex min-h-11 items-center justify-between gap-3 font-semibold">
+    <label className="flex min-h-12 items-center justify-between gap-3 font-semibold">
       {label}
       <input type="checkbox" role="switch" checked={checked} onChange={(event) => onChange(event.target.checked)} className="size-6 accent-accent" />
     </label>

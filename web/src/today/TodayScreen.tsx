@@ -2,10 +2,8 @@ import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PlanDay, Today, Workout } from '../api/gymTypes';
 import type { MealDay, MealType } from '../api/mealTypes';
-import type { Progress } from '../api/progressTypes';
 import type { DinnerApi } from '../dinner/dinnerApi';
 import { savedCardTime, showsDinnerCard } from '../dinner/dinnerCardRules';
-import { DinnerCard } from '../dinner/DinnerCard';
 import { CheckInCard } from '../progress/CheckInCard';
 import { LogForm } from '../progress/LogForm';
 import type { ProgressApi } from '../progress/progressApi';
@@ -16,11 +14,15 @@ import type { LocalWorkout } from '../workout/localWorkouts';
 import { CaloriesCard } from './CaloriesCard';
 import { LoadedCard } from './LoadedCard';
 import { MealsList } from './MealsList';
-import { QuickSleep } from './QuickSleep';
-import { QuickWeight } from './QuickWeight';
-import { showsSleepCard } from './sleepCardRules';
+import { MorningCard } from './MorningCard';
+import { isMorning, showsMorningCard } from './morningCardRules';
+import { SleepWeightLine } from './SleepWeightLine';
+import { TodayMeals } from './TodayMeals';
+import { workoutToDo } from './todayView';
 import { useLoaded } from './useLoaded';
+import { useNow } from './useNow';
 import { WorkoutCard } from './WorkoutCard';
+import { WorkoutLine } from './WorkoutLine';
 
 interface TodayScreenProps {
   loadToday: () => Promise<Today>;
@@ -39,123 +41,142 @@ interface TodayScreenProps {
   date?: string;
   /** PWA-5: offline, nothing can be saved except workouts, which wait on this phone. */
   readOnly?: boolean;
-  /** DIN-10a: the Dinner suggestion card. */
+  /** ORG-2a: the dinners on the dinner row. */
   dinnerApi: DinnerApi;
-  onOpenDinner: () => void;
-  /** The clock, for the dinner card time; tests pass a fixed one. */
+  /** The clock; tests pass a fixed one. */
   now?: () => Date;
 }
 
+const systemClock = () => new Date();
+
+/** HOME-01, ORG-1: what to do today. ORG-1e: back in the app on a new day, everything starts again for that day. */
+export function TodayScreen({ now = systemClock, ...props }: TodayScreenProps) {
+  const seenAt = useNow(now).toISOString();
+  const date = props.date ?? belgradeToday(new Date(seenAt));
+  return <TodayDay key={date} {...props} date={date} nowTime={belgradeTime(seenAt)} />;
+}
+
+type TodayDayProps = Omit<TodayScreenProps, 'now' | 'date'> & {
+  date: string;
+  /** "HH:MM" in Belgrade. */
+  nowTime: string;
+};
+
 /**
- * HOME-01: what to do today. The date line, the calories ring, the Dinner suggestion when it is time (DIN-10a), the
- * workout, the meals, last night's sleep in the morning (SLP-02a), the morning weight, then the check-in, the waist reminder and workouts kept on this phone when
- * they apply. Each card loads on its own.
+ * ORG-1d, the order: the morning card, the workout to do, calories, meals, the finished workout or rest day, sleep and
+ * weight, then the check-in and the waist reminder when they apply. Each card loads on its own (HOME-01i).
  */
-export function TodayScreen(props: TodayScreenProps) {
-  const { loadToday, refreshKey, localWorkouts, onContinue, onDiscard, progressApi, loadMealDay, onOpenMeals, readOnly = false } = props;
-  const { dinnerApi, onOpenDinner, now = () => new Date() } = props;
-  const date = props.date ?? belgradeToday();
+function TodayDay(props: TodayDayProps) {
+  const { date, nowTime, loadToday, refreshKey, progressApi, loadMealDay, onOpenMeals, dinnerApi, readOnly = false } = props;
+  const { t } = useTranslation();
   const today = useLoaded(loadToday, [loadToday, refreshKey]);
-  const [mealsVersion, setMealsVersion] = useState(0);
+  const [mealsVersion, reloadMeals] = useVersion();
   const meals = useLoaded(() => loadMealDay(date), [loadMealDay, date, mealsVersion]);
-  const reloadMeals = useCallback(() => setMealsVersion((current) => current + 1), []);
-  const nowTime = belgradeTime(now().toISOString());
-  const [progressVersion, setProgressVersion] = useState(0);
+  const [progressVersion, reloadProgress] = useVersion();
   const progress = useLoaded(() => progressApi.getProgress('FOUR_WEEKS'), [progressApi, progressVersion]);
-  const reloadProgress = useCallback(() => setProgressVersion((current) => current + 1), []);
+  const [typing, setTyping] = useState(false);
+  const [logging, setLogging] = useState(false);
+  const [morningSaved, setMorningSaved] = useState(false);
+
+  const workoutFirst = today.state.status !== 'ready' || workoutToDo(today.state.value);
+  const loadedProgress = progress.state.status === 'ready' ? progress.state.value : undefined;
+  const morning = !readOnly && !logging && loadedProgress !== undefined && (typing || showsMorningCard(loadedProgress, nowTime));
+  const localWorkouts = <LocalWorkoutList workouts={props.localWorkouts} onContinue={props.onContinue} onDiscard={props.onDiscard} />;
+
+  async function answerCheckIn(weekStart: string, accept: boolean) {
+    await progressApi.answerCheckIn(weekStart, accept).catch(() => undefined);
+    reloadProgress();
+  }
+  const saveMorning = () => {
+    setMorningSaved(true);
+    reloadProgress();
+  };
+  const closeForm = () => {
+    setLogging(false);
+    reloadProgress();
+  };
 
   return (
     <section className="flex flex-col gap-4" aria-labelledby="today-title">
-      <DateLine today={today.state.status === 'ready' ? today.state.value : undefined} />
+      <DateLine date={date} weekNumber={today.state.status === 'ready' ? today.state.value.weekNumber : undefined} />
+      {progress.state.status === 'loading' && !readOnly && isMorning(nowTime) && (
+        <LoadedCard loaded={progress.state} onRetry={progress.retry} skeletonClass="h-72">
+          {() => null}
+        </LoadedCard>
+      )}
+      {morning && <MorningCard progress={loadedProgress} change={progressApi.changeDayLog} onSaved={saveMorning} onTyping={setTyping} />}
+      <p role="status" className="px-1.5 text-sm font-semibold text-good empty:hidden">
+        {morningSaved && !morning ? t('today.morning.saved') : ''}
+      </p>
+      {workoutFirst && (
+        <>
+          <LoadedCard loaded={today.state} onRetry={today.retry} skeletonClass="h-60">
+            {(value) => <WorkoutCard today={value} onStart={(day) => props.onStart(day, value.deload)} onLogOwn={props.onLogOwn} onEdit={props.onEdit} />}
+          </LoadedCard>
+          {localWorkouts}
+        </>
+      )}
       <LoadedCard loaded={meals.state} onRetry={meals.retry} skeletonClass="h-44">
         {(day) => <CaloriesCard day={day} />}
       </LoadedCard>
-      {!readOnly && meals.state.status === 'ready' && showsDinnerCard(meals.state.value, nowTime, savedCardTime()) && (
-        <DinnerCard api={dinnerApi} date={date} onOpen={onOpenDinner} onAdded={reloadMeals} />
-      )}
-      <LoadedCard loaded={today.state} onRetry={today.retry} skeletonClass="h-40">
-        {(value) => <WorkoutCard today={value} onStart={(day) => props.onStart(day, value.deload)} onLogOwn={props.onLogOwn} onEdit={props.onEdit} />}
-      </LoadedCard>
       <LoadedCard loaded={meals.state} onRetry={meals.retry} skeletonClass="h-64">
-        {(day) => <MealsList day={day} onOpenMeals={onOpenMeals} readOnly={readOnly} />}
+        {(day) =>
+          !readOnly && showsDinnerCard(day, nowTime, savedCardTime()) ? (
+            <TodayMeals day={day} dinnerApi={dinnerApi} onOpenMeals={onOpenMeals} onAdded={reloadMeals} />
+          ) : (
+            <MealsList day={day} onOpenMeals={onOpenMeals} readOnly={readOnly} />
+          )
+        }
       </LoadedCard>
-      <LoadedCard loaded={progress.state} onRetry={progress.retry} skeletonClass="h-20">
-        {(value) => <ProgressCards progress={value} api={progressApi} onChanged={reloadProgress} readOnly={readOnly} nowTime={nowTime} />}
+      {!workoutFirst && today.state.status === 'ready' && (
+        <>
+          <WorkoutLine today={today.state.value} onLogOwn={props.onLogOwn} onEdit={props.onEdit} />
+          {localWorkouts}
+        </>
+      )}
+      <LoadedCard loaded={progress.state} onRetry={progress.retry} skeletonClass="h-12">
+        {(value) => (
+          <>
+            {logging && (
+              <LogForm
+                today={value.today}
+                days={value.days}
+                latestWeightKg={value.latestWeightKg}
+                save={progressApi.saveDayLog}
+                remove={progressApi.deleteDayLog}
+                onDone={closeForm}
+                onCancel={() => setLogging(false)}
+              />
+            )}
+            {!logging && !morning && <SleepWeightLine progress={value} onOpen={() => setLogging(true)} readOnly={readOnly} />}
+            {!readOnly && value.checkIn?.suggestion && (
+              <CheckInCard checkIn={value.checkIn} targetKcal={value.targetKcal} onAnswer={(accept) => value.checkIn && void answerCheckIn(value.checkIn.weekStart, accept)} />
+            )}
+            {!readOnly && value.waistDue && !logging && <WaistCard onLog={() => setLogging(true)} />}
+          </>
+        )}
       </LoadedCard>
-      <LocalWorkoutList workouts={localWorkouts} onContinue={onContinue} onDiscard={onDiscard} />
     </section>
   );
 }
 
+/** A number to load data by, and a way to load it again. */
+function useVersion(): [number, () => void] {
+  const [version, setVersion] = useState(0);
+  const next = useCallback(() => setVersion((current) => current + 1), []);
+  return [version, next];
+}
+
 /** HOME-01a: weekday and date, and the plan week when the plan is on. */
-function DateLine({ today }: { today?: Today }) {
+function DateLine({ date, weekNumber }: { date: string; weekNumber?: number }) {
   const { t, i18n } = useTranslation();
-  const day = dayLabel(today?.date ?? belgradeToday(), i18n.language);
+  const day = dayLabel(date, i18n.language);
   return (
     <div className="flex flex-col gap-1">
-      <span className="text-[13px] font-medium tracking-wider text-muted uppercase">
-        {today?.weekNumber ? t('today.weekLine', { day, week: today.weekNumber }) : day}
-      </span>
+      <span className="text-[13px] font-medium tracking-wider text-muted uppercase">{weekNumber ? t('today.weekLine', { day, week: weekNumber }) : day}</span>
       <h1 id="today-title" tabIndex={-1} className="font-display text-3xl leading-tight font-bold tracking-tight focus:outline-none">
         {t('nav.today')}
       </h1>
     </div>
-  );
-}
-
-interface ProgressCardsProps {
-  progress: Progress;
-  api: ProgressApi;
-  onChanged: () => void;
-  readOnly: boolean;
-  /** "HH:MM" in Belgrade, for the sleep card. */
-  nowTime: string;
-}
-
-/**
- * HOME-01f, HOME-01g, SLP-02a: last night's sleep and the morning weight (or the full log form), the check-in when it
- * suggests a change, the waist reminder.
- */
-function ProgressCards({ progress, api, onChanged, readOnly, nowTime }: ProgressCardsProps) {
-  const [logging, setLogging] = useState(false);
-  const [sleepSaved, setSleepSaved] = useState(false);
-  const { t } = useTranslation();
-  const { checkIn } = progress;
-
-  async function answer(weekStart: string, accept: boolean) {
-    await api.answerCheckIn(weekStart, accept).catch(() => undefined);
-    onChanged();
-  }
-
-  const sleepWasSaved = () => {
-    setSleepSaved(true);
-    onChanged();
-  };
-  const closeForm = () => {
-    setLogging(false);
-    onChanged();
-  };
-  return (
-    <>
-      {!readOnly && !logging && !sleepSaved && showsSleepCard(progress, nowTime) && <QuickSleep today={progress.today} change={api.changeDayLog} onSaved={sleepWasSaved} />}
-      <p role="status" className="px-5 text-sm font-semibold text-good empty:hidden">
-        {sleepSaved ? t('today.sleep.saved') : ''}
-      </p>
-      {logging ? (
-        <LogForm
-          today={progress.today}
-          days={progress.days}
-          latestWeightKg={progress.latestWeightKg}
-          save={api.saveDayLog}
-          remove={api.deleteDayLog}
-          onDone={closeForm}
-          onCancel={() => setLogging(false)}
-        />
-      ) : (
-        <QuickWeight progress={progress} change={api.changeDayLog} onSaved={onChanged} onMore={() => setLogging(true)} readOnly={readOnly} />
-      )}
-      {!readOnly && checkIn?.suggestion && <CheckInCard checkIn={checkIn} targetKcal={progress.targetKcal} onAnswer={(accept) => void answer(checkIn.weekStart, accept)} />}
-      {!readOnly && progress.waistDue && !logging && <WaistCard onLog={() => setLogging(true)} />}
-    </>
   );
 }

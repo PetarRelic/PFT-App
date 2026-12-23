@@ -4,6 +4,7 @@ import type { PftApi } from '../api/apiClient';
 import type { ExerciseItem, Workout } from '../api/gymTypes';
 import { prefetchPictures } from '../howto/picturePrefetch';
 import { Sheet } from '../meals/Sheet';
+import { useBack } from '../navigation/useBack';
 import { Button } from '../ui/Button';
 import { CopyPicker } from './CopyPicker';
 import {
@@ -121,6 +122,9 @@ export function WorkoutScreen({ initial, sync, api, onClose, now = systemNow, pr
     }
   }
 
+  useBack(finished ? onClose : back);
+  useBack(() => setPanel('none'), panel !== 'none');
+
   if (finished) {
     const refused = snapshot.workouts.find((workout) => workout.draft.id === draft.id && workout.state === 'refused');
     return (
@@ -187,7 +191,7 @@ export function WorkoutScreen({ initial, sync, api, onClose, now = systemNow, pr
             type="button"
             aria-label={t('gym.workout.back')}
             onClick={back}
-            className="flex size-11 shrink-0 items-center justify-center rounded-pill border border-line bg-surface text-lg"
+            className="flex size-12 shrink-0 items-center justify-center rounded-pill border border-line bg-surface text-lg"
           >
             ←
           </button>
@@ -206,7 +210,7 @@ export function WorkoutScreen({ initial, sync, api, onClose, now = systemNow, pr
             <select
               value={draft.date}
               onChange={(event) => change(setDate(draft, event.target.value))}
-              className="min-h-11 rounded-control bg-surface-2 px-3 text-base"
+              className="min-h-12 rounded-control bg-surface-2 px-3 text-base"
             >
               {dateChoices(draft.date, belgradeToday(now())).map((date) => (
                 <option key={date} value={date}>
@@ -342,7 +346,7 @@ function ExerciseList({ draft, current, onSelect }: { draft: WorkoutDraft; curre
             type="button"
             aria-current={index === current ? 'step' : undefined}
             onClick={() => onSelect(index)}
-            className="flex min-h-11 w-full items-center gap-3 py-2 text-left aria-[current=step]:font-bold"
+            className="flex min-h-12 w-full items-center gap-3 py-2 text-left aria-[current=step]:font-bold"
           >
             <span className="flex size-7 items-center justify-center rounded-pill bg-surface-2 text-sm font-semibold">{index + 1}</span>
             <span className={`flex-1 ${exercise.skipped ? 'text-muted line-through' : ''}`}>{exerciseName(exercise, i18n.language)}</span>

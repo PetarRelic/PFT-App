@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ChartDay, DayLog, DayLogRequest } from '../api/progressTypes';
+import { useBack } from '../navigation/useBack';
 import { Button } from '../ui/Button';
 import { NumberField } from '../ui/fields';
 import { formatDate, parseDecimal, toInputText } from '../ui/numbers';
@@ -36,6 +37,8 @@ export function LogForm({ today, days, latestWeightKg, save, remove, onDone, onC
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
   const existing = days.some((day) => day.date === date);
+
+  useBack(onCancel);
 
   function chooseDate(next: string) {
     setDate(next);
@@ -80,7 +83,7 @@ export function LogForm({ today, days, latestWeightKg, save, remove, onDone, onC
           id={dateId}
           value={date}
           onChange={(event) => chooseDate(event.target.value)}
-          className="min-h-11 rounded-control bg-surface-2 px-3 text-base font-semibold"
+          className="min-h-12 rounded-control bg-surface-2 px-3 text-base font-semibold"
         >
           {daysBack(today, DAYS_BACK).map((day) => (
             <option key={day} value={day}>

@@ -8,6 +8,12 @@ import { startOwn } from '../workout/draft';
 import { today } from '../workout/gymFixtures';
 import { TodayScreen } from './TodayScreen';
 
+/** A clock at this UTC time; Belgrade is one hour ahead in winter. */
+const at = (time: string, date = '2026-12-01') => () => new Date(`${date}T${time}:00Z`);
+const MORNING = at('08:00');
+const EVENING = at('17:00');
+const line = () => screen.findByRole('region', { name: 'Sleep and weight' });
+
 function setUp(overrides: Partial<Parameters<typeof TodayScreen>[0]> = {}) {
   const props = {
     loadToday: vi.fn(async () => today({ deload: true })),
@@ -18,13 +24,12 @@ function setUp(overrides: Partial<Parameters<typeof TodayScreen>[0]> = {}) {
     onEdit: vi.fn(),
     onContinue: vi.fn(),
     onDiscard: vi.fn(),
-    progressApi: fakeApi(),
+    progressApi: fakeApi({ getProgress: vi.fn(async () => progress({ days: [] })) }),
     loadMealDay: vi.fn(async (date: string) => mealDay({ date, eaten: { kcal: 640, proteinG: 52, fatG: 20, carbsG: 30 } })),
     onOpenMeals: vi.fn(),
     dinnerApi: fakeApi(),
-    onOpenDinner: vi.fn(),
-    /** 09:00 in Belgrade, before the dinner card time. */
-    now: () => new Date('2026-12-01T08:00:00Z'),
+    /** 14:00 in Belgrade: after the morning, before the dinner time. */
+    now: at('13:00'),
     ...overrides,
   };
   const view = renderWithI18n(<TodayScreen {...props} />);
@@ -36,14 +41,36 @@ function follows(first: HTMLElement, second: HTMLElement) {
 }
 
 describe('TodayScreen', () => {
-  it('HOME-01: shows calories, then the workout, then meals, then the weight entry', async () => {
-    setUp();
+  describe('ORG-1d: the order', () => {
+    const inOrder = (...cards: HTMLElement[]) => cards.slice(1).every((card, index) => follows(cards[index] as HTMLElement, card));
 
-    const calories = await screen.findByRole('region', { name: 'Calories today' });
-    const workout = await screen.findByText('Upper body');
-    const meals = await screen.findByRole('heading', { name: 'Meals' });
-    const weight = await screen.findByRole('form', { name: 'Quick weight entry' });
-    expect(follows(calories, workout) && follows(workout, meals) && follows(meals, weight)).toBe(true);
+    it('morning card, workout to do, calories, meals, then the check-in', async () => {
+      const suggestion = { kcalChange: 100, stepChange: 0, targetKcal: 2310, stepTarget: 8000 };
+      setUp({ now: MORNING, progressApi: fakeApi({ getProgress: vi.fn(async () => progress({ days: [], waistDue: true, checkIn: checkIn({ result: 'TOO_FAST', suggestion }) })) }) });
+
+      const morning = await screen.findByRole('form', { name: 'Good morning' });
+      const workout = await screen.findByRole('region', { name: 'Training day' });
+      const calories = await screen.findByRole('region', { name: 'Calories today' });
+      const meals = screen.getByRole('heading', { name: 'Meals' });
+      const waist = screen.getByRole('region', { name: 'Measure your waist this week' });
+      expect(inOrder(morning, workout, calories, meals, screen.getByText('Eat 100 kcal more: 2,310 kcal a day.'), waist)).toBe(true);
+    });
+
+    it('a rest day comes after the meals, with the workouts kept on this phone right after it, then sleep and weight', async () => {
+      const rest = today({ day: { date: '2026-12-01', status: 'REST', workouts: [] } });
+      setUp({ loadToday: vi.fn(async () => rest), localWorkouts: [{ owner: 'petar@mail.com', state: 'open', draft: startOwn('w-1', '2026-12-01') }] });
+
+      const workout = await screen.findByRole('region', { name: "Today's workout" });
+      const meals = await screen.findByRole('heading', { name: 'Meals' });
+      expect(inOrder(meals, workout, screen.getByText('Not finished yet'), await line())).toBe(true);
+    });
+
+    it('a workout not done yet stays on top at dinner time', async () => {
+      setUp({ now: EVENING });
+
+      const workout = await screen.findByRole('region', { name: 'Training day' });
+      expect(inOrder(workout, await screen.findByRole('region', { name: 'Calories today' }), await screen.findByRole('list', { name: 'Dinners' }))).toBe(true);
+    });
   });
 
   it('HOME-01a: the date line names the day and the plan week', async () => {
@@ -124,21 +151,10 @@ describe('TodayScreen', () => {
     expect(await screen.findByText('Not finished yet')).toBeInTheDocument();
   });
 
-  it("HOME-01f: saving the morning weight reloads today's progress", async () => {
-    const progressApi = fakeApi({ getProgress: vi.fn(async () => progress({ days: [] })) });
-    setUp({ progressApi });
-
-    await userEvent.type(await screen.findByLabelText('Morning weight'), '94.6');
-    await userEvent.click(within(screen.getByRole('form', { name: 'Quick weight entry' })).getByRole('button', { name: 'Save' }));
-
-    expect(progressApi.changeDayLog).toHaveBeenCalledWith('2026-12-01', { weightKg: 94.6 });
-    await vi.waitFor(() => expect(progressApi.getProgress).toHaveBeenCalledTimes(2));
-  });
-
-  it('HOME-01f, SLP-02b: Steps, waist and sleep opens the full log form', async () => {
+  it('ORG-1c: the line opens the full log form, also with waist and steps', async () => {
     setUp();
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Steps, waist and sleep' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Add sleep and weight' }));
 
     expect(screen.getByLabelText('Steps')).toBeInTheDocument();
     expect(screen.getByLabelText('Hours slept')).toBeInTheDocument();
@@ -155,7 +171,7 @@ describe('TodayScreen', () => {
   it('HOME-01g: a check-in with nothing to change stays on Progress only', async () => {
     setUp({ progressApi: fakeApi({ getProgress: vi.fn(async () => progress({ checkIn: checkIn() })) }) });
 
-    await screen.findByLabelText('Morning weight');
+    await line();
     expect(screen.queryByText(/On track/)).not.toBeInTheDocument();
   });
 
@@ -165,99 +181,150 @@ describe('TodayScreen', () => {
     expect(await screen.findByRole('region', { name: 'Measure your waist this week' })).toBeInTheDocument();
   });
 
-  describe('SLP-02a: sleep card', () => {
-    const card = () => screen.queryByRole('form', { name: "Last night's sleep" });
+  describe('ORG-1a: morning card', () => {
+    const card = () => screen.queryByRole('form', { name: 'Good morning' });
 
-    it('shows in the morning, just above the weight', async () => {
-      setUp();
+    it('is there in the morning instead of the line', async () => {
+      setUp({ now: MORNING });
 
-      const weight = await screen.findByRole('form', { name: 'Quick weight entry' });
-      expect(follows(card() as HTMLElement, weight)).toBe(true);
+      await vi.waitFor(() => expect(card()).toBeInTheDocument());
+      expect(screen.queryByRole('region', { name: 'Sleep and weight' })).not.toBeInTheDocument();
     });
 
     it('is not there after noon or offline', async () => {
-      setUp({ now: () => new Date('2026-12-01T11:00:00Z') });
-      await screen.findByLabelText('Morning weight');
+      setUp({ now: at('11:00') });
+      await line();
       expect(card()).not.toBeInTheDocument();
       cleanup();
 
-      setUp({ readOnly: true });
-      await screen.findByLabelText('Morning weight');
+      setUp({ now: MORNING, readOnly: true });
+      await line();
       expect(card()).not.toBeInTheDocument();
     });
 
-    it('says it was saved and goes away', async () => {
+    it('ORG-1c: after Save it says so and becomes the line', async () => {
       const getProgress = vi
         .fn()
         .mockResolvedValueOnce(progress({ days: [] }))
-        .mockResolvedValue(progress({ days: [{ date: '2026-12-01', sleepHours: 7 }] }));
+        .mockResolvedValue(progress({ days: [{ date: '2026-12-01', sleepHours: 7, weightKg: 92.4 }] }));
       const progressApi = fakeApi({ getProgress });
-      setUp({ progressApi });
+      setUp({ now: MORNING, progressApi });
 
       await userEvent.type(await screen.findByLabelText('Hours slept'), '7');
+      await userEvent.type(screen.getByLabelText('Morning weight'), '92.4');
       await userEvent.click(within(card() as HTMLElement).getByRole('button', { name: 'Save' }));
 
-      expect(await screen.findByText('Sleep saved')).toBeInTheDocument();
-      await vi.waitFor(() => expect(card()).not.toBeInTheDocument());
-      expect(progressApi.changeDayLog).toHaveBeenCalledWith('2026-12-01', { sleepHours: 7 });
+      expect(await screen.findByText('Slept 7 h, 92.4 kg')).toBeInTheDocument();
+      expect(screen.getByText('Saved')).toBeInTheDocument();
+      expect(card()).not.toBeInTheDocument();
+      expect(progressApi.changeDayLog).toHaveBeenCalledWith('2026-12-01', { sleepHours: 7, weightKg: 92.4 });
     });
   });
 
-  describe('Dinner suggestion card', () => {
-    const lunchEaten = mealDay({ entries: [entry({ id: 'l1', mealType: 'LUNCH', eaten: true })] });
+  describe('ORG-1e: back in the app', () => {
+    const comeBack = () => act(() => void document.dispatchEvent(new Event('visibilitychange')));
 
-    it('DIN-10a: shows once lunch is eaten, between the calories and the workout', async () => {
+    it('a later time updates the cards and keeps what I was typing', async () => {
+      const now = vi.fn(MORNING);
+      const { loadToday } = setUp({ now });
+      await userEvent.type(await screen.findByLabelText('Hours slept'), '7');
+
+      now.mockImplementation(EVENING);
+      comeBack();
+
+      expect(await screen.findByRole('list', { name: 'Dinners' })).toBeInTheDocument();
+      expect(screen.getByLabelText('Hours slept')).toHaveValue('7');
+      expect(loadToday).toHaveBeenCalledTimes(1);
+    });
+
+    it('with nothing typed, the morning card goes away after noon', async () => {
+      const now = vi.fn(MORNING);
+      setUp({ now });
+      await screen.findByLabelText('Hours slept');
+
+      now.mockImplementation(at('13:00'));
+      comeBack();
+
+      expect(await line()).toBeInTheDocument();
+    });
+
+    it('a new day is loaded from the start', async () => {
+      const now = vi.fn(EVENING);
+      const { loadToday, loadMealDay } = setUp({ now });
+      await screen.findByText('Upper body');
+
+      now.mockImplementation(at('08:00', '2026-12-02'));
+      comeBack();
+
+      expect(await screen.findByText(/Wednesday, December 2/)).toBeInTheDocument();
+      expect(loadToday).toHaveBeenCalledTimes(2);
+      expect(loadMealDay).toHaveBeenLastCalledWith('2026-12-02');
+    });
+  });
+
+  describe('ORG-2a: dinners on the dinner row', () => {
+    const lunchEaten = mealDay({ entries: [entry({ id: 'l1', mealType: 'LUNCH', eaten: true })] });
+    const dinners = () => screen.queryByRole('list', { name: 'Dinners' });
+
+    it('DIN-10a: the row opens once lunch is eaten', async () => {
       setUp({ loadMealDay: vi.fn(async () => lunchEaten) });
 
-      const card = await screen.findByRole('region', { name: 'Dinner suggestion' });
-      const calories = screen.getByRole('region', { name: 'Calories today' });
-      const workout = await screen.findByText('Upper body');
-      expect(follows(calories, card) && follows(card, workout)).toBe(true);
+      await vi.waitFor(() => expect(dinners()).toBeInTheDocument());
+      const row = screen.getByRole('listitem', { name: 'Dinner' });
+      expect(within(row).getByRole('button', { name: 'Add Grilled turkey with vegetables to dinner' })).toBeInTheDocument();
+      expect(within(row).getByRole('button', { name: 'Add Turkey pasta to dinner' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Pick Dinner' })).not.toBeInTheDocument();
     });
 
-    it('DIN-h: before the card time and with lunch not eaten there is no card', async () => {
+    it('DIN-h: before the dinner time and with lunch not eaten it is the normal row', async () => {
       setUp({ loadMealDay: vi.fn(async () => mealDay()) });
-      await screen.findByText('Upper body');
-      expect(screen.queryByRole('region', { name: 'Dinner suggestion' })).not.toBeInTheDocument();
+
+      expect(await screen.findByRole('button', { name: 'Pick Dinner' })).toBeInTheDocument();
+      expect(dinners()).not.toBeInTheDocument();
     });
 
-    it('DIN-10a, DIN-10b: from 18:00 Belgrade time the card shows without lunch eaten', async () => {
-      setUp({ loadMealDay: vi.fn(async () => mealDay()), now: () => new Date('2026-12-01T17:00:00Z') });
+    it('DIN-10a, DIN-10b: from 18:00 Belgrade time it opens without lunch eaten', async () => {
+      setUp({ loadMealDay: vi.fn(async () => mealDay()), now: EVENING });
 
-      expect(await screen.findByRole('region', { name: 'Dinner suggestion' })).toBeInTheDocument();
+      await vi.waitFor(() => expect(dinners()).toBeInTheDocument());
     });
 
-    it('DIN-10b: the card time picked in Profile counts', async () => {
+    it('DIN-10b: the time picked in Profile counts', async () => {
       localStorage.setItem('pft.dinnerCardTime', '16:30');
-      setUp({ loadMealDay: vi.fn(async () => mealDay()), now: () => new Date('2026-12-01T15:45:00Z') });
+      setUp({ loadMealDay: vi.fn(async () => mealDay()), now: at('15:45') });
 
-      expect(await screen.findByRole('region', { name: 'Dinner suggestion' })).toBeInTheDocument();
+      await vi.waitFor(() => expect(dinners()).toBeInTheDocument());
       localStorage.clear();
     });
 
-    it('DIN-10a: offline, the card is not shown', async () => {
+    it('PWA-5: offline, or when the dinners do not load, it is the normal row', async () => {
       setUp({ loadMealDay: vi.fn(async () => lunchEaten), readOnly: true });
+      expect(await screen.findByRole('listitem', { name: 'Dinner' })).toHaveTextContent('not planned yet');
+      cleanup();
 
-      await screen.findByText('Upper body');
-      expect(screen.queryByRole('region', { name: 'Dinner suggestion' })).not.toBeInTheDocument();
+      const getDinnerSuggestion = vi.fn(async () => Promise.reject(new Error('down')));
+      setUp({ loadMealDay: vi.fn(async () => lunchEaten), dinnerApi: fakeApi({ getDinnerSuggestion }) });
+      await vi.waitFor(() => expect(getDinnerSuggestion).toHaveBeenCalled());
+      expect(screen.getByRole('button', { name: 'Pick Dinner' })).toBeInTheDocument();
     });
 
-    it('DIN-9: adding from the card loads the meals of today again', async () => {
-      const loadMealDay = vi.fn(async () => lunchEaten);
-      const { dinnerApi } = setUp({ loadMealDay });
+    it('DIN-9: adding a dinner loads the meals again and shows the normal row', async () => {
+      const planned = mealDay({ entries: [entry({ id: 'd1', mealType: 'DINNER', nameEn: 'Grilled turkey with vegetables' })] });
+      const loadMealDay = vi.fn().mockResolvedValueOnce(lunchEaten).mockResolvedValue(planned);
+      setUp({ loadMealDay });
 
       await userEvent.click(await screen.findByRole('button', { name: 'Add Grilled turkey with vegetables to dinner' }));
 
-      expect(dinnerApi.addFoodEntry).toHaveBeenCalled();
-      await vi.waitFor(() => expect(loadMealDay).toHaveBeenCalledTimes(2));
+      expect(await screen.findByText('Dinner · planned')).toBeInTheDocument();
+      expect(dinners()).not.toBeInTheDocument();
     });
 
-    it('DIN-10c: See more dinners opens the Dinner suggestion screen', async () => {
-      const { onOpenDinner } = setUp({ loadMealDay: vi.fn(async () => lunchEaten) });
+    it('See all dinners opens Meals on the dinner tab', async () => {
+      const { onOpenMeals } = setUp({ loadMealDay: vi.fn(async () => lunchEaten) });
 
-      await userEvent.click(await screen.findByRole('button', { name: 'See more dinners' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'See all dinners' }));
 
-      expect(onOpenDinner).toHaveBeenCalled();
+      expect(onOpenMeals).toHaveBeenCalledWith('DINNER');
     });
   });
 });

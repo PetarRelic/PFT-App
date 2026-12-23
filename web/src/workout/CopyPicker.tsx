@@ -51,7 +51,7 @@ export function CopyPicker({ listWorkouts, listExercises, onPick, onCancel }: Co
             <button
               type="button"
               onClick={() => onPick(workout, loaded.catalogue)}
-              className="flex min-h-11 w-full flex-col rounded-control bg-surface-2 px-3 py-2 text-left"
+              className="flex min-h-12 w-full flex-col rounded-control bg-surface-2 px-3 py-2 text-left"
             >
               <span className="font-semibold">
                 {dayLabel(workout.date, i18n.language)} · {workout.sessionType ? t(`gym.session.${workout.sessionType}`) : t('gym.ownWorkout')}
@@ -61,7 +61,7 @@ export function CopyPicker({ listWorkouts, listExercises, onPick, onCancel }: Co
           </li>
         ))}
       </ul>
-      <button type="button" onClick={onCancel} className="min-h-11 self-start rounded-pill border border-line px-4 text-sm font-semibold">
+      <button type="button" onClick={onCancel} className="min-h-12 self-start rounded-pill border border-line px-4 text-sm font-semibold">
         {t('common.cancel')}
       </button>
     </section>

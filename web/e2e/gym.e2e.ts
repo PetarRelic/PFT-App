@@ -33,8 +33,9 @@ test('E2E-3, E2E-4: a beginner logs today\'s session offline, it syncs when back
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Back to Today' }).click();
+  await expect(page.getByText(/, done today$/)).toBeVisible();
   await page.reload();
-  await expect(page.getByText('Done today')).toBeVisible();
+  await expect(page.getByText(/, done today$/)).toBeVisible();
 
   await page.getByRole('button', { name: 'Plan', exact: true }).click();
   const nextSession = await nextPlannedSession(page, sessionName);

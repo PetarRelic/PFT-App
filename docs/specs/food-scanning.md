@@ -116,7 +116,7 @@ When Petar's label photos arrive (G1-2), the text Tesseract reads from them beco
 ## UI
 
 - **UI-13 Scan a food screen**, a full screen inside Meals (the app switches screens itself, so it has no address of its own), per the mock-up: back button, three steps (Barcode, Label photo, Check) as a step bar, the camera frame with "Point the camera at the barcode", the not-found note, the crop step with "Read on your phone. The photo is not uploaded.", and the Check form in two columns. Phone first, 44 px targets, light and dark, English and Serbian.
-- **UI-14 Entry points.** **Scan** in the Log other food sheet (above the search) and in My foods. After saving, I return to where I came from: from the Log other food sheet with the new food chosen and 100 g (or one serving) filled in; from My foods to the list.
+- **UI-14 Entry points.** **Scan** in the Log other food sheet (above the search) and in My foods. After saving, I return to where I came from: from the Log other food sheet with the new food chosen and 100 g (or one serving) filled in; from My foods to the list. *(Replaced on 23 Dec 2026 by ORG-3, Scan is a button at the top of Meals: [redesign.md](redesign.md).)*
 - **UI-15 My foods** list and its add or edit form (UFD-7), the same form as the Check step.
 
 ## Acceptance

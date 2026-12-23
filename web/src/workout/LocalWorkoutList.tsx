@@ -32,10 +32,10 @@ export function LocalWorkoutList({ workouts, onContinue, onDiscard }: LocalWorko
             <p className={`text-sm ${workout.state === 'refused' ? 'font-semibold text-link' : 'text-muted'}`}>{stateText(workout, t)}</p>
             {workout.state !== 'pending' && (
               <div className="flex gap-2">
-                <button type="button" onClick={() => onContinue(workout)} className="min-h-11 rounded-pill bg-accent px-4 text-sm font-semibold text-accent-ink">
+                <button type="button" onClick={() => onContinue(workout)} className="min-h-12 rounded-pill bg-accent px-4 text-sm font-semibold text-accent-ink">
                   {continueText(workout, t)}
                 </button>
-                <button type="button" onClick={() => onDiscard(workout.draft.id)} className="min-h-11 rounded-pill border border-line px-4 text-sm font-semibold">
+                <button type="button" onClick={() => onDiscard(workout.draft.id)} className="min-h-12 rounded-pill border border-line px-4 text-sm font-semibold">
                   {workout.draft.correction ? t('gym.local.discardChanges') : t('gym.local.discard')}
                 </button>
               </div>

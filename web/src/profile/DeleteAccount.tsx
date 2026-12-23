@@ -32,10 +32,7 @@ export function DeleteAccount({ email, onDelete }: DeleteAccountProps) {
   }
 
   return (
-    <section aria-labelledby={`${inputId}-title`} className="flex flex-col gap-3 rounded-card border-2 border-accent p-5">
-      <h2 id={`${inputId}-title`} className="font-display text-xl font-bold">
-        {t('profile.deleteTitle')}
-      </h2>
+    <section aria-label={t('profile.deleteTitle')} className="flex flex-col gap-3 rounded-card border-2 border-accent p-5">
       <p className="text-sm">{t('profile.deleteBody')}</p>
       <label htmlFor={inputId} className="text-[15px] font-semibold">
         {t('profile.deleteConfirm')}

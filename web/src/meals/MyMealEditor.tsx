@@ -110,10 +110,10 @@ export function MyMealEditor({ api, meal, onDone, onCancel }: MyMealEditorProps)
                     inputMode="decimal"
                     value={row.gramsText}
                     onChange={(event) => setRows(rows.map((item, at) => (at === index ? { ...item, gramsText: event.target.value } : item)))}
-                    className="h-11 w-20 rounded-control bg-surface-2 px-2 text-right font-semibold"
+                    className="h-12 w-20 rounded-control bg-surface-2 px-2 text-right font-semibold"
                   />
                   <span className="text-sm text-muted">{t('common.g')}</span>
-                  <button type="button" aria-label={t('meals.remove', { name: foodName })} onClick={() => setRows(rows.filter((_, at) => at !== index))} className="min-h-11 min-w-11 rounded-pill bg-surface-2 font-bold">
+                  <button type="button" aria-label={t('meals.remove', { name: foodName })} onClick={() => setRows(rows.filter((_, at) => at !== index))} className="min-h-12 min-w-12 rounded-pill bg-surface-2 font-bold">
                     ×
                   </button>
                 </span>

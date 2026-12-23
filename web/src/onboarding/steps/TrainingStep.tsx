@@ -54,7 +54,7 @@ export function TrainingStep({ initial, submitLabel, onSave, onStop }: StepProps
               type="button"
               aria-pressed={session === String(minutes)}
               onClick={() => setSession(String(minutes))}
-              className="min-h-11 rounded-pill border-2 border-line bg-surface px-4 text-sm font-semibold aria-pressed:border-accent aria-pressed:bg-tint"
+              className="min-h-12 rounded-pill border-2 border-line bg-surface px-4 text-sm font-semibold aria-pressed:border-accent aria-pressed:bg-tint"
             >
               {minutes} {t('common.min')}
             </button>

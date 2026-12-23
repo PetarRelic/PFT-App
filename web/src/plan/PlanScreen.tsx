@@ -96,7 +96,7 @@ export function PlanScreen({ loadWeek, moveTrainingDays, today, onStart, onLogOw
 
 function WeekButton({ label, arrow, onClick }: { label: string; arrow: string; onClick: () => void }) {
   return (
-    <button type="button" aria-label={label} onClick={onClick} className="flex size-11 items-center justify-center rounded-pill border border-line bg-surface text-lg">
+    <button type="button" aria-label={label} onClick={onClick} className="flex size-12 items-center justify-center rounded-pill border border-line bg-surface text-lg">
       {arrow}
     </button>
   );
@@ -127,7 +127,7 @@ function DayRow({ day, plan, today, onStart, onEdit }: DayRowProps) {
           )}
           {session && session.exercises.length > 0 && (
             <details className="text-sm">
-              <summary className="min-h-11 cursor-pointer py-2 text-muted">
+              <summary className="min-h-12 cursor-pointer py-2 text-muted">
                 {t(`gym.status.${day.status}`)} · {t('gym.exerciseCount', { count: session.exercises.length })}
               </summary>
               <ul className="flex flex-col gap-1 pb-1">
@@ -145,7 +145,7 @@ function DayRow({ day, plan, today, onStart, onEdit }: DayRowProps) {
           )}
         </div>
         {plan.followPlan && (day.status === 'PLANNED' || day.status === 'MISSED') && open && (
-          <button type="button" onClick={() => onStart(day, plan.deload)} className="min-h-11 rounded-pill bg-accent px-4 text-sm font-semibold text-accent-ink">
+          <button type="button" onClick={() => onStart(day, plan.deload)} className="min-h-12 rounded-pill bg-accent px-4 text-sm font-semibold text-accent-ink">
             {isToday ? t('gym.today.start') : t('gym.plan.logLate')}
           </button>
         )}
@@ -159,7 +159,7 @@ function DayRow({ day, plan, today, onStart, onEdit }: DayRowProps) {
               {name}
             </span>
             {open && (
-              <button type="button" aria-label={`${t('gym.edit')} ${name}`} onClick={() => onEdit(logged, day)} className="min-h-11 px-2 text-sm font-semibold text-link underline">
+              <button type="button" aria-label={`${t('gym.edit')} ${name}`} onClick={() => onEdit(logged, day)} className="min-h-12 px-2 text-sm font-semibold text-link underline">
                 {t('gym.edit')}
               </button>
             )}

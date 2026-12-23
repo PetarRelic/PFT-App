@@ -3,17 +3,41 @@ import userEvent from '@testing-library/user-event';
 import { renderWithI18n } from '../test/renderWithI18n';
 import { PULL_UP, plannedExercise, today, workout } from '../workout/gymFixtures';
 import { WorkoutCard } from './WorkoutCard';
+import { WorkoutLine } from './WorkoutLine';
+import { workoutToDo } from './todayView';
 
 function renderCard(overrides: Parameters<typeof today>[0] = {}, language: 'en' | 'sr-Latn' = 'en') {
   const handlers = { onStart: vi.fn(), onLogOwn: vi.fn(), onEdit: vi.fn() };
-  const view = renderWithI18n(<WorkoutCard today={today(overrides)} {...handlers} />, language);
+  const view = renderWithI18n(<Shown today={today(overrides)} {...handlers} />, language);
   return { ...handlers, view };
 }
 
+/** As on Today: the card while there is a workout to do, the line otherwise. */
+function Shown({ today: value, ...handlers }: Parameters<typeof WorkoutCard>[0]) {
+  return workoutToDo(value) ? <WorkoutCard today={value} {...handlers} /> : <WorkoutLine today={value} {...handlers} />;
+}
+
+const openExercises = async () => userEvent.click(await screen.findByRole('button', { name: 'Show exercises' }));
+
 describe('WorkoutCard', () => {
+  it('ORG-4a: starts closed, with name, length and Start; Show exercises opens the list', async () => {
+    renderCard();
+
+    expect(await screen.findByRole('heading', { name: 'Upper body' })).toBeInTheDocument();
+    expect(screen.getByText('2 exercises · about 55 min')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start' })).toBeInTheDocument();
+    expect(screen.queryByText('Bench press')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Show exercises' })).toHaveAttribute('aria-expanded', 'false');
+
+    await openExercises();
+
+    expect(screen.getByText('Bench press')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Hide exercises' })).toHaveAttribute('aria-expanded', 'true');
+  });
+
   it('GYM-02a: shows the session, its exercises with sets, target reps and weight, and Start', async () => {
     const { onStart } = renderCard();
-    await screen.findByText('Upper body');
+    await openExercises();
 
     expect(screen.getByText('Training day · 2 of 4')).toBeInTheDocument();
     expect(screen.getByText('Bench press')).toBeInTheDocument();
@@ -29,11 +53,12 @@ describe('WorkoutCard', () => {
     renderCard({}, 'sr-Latn');
 
     expect(await screen.findByText('Gornji deo tela')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Prikaži vežbe' }));
     expect(screen.getByText('Bench pres')).toBeInTheDocument();
     expect(screen.getByText('3 × 6 · 82,5 kg')).toBeInTheDocument();
   });
 
-  it('GYM-02b: on a rest day shows the day and name of the next session', async () => {
+  it('GYM-02b, ORG-4b: on a rest day shows the day and name of the next session', async () => {
     renderCard({ day: { date: '2026-12-01', status: 'REST', workouts: [] }, next: { date: '2026-12-03', type: 'FULL_BODY_B' } });
 
     expect(await screen.findByText('Rest day')).toBeInTheDocument();
@@ -54,16 +79,17 @@ describe('WorkoutCard', () => {
     expect(await screen.findByText(/Deload week/)).toBeInTheDocument();
   });
 
-  it('GYM-03h: once done, shows the workout with Edit', async () => {
+  it('GYM-03h, ORG-4b: once done, shows one line with Edit', async () => {
     const done = workout({ date: '2026-12-01' });
     const { onEdit } = renderCard({ day: { date: '2026-12-01', status: 'DONE', session: { type: 'UPPER', exercises: [plannedExercise(), PULL_UP] }, workouts: [done] } });
 
-    expect(await screen.findByText('Done today')).toBeInTheDocument();
+    expect(await screen.findByText('Upper body, done today')).toBeInTheDocument();
+    expect(screen.queryByText('Bench press')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Edit Upper body' }));
     expect(onEdit).toHaveBeenCalledWith(done, expect.objectContaining({ status: 'DONE' }));
   });
 
-  it('GYM-07a: offers Log my own workout on any day', async () => {
+  it('GYM-07a, ORG-4c: offers Log my own workout on any day', async () => {
     const { onLogOwn } = renderCard({ day: { date: '2026-12-01', status: 'REST', workouts: [] } });
 
     await userEvent.click(await screen.findByRole('button', { name: 'Log my own workout' }));
@@ -73,7 +99,7 @@ describe('WorkoutCard', () => {
   it('GYM-07g: without the plan shows only own workouts and Log my own workout', async () => {
     renderCard({ followPlan: false, day: { date: '2026-12-01', status: 'REST', workouts: [workout({ date: '2026-12-01', sessionType: undefined })] } });
 
-    expect(await screen.findByText('Your own training')).toBeInTheDocument();
+    expect(await screen.findByText('Own workout, done today')).toBeInTheDocument();
     expect(screen.queryByText('Rest day')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Edit Own workout' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Log my own workout' })).toBeInTheDocument();
@@ -115,7 +141,16 @@ describe('WorkoutCard', () => {
   it('LOOK-4: a logged workout is marked with an icon, not a text check mark', async () => {
     renderCard({ day: { date: '2026-12-01', status: 'DONE', session: { type: 'UPPER', exercises: [] }, workouts: [workout({ date: '2026-12-01' })] } });
 
-    await screen.findByText('Upper body', { selector: 'span' });
+    await screen.findByText('Upper body, done today');
     expect(screen.queryByText(/✓/)).not.toBeInTheDocument();
+  });
+
+  it('ORG-1d: an own workout on a cardio day makes it one line, and a planned session stays to do', () => {
+    const own = workout({ date: '2026-12-01', sessionType: undefined });
+
+    expect(workoutToDo(today({ day: { date: '2026-12-01', status: 'CARDIO', workouts: [] } }))).toBe(true);
+    expect(workoutToDo(today({ day: { date: '2026-12-01', status: 'CARDIO', workouts: [own] } }))).toBe(false);
+    expect(workoutToDo(today({ day: { ...today().day, workouts: [own] } }))).toBe(true);
+    expect(workoutToDo(today({ followPlan: false }))).toBe(false);
   });
 });

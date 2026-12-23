@@ -19,7 +19,7 @@ test('E2E-13, PWA-3, PWA-5, PWA-7: Today opens offline from the last copy, a set
   await context.setOffline(true);
   await page.reload();
   await expect(page.getByRole('status').filter({ hasText: /^Offline, showing data from \d{2}:\d{2}$/ })).toBeVisible();
-  await expect(page.getByRole('form', { name: 'Quick weight entry' }).getByRole('button', { name: 'Save' })).toBeDisabled();
+  await expect(page.getByRole('region', { name: 'Sleep and weight' }).getByText('Needs a connection')).toBeVisible();
 
   const workoutCard = page.getByRole('region', { name: 'Training day' });
   await workoutCard.getByRole('button', { name: 'Start' }).click();
@@ -30,5 +30,5 @@ test('E2E-13, PWA-3, PWA-5, PWA-7: Today opens offline from the last copy, a set
   await context.setOffline(false);
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
   await page.reload();
-  await expect(page.getByText('Done today')).toBeVisible();
+  await expect(page.getByText(/, done today$/)).toBeVisible();
 });

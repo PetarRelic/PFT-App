@@ -20,7 +20,7 @@ export function CopyButton({ text, label, copy }: CopyButtonProps) {
 
   return (
     <div className="flex items-center gap-3">
-      <Button variant="secondary" className="min-h-11 px-4 text-sm" onClick={() => void copyText()}>
+      <Button variant="secondary" className="min-h-12 px-4 text-sm" onClick={() => void copyText()}>
         {label}
       </Button>
       <span role="status" className="text-sm font-semibold text-muted">

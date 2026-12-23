@@ -50,7 +50,7 @@ export function ExerciseCard({ exercise, problems, ...actions }: ExerciseCardPro
       {exercise.skipped ? (
         <div className="flex items-center justify-between gap-3 rounded-control bg-surface-2 px-4 py-3">
           <p className="text-sm">{t('gym.workout.skipped')}</p>
-          <button type="button" onClick={actions.onToggleSkip} className="min-h-11 rounded-pill px-3 text-sm font-semibold text-link underline">
+          <button type="button" onClick={actions.onToggleSkip} className="min-h-12 rounded-pill px-3 text-sm font-semibold text-link underline">
             {t('gym.workout.undoSkip')}
           </button>
         </div>
@@ -92,7 +92,7 @@ function ExerciseButtons({ actions }: { actions: ExerciseActions }) {
     return null;
   }
   const { onMove, onRemove } = actions;
-  const small = 'flex size-11 items-center justify-center rounded-pill border border-line text-lg';
+  const small = 'flex size-12 items-center justify-center rounded-pill border border-line text-lg';
   return (
     <div className="flex gap-1">
       <button type="button" aria-label={t('gym.workout.moveUp')} onClick={() => onMove(-1)} className={small}>
@@ -181,11 +181,11 @@ function SetRows({ exercise, problems, actions }: { exercise: DraftExercise; pro
         );
       })}
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={actions.onAddSet} className="min-h-11 rounded-pill border border-line px-4 text-sm font-semibold">
+        <button type="button" onClick={actions.onAddSet} className="min-h-12 rounded-pill border border-line px-4 text-sm font-semibold">
           {t('gym.workout.addSet')}
         </button>
         {lastSet > 1 && (
-          <button type="button" onClick={() => actions.onRemoveSet(lastSet - 1)} className="min-h-11 rounded-pill border border-line px-4 text-sm font-semibold">
+          <button type="button" onClick={() => actions.onRemoveSet(lastSet - 1)} className="min-h-12 rounded-pill border border-line px-4 text-sm font-semibold">
             {t('gym.workout.removeSet', { number: lastSet })}
           </button>
         )}
@@ -200,7 +200,7 @@ function SetRows({ exercise, problems, actions }: { exercise: DraftExercise; pro
           value={exercise.rir}
           aria-invalid={problems.some((problem) => problem.rule === 'RIR_OUT_OF_RANGE')}
           onChange={(event) => actions.onRirChange(event.target.value)}
-          className="h-11 w-14 rounded-control bg-surface-2 text-center font-display text-base font-bold aria-[invalid=true]:outline-2 aria-[invalid=true]:outline-focus"
+          className="h-12 w-14 rounded-control bg-surface-2 text-center font-display text-base font-bold aria-[invalid=true]:outline-2 aria-[invalid=true]:outline-focus"
         />
       </div>
     </div>
@@ -227,7 +227,7 @@ function SwapPanel({ load, name, onSwap }: { load: () => Promise<PlannedExercise
 
   return (
     <div className="flex flex-col gap-2">
-      <button type="button" aria-expanded={open} onClick={() => void toggle()} className="min-h-11 self-start rounded-pill border border-line px-4 text-sm font-semibold">
+      <button type="button" aria-expanded={open} onClick={() => void toggle()} className="min-h-12 self-start rounded-pill border border-line px-4 text-sm font-semibold">
         {t('gym.workout.swap')}
       </button>
       {open && (
@@ -243,7 +243,7 @@ function SwapPanel({ load, name, onSwap }: { load: () => Promise<PlannedExercise
                   setOpen(false);
                   onSwap(option);
                 }}
-                className="min-h-11 flex-1 rounded-control bg-surface px-3 text-left text-sm font-semibold"
+                className="min-h-12 flex-1 rounded-control bg-surface px-3 text-left text-sm font-semibold"
               >
                 {exerciseName(option, i18n.language)}
               </button>

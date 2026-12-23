@@ -1,24 +1,31 @@
 import type { i18n } from 'i18next';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { preferences } from '../preferences/preferences';
-import { isLanguage, otherLanguage, type Language } from './language';
+import { isLanguage, type Language } from './language';
 
-/** SKL-08: switches the UI language, keeps the page's lang attribute in step and remembers the choice. */
-export function useLanguage(i18nInstance: i18n) {
-  const [language, setLanguage] = useState<Language>(() =>
-    isLanguage(i18nInstance.language) ? i18nInstance.language : 'en',
-  );
+export function languageOf(i18nInstance: i18n): Language {
+  return isLanguage(i18nInstance.language) ? i18nInstance.language : 'en';
+}
+
+/** SKL-08: switches all text and remembers the choice. */
+export async function chooseLanguage(i18nInstance: i18n, language: Language): Promise<void> {
+  await i18nInstance.changeLanguage(language);
+  preferences.saveLanguage(language);
+}
+
+/** SKL-08: the UI language, whoever switches it, with the page's lang attribute kept in step. */
+export function useLanguage(i18nInstance: i18n): Language {
+  const [language, setLanguage] = useState(() => languageOf(i18nInstance));
+
+  useEffect(() => {
+    const follow = () => setLanguage(languageOf(i18nInstance));
+    i18nInstance.on('languageChanged', follow);
+    return () => i18nInstance.off('languageChanged', follow);
+  }, [i18nInstance]);
 
   useEffect(() => {
     document.documentElement.lang = language;
   }, [language]);
 
-  const switchLanguage = useCallback(async () => {
-    const next = otherLanguage(language);
-    await i18nInstance.changeLanguage(next);
-    preferences.saveLanguage(next);
-    setLanguage(next);
-  }, [i18nInstance, language]);
-
-  return { nextLanguage: otherLanguage(language), switchLanguage };
+  return language;
 }

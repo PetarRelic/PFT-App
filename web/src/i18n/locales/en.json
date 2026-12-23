@@ -3,11 +3,22 @@
     "name": "Personal Fitness Trainer"
   },
   "language": {
-    "switch": "Srpski"
+    "switch": "Srpski",
+    "label": "Language",
+    "names": {
+      "en": "English",
+      "sr-Latn": "Srpski"
+    }
   },
   "theme": {
     "switchToDark": "Switch to dark theme",
-    "switchToLight": "Switch to light theme"
+    "switchToLight": "Switch to light theme",
+    "label": "Appearance",
+    "names": {
+      "light": "Light",
+      "dark": "Dark",
+      "system": "Same as phone"
+    }
   },
   "api": {
     "checking": "Checking the server",
@@ -245,19 +256,26 @@
       "pick": "Pick",
       "pickLabel": "Pick {{meal}}"
     },
-    "sleep": {
-      "title": "Last night's sleep",
-      "saved": "Sleep saved"
-    },
-    "weight": {
-      "label": "Morning weight",
-      "saved": "Saved",
-      "more": "Steps, waist and sleep",
-      "entry": "Quick weight entry"
-    },
     "failed": "Couldn't load this.",
     "retry": "Try again",
-    "waking": "Waking the server, this can take up to a minute."
+    "waking": "Waking the server, this can take up to a minute.",
+    "morning": {
+      "title": "Good morning",
+      "sleep": "Hours slept",
+      "weight": "Morning weight",
+      "saved": "Saved",
+      "notNumber": "Enter a number, like 7.5."
+    },
+    "line": {
+      "label": "Sleep and weight",
+      "slept": "slept {{hours}} h",
+      "quality": "sleep quality {{quality}}",
+      "weight": "{{kg}} kg",
+      "none": "Sleep and weight not logged",
+      "add": "Add",
+      "addLabel": "Add sleep and weight",
+      "editLabel": "Edit sleep and weight"
+    }
   },
   "profile": {
     "title": "Profile",
@@ -266,26 +284,41 @@
       "BODY": "Body data",
       "GOAL": "Goal and pace",
       "TRAINING": "Training",
-      "FOOD": "Food",
+      "FOOD": "Food I eat",
       "HEALTH": "Health"
     },
-    "readDisclaimer": "Read the disclaimer",
     "logOut": "Log out",
     "deleteTitle": "Delete account",
     "deleteBody": "This deletes your account and all your data, and logs you out everywhere. It cannot be undone.",
     "deleteConfirm": "Type your email to confirm",
     "delete": "Delete my account",
     "deleted": "Your account and data were deleted.",
-    "targets": "Your targets",
+    "targets": "My targets",
     "yourData": {
-      "title": "Your data",
       "body": "One file with your profile, workouts, weights, meals and check-ins.",
       "download": "Download my data",
       "preparing": "Preparing…",
       "failed": "Couldn't download. Try again",
       "privacyLink": "Privacy notice",
       "sourcesLink": "Sources and licences"
-    }
+    },
+    "groups": {
+      "body": "My goal and body",
+      "app": "App settings",
+      "account": "Account and privacy"
+    },
+    "rows": {
+      "goal": "{{kg}} kg",
+      "training": "{{days}} days a week",
+      "dinner": "Dinner ideas on Today",
+      "dinnerFrom": "from {{time}}",
+      "install": "Install on this phone",
+      "email": "My email",
+      "legal": "Privacy and legal",
+      "on": "On",
+      "off": "Off"
+    },
+    "disclaimerTitle": "Disclaimer"
   },
   "gym": {
     "session": {
@@ -329,15 +362,17 @@
       "next": "Next: {{day}}, {{session}}",
       "cardio": "Cardio: 30 min easy pace",
       "steps": "Step target: {{steps}} steps",
-      "doneToday": "Done today",
-      "ownTitle": "Your own training",
       "nothingYet": "Nothing logged today yet.",
       "deload": "Deload week: fewer sets, lighter weights and more reps in reserve.",
       "start": "Start",
       "continue": "Continue",
       "place": "Training day · {{number}} of {{count}}",
       "length": "{{exercises}} exercises · about {{minutes}} min",
-      "badge": "+{{kg}} kg on {{exercise}}"
+      "badge": "+{{kg}} kg on {{exercise}}",
+      "label": "Today's workout",
+      "doneLine": "{{session}}, done today",
+      "showExercises": "Show exercises",
+      "hideExercises": "Hide exercises"
     },
     "plan": {
       "title": "Plan",
@@ -681,7 +716,6 @@
       "saveMine": "Save as my meal",
       "savedMine": "Saved to my meals"
     },
-    "logOther": "Log other food",
     "search": {
       "label": "Find a food",
       "placeholder": "Type at least 2 letters",
@@ -691,7 +725,6 @@
       "change": "Change",
       "grams": "Amount",
       "gramsRange": "From 1 to 2000 g",
-      "scan": "Scan",
       "mine": "Mine"
     },
     "template": {
@@ -720,7 +753,15 @@
       "addFood": "Add a food",
       "perServing": "One serving"
     },
-    "myFoods": "My foods"
+    "myFoods": "My foods",
+    "log": {
+      "title": "Log food",
+      "goesTo": "Goes to: {{meal}}",
+      "describe": "Describe",
+      "scan": "Scan",
+      "search": "Search",
+      "foodTitle": "Log a food"
+    }
   },
   "offline": {
     "since": "Offline, showing data from {{time}}",
@@ -741,7 +782,7 @@
   },
   "privacy": {
     "title": "Privacy",
-    "updated": "Last updated 22 December 2026",
+    "updated": "Last updated 23 December 2026",
     "back": "Back to the app",
     "intro": "PFT is a small app made for its owner and a few friends. This page says, in plain words, what it keeps about you and what you can do about it.",
     "stored": {
@@ -766,7 +807,7 @@
     },
     "rights": {
       "title": "Your rights",
-      "body": "You can download all your data (Profile, Your data) and delete your account (Profile, Delete account) at any time. For anything else, such as correcting data, ask the person who shared the app with you."
+      "body": "You can download all your data (Profile, Download my data) and delete your account (Profile, Delete account) at any time. For anything else, such as correcting data, ask the person who shared the app with you."
     },
     "trackers": {
       "title": "No ads or trackers",
@@ -985,23 +1026,13 @@
     "failed": "That did not work. Try again."
   },
   "dinner": {
-    "title": "Dinner suggestion",
-    "leftLabel": "Left for dinner",
-    "leftNote": "What your targets leave after the rest of today's meals",
-    "kcal": "kcal",
-    "protein": "protein",
-    "carbs": "carbs",
-    "carbsLowCarb": "carbs (low carb)",
     "grams": "{{grams}} g",
-    "bestThree": "Best 3 for what is left, most protein first.",
     "listLabel": "Dinners",
     "topUp": "With {{grams}} g {{name}}: {{kcal}} kcal, {{protein}} g protein",
     "otherTopUp": "Other top-up",
     "carbsOver": "+{{grams}} g carbs",
     "add": "Add",
-    "added": "Added",
     "addLabel": "Add {{name}} to dinner",
-    "addedNote": "Dinner planned. You can still change it on Meals.",
     "addFailed": "Couldn't save that. Try again.",
     "planned": "Dinner planned",
     "showAnyway": "Show options anyway",
@@ -1009,14 +1040,17 @@
     "atTarget": "You have reached today's calories.",
     "nothingFits": "No dinner fits what is left today.",
     "seeAll": "See all dinners",
-    "card": {
-      "left": "{{kcal}} kcal and {{protein}} g protein left",
-      "more": "See more dinners"
-    },
     "time": {
-      "label": "Dinner suggestion from",
-      "hint": "Today shows the Dinner suggestion once lunch is eaten, or from this time. Saved on this phone."
-    }
+      "label": "Show dinner ideas from",
+      "hint": "Today opens the dinner ideas once lunch is eaten, or from this time. Saved on this phone."
+    },
+    "today": {
+      "title": "Dinner · sized for what you have left",
+      "left": "{{kcal}} kcal and {{protein}} g protein left"
+    },
+    "bestTonight": "Best for tonight",
+    "bestDay": "Best for this day",
+    "others": "Other dinners"
   },
   "howTo": {
     "button": "How to",
@@ -1063,6 +1097,14 @@
       "offline": "This needs a connection. Try again when you are online.",
       "myFoodsFull": "You have 500 foods, the most the app keeps. Delete one first.",
       "failed": "Something went wrong. Try again."
+    },
+    "allow": {
+      "title": "Describe a meal with AI",
+      "sent": "The text you write is sent to Anthropic, the company that runs the AI, to work out the foods.",
+      "never": "Your name, email, body data and allergies are never sent. We ask this once on each phone.",
+      "yes": "Allow",
+      "notNow": "Not now, search instead",
+      "privacy": "Read the privacy notice"
     }
   }
 }

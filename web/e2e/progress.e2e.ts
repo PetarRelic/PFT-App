@@ -72,7 +72,7 @@ test('E2E-7: weights falling more than 1% a week give +100 kcal, which Today sho
   await expect(page.getByText('New target saved: 2,310 kcal a day.')).toBeVisible();
 
   await page.getByRole('button', { name: 'Profile', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Your targets' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'My targets' })).toBeVisible();
   await expect(page.getByText(/2,310/).first()).toBeVisible();
 });
 

@@ -49,15 +49,16 @@ test('E2E-10: a day is planned, eaten, saved as a template and fills the same da
   await page.getByRole('button', { name: /^Add .* to lunch$/ }).first().click();
   await expect(page.getByRole('list', { name: 'In this meal' }).getByRole('listitem')).toHaveCount(1);
   await page.getByRole('tab', { name: 'Dinner' }).click();
-  await page.getByRole('button', { name: /^Add .* to dinner$/ }).first().click();
+  // ORG-2b: past the best dinners, which can come with a top-up as a second entry.
+  await page.getByRole('region', { name: 'Suggestions' }).getByRole('button', { name: /^Add .* to dinner$/ }).first().click();
   await expect(page.getByRole('list', { name: 'In this meal' }).getByRole('listitem')).toHaveCount(1);
   expect(await kcalLeft(page)).not.toBe(before);
 
   await page.getByRole('button', { name: 'Mark eaten' }).click();
   await expect(page.getByRole('button', { name: 'Eaten', exact: true })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Log other food' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Log other food' });
+  await page.getByRole('button', { name: 'Search' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Log a food' });
   await sheet.getByLabel('Find a food').fill('egg');
   await sheet.getByRole('button', { name: /^Egg Jaje/ }).click();
   await sheet.getByLabel('Amount').fill('150');

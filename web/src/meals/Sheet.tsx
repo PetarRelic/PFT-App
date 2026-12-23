@@ -1,6 +1,7 @@
 import type { MouseEvent, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
+import { useBack } from '../navigation/useBack';
 import { useDialogFocus } from '../ui/useDialogFocus';
 
 /** sheet: slides up from the bottom on a phone. popup: a card in the middle of the screen, closed by a tap beside it. */
@@ -20,11 +21,12 @@ const LAYOUTS: Record<SheetLayout, { backdrop: string; panel: string }> = {
 
 /**
  * UI-7: a panel over the whole page (placed at the end of the page, so no bar of the screen below shows above it),
- * closed with its close button or Escape (A11Y-4, MOT-2). HOW-2: a popup also closes with a tap beside it.
+ * closed with its close button, Escape or Back (A11Y-4, MOT-2, ORG-6a). HOW-2: a popup also closes with a tap beside it.
  */
 export function Sheet({ title, onClose, layout = 'sheet', children }: SheetProps) {
   const { t } = useTranslation();
   const { ref, onKeyDown } = useDialogFocus(onClose);
+  useBack(onClose);
   const look = LAYOUTS[layout];
 
   function closeOnTapBeside(event: MouseEvent<HTMLDivElement>) {
@@ -49,7 +51,7 @@ export function Sheet({ title, onClose, layout = 'sheet', children }: SheetProps
       >
         <div className="flex items-start justify-between gap-3">
           <h2 className="font-display text-xl leading-tight font-bold">{title}</h2>
-          <button type="button" aria-label={t('meals.close')} onClick={onClose} className="min-h-11 min-w-11 shrink-0 rounded-pill bg-surface-2 text-lg font-bold">
+          <button type="button" aria-label={t('meals.close')} onClick={onClose} className="min-h-12 min-w-12 shrink-0 rounded-pill bg-surface-2 text-lg font-bold">
             ×
           </button>
         </div>

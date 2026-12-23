@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { expectNoViolations } from './accessibility';
-import { onboardBeginner, uniqueEmail } from './journey';
+import { onboardBeginner, openTab, uniqueEmail } from './journey';
 import { allowAiFoodLogging } from './support/entitlements';
 
 const TEXT = '2 jaja i parče hleba za doručak';
@@ -10,11 +10,9 @@ async function kcalLeft(page: Page): Promise<number> {
   return Number(text.replace(/[^\d]/g, ''));
 }
 
-async function openLogOtherFood(page: Page) {
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Meals', exact: true }).click();
+async function openMeals(page: Page) {
+  await openTab(page, 'Meals');
   await expect(page.getByRole('region', { name: 'Calories left' })).toBeVisible();
-  await page.getByRole('button', { name: 'Log other food' }).click();
-  return page.getByRole('dialog', { name: 'Log other food' });
 }
 
 /**
@@ -24,24 +22,28 @@ async function openLogOtherFood(page: Page) {
 async function expectOwnFieldSize(field: Locator) {
   await expect(field).toHaveCSS('appearance', 'none');
   const height = (await field.boundingBox())?.height ?? 0;
-  expect(height).toBeGreaterThanOrEqual(44);
+  expect(height).toBeGreaterThanOrEqual(48);
 }
 
 test('E2E-28: a meal in words becomes a draft, is edited, confirmed, counted today and saved as my meal', async ({ page }) => {
   test.setTimeout(90_000);
   const email = uniqueEmail('ai-food');
   await onboardBeginner(page, email);
-  await test.step('AIL-7: without the paid feature there is only a short line', async () => {
-    const sheet = await openLogOtherFood(page);
-    await expect(sheet.getByText('Describing a meal in your own words is a paid feature.')).toBeVisible();
-    await expect(sheet.getByRole('button', { name: 'Calculate' })).toHaveCount(0);
+  await test.step('ORG-3d: without AI logging there is only Scan and Search', async () => {
+    await openMeals(page);
+    await expect(page.getByRole('button', { name: 'Scan', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Describe', exact: true })).toHaveCount(0);
   });
   await allowAiFoodLogging(email);
   await page.reload();
 
-  const sheet = await openLogOtherFood(page);
+  await openMeals(page);
   const before = await kcalLeft(page);
-  await sheet.getByLabel('Describe your meal').fill(TEXT);
+  await page.getByRole('button', { name: 'Describe', exact: true }).click();
+  await expectNoViolations(page, 'Allow for the AI');
+  await page.getByRole('dialog', { name: 'Describe a meal with AI' }).getByRole('button', { name: 'Allow' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Describe your meal' });
+  await sheet.getByRole('textbox', { name: 'Describe your meal' }).fill(TEXT);
   await expectNoViolations(page, 'describe a meal');
   await sheet.getByRole('button', { name: 'Calculate' }).click();
 

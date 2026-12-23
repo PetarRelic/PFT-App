@@ -63,7 +63,7 @@ export function AuthScreen({ signUp, logIn }: AuthScreenProps) {
               setMode(item);
               setError(undefined);
             }}
-            className="min-h-11 rounded-pill text-sm font-semibold aria-selected:bg-surface aria-selected:shadow-sm"
+            className="min-h-12 rounded-pill text-sm font-semibold aria-selected:bg-surface aria-selected:shadow-sm"
           >
             {t(`auth.${item}Tab`)}
           </button>

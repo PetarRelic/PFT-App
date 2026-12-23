@@ -37,7 +37,7 @@ export function FollowPlanSwitch({ loadWeek, setFollowPlan }: FollowPlanSwitchPr
   }
   return (
     <div className="flex flex-col gap-1">
-      <label className="flex min-h-11 items-center justify-between gap-3 font-semibold">
+      <label className="flex min-h-12 items-center justify-between gap-3 font-semibold">
         {t('gym.follow.label')}
         <input type="checkbox" role="switch" checked={following} onChange={() => void toggle()} className="size-6 accent-accent" />
       </label>

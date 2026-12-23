@@ -17,7 +17,7 @@ export function HowToButton({ exercise, className = '' }: { exercise: HowToExerc
         type="button"
         aria-label={t('howTo.open', { name: exerciseName(exercise, i18n.language) })}
         onClick={() => setOpen(true)}
-        className={['flex min-h-11 items-center gap-1.5 rounded-pill border border-line px-3 text-sm font-semibold', className].join(' ').trim()}
+        className={['flex min-h-12 items-center gap-1.5 rounded-pill border border-line px-3 text-sm font-semibold', className].join(' ').trim()}
       >
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <circle cx="12" cy="12" r="9" />

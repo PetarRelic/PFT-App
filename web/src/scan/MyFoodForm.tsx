@@ -189,7 +189,7 @@ function ValueInput({ field, value, notFound, onChange, error }: ValueInputProps
           onChange={(event) => onChange(event.target.value)}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
-          className="min-h-11 w-full min-w-0 border-0 bg-transparent font-display text-xl font-bold text-ink outline-none placeholder:text-sm placeholder:font-semibold placeholder:text-link"
+          className="min-h-12 w-full min-w-0 border-0 bg-transparent font-display text-xl font-bold text-ink outline-none placeholder:text-sm placeholder:font-semibold placeholder:text-link"
         />
         <span className="text-sm text-muted">{field === 'kcal' ? t('common.kcal') : t('common.g')}</span>
       </span>
@@ -206,7 +206,7 @@ function GroupSelect({ value, onChange }: { value: MyFoodGroup; onChange: (group
       <label htmlFor={id} className="text-[15px] font-semibold">
         {t('scan.form.group')}
       </label>
-      <select id={id} value={value} onChange={(event) => onChange(event.target.value as MyFoodGroup)} className="min-h-11 rounded-control bg-surface-2 px-3 text-base font-semibold">
+      <select id={id} value={value} onChange={(event) => onChange(event.target.value as MyFoodGroup)} className="min-h-12 rounded-control bg-surface-2 px-3 text-base font-semibold">
         {MY_FOOD_GROUPS.map((group) => (
           <option key={group} value={group}>
             {t(`scan.groups.${group}`)}
@@ -222,7 +222,7 @@ function EnergyCheck({ checked, onChange }: { checked: boolean; onChange: (check
   return (
     <div className="flex flex-col gap-2 rounded-card bg-tint p-4">
       <p className="text-sm font-semibold">{t('scan.form.odd')}</p>
-      <label className="flex min-h-11 items-center gap-2.5 text-sm font-semibold">
+      <label className="flex min-h-12 items-center gap-2.5 text-sm font-semibold">
         <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} className="size-5 accent-accent" />
         {t('scan.form.confirmOdd')}
       </label>

@@ -1,13 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { expectNoViolations } from './accessibility';
-import { logEverySet, moveDaysSoTodayIsTraining, onboardBeginner, uniqueEmail } from './journey';
+import { deleteTodaysLog, logEverySet, moveDaysSoTodayIsTraining, onboardBeginner, openProfilePage, openTab, setTimeToday, uniqueEmail } from './journey';
 
 const APP_ORIGIN = 'http://localhost:4173';
-
-async function openTab(page: Page, name: string) {
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name, exact: true }).click();
-}
 
 /** PRIV-03: every request the page makes, and every message the browser logs about a blocked one. */
 function watchRequests(page: Page) {
@@ -32,6 +28,7 @@ test('E2E-16, PRIV-01: after logging a workout, a weight and a meal, the downloa
 }) => {
   test.setTimeout(120_000);
   const email = uniqueEmail('export');
+  await setTimeToday(page, '07:00');
   await onboardBeginner(page, email, '3');
   await moveDaysSoTodayIsTraining(page);
 
@@ -42,16 +39,17 @@ test('E2E-16, PRIV-01: after logging a workout, a weight and a meal, the downloa
   await page.getByRole('button', { name: 'Finish' }).click();
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Back to Today' }).click();
+  await deleteTodaysLog(page);
 
   await page.getByLabel('Morning weight').fill('94.6');
-  await page.getByRole('form', { name: 'Quick weight entry' }).getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('form', { name: 'Good morning' }).getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Pick Breakfast' }).click();
   await page.getByRole('button', { name: /^Add .* to breakfast$/ }).first().click();
   await expect(page.getByRole('button', { name: 'Mark eaten' })).toBeVisible();
 
-  await openTab(page, 'Profile');
+  await openProfilePage(page, 'Download my data');
   const downloading = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download my data' }).click();
   const download = await downloading;
@@ -80,7 +78,7 @@ test('E2E-17, PRIV-02b: the privacy notice is linked from sign-up and Profile, o
 
   await page.getByRole('link', { name: 'Back to the app' }).click();
   await onboardBeginner(page, uniqueEmail('privacy'));
-  await openTab(page, 'Profile');
+  await openProfilePage(page, 'Privacy and legal');
   await page.getByRole('link', { name: 'Privacy notice' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Privacy' })).toBeVisible();
 });
@@ -98,8 +96,7 @@ test('E2E-18, PRIV-03, PROD-6: the app talks only to its own address, is served 
   expect(headers['referrer-policy']).toBe('same-origin');
 
   await onboardBeginner(page, uniqueEmail('trackers'));
-  await openTab(page, 'Profile');
-  await expect(page.getByRole('heading', { name: 'Your data' })).toBeVisible();
+  await openProfilePage(page, 'Step sync');
 
   expect([...hosts]).toEqual([APP_ORIGIN]);
   expect(blocked).toEqual([]);

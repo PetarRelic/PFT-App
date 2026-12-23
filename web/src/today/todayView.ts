@@ -1,4 +1,4 @@
-import type { PlannedExercise, PlannedSession } from '../api/gymTypes';
+import type { PlannedExercise, PlannedSession, Today } from '../api/gymTypes';
 import type { FoodEntry, MealDay, MealType } from '../api/mealTypes';
 import { localName } from '../meals/mealsText';
 
@@ -70,4 +70,12 @@ function increaseOf({ suggestion, lastResult }: PlannedExercise): number | undef
     return undefined;
   }
   return suggestion.loadKg - Math.max(...loads);
+}
+
+/** ORG-1d: a planned session not done yet, or a cardio day with nothing logged, belongs at the top of Today. */
+export function workoutToDo({ followPlan, day }: Today): boolean {
+  if (!followPlan) {
+    return false;
+  }
+  return day.status === 'CARDIO' ? day.workouts.length === 0 : day.status === 'PLANNED' && day.session !== undefined;
 }

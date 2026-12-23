@@ -103,9 +103,9 @@ function Chips({ legend, items, onRemove }: { legend: string; items: Food[]; onR
         {items.map((food) => {
           const name = localName(food, i18n.language);
           return (
-            <span key={food.id} className="flex min-h-11 items-center gap-1 rounded-pill border-2 border-accent bg-tint pl-4 text-sm font-semibold">
+            <span key={food.id} className="flex min-h-12 items-center gap-1 rounded-pill border-2 border-accent bg-tint pl-4 text-sm font-semibold">
               {name}
-              <button type="button" aria-label={t('meals.remove', { name })} onClick={() => onRemove(food)} className="min-h-11 min-w-11 rounded-pill font-bold">
+              <button type="button" aria-label={t('meals.remove', { name })} onClick={() => onRemove(food)} className="min-h-12 min-w-12 rounded-pill font-bold">
                 ×
               </button>
             </span>

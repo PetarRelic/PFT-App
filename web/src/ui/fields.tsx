@@ -43,7 +43,7 @@ export function NumberField({ label, unit, value, onChange, error, hint, decimal
             onChange={(event) => onChange(event.target.value)}
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? messageId : undefined}
-            className="w-20 border-0 bg-transparent text-right font-display text-[22px] font-bold text-ink outline-none"
+            className="h-full w-20 border-0 bg-transparent text-right font-display text-[22px] font-bold text-ink outline-none"
           />
           <span className="text-sm text-muted">{unit}</span>
         </div>
@@ -67,14 +67,16 @@ interface ChoiceListProps<T extends string> {
   onChange: (value: T) => void;
   error?: string;
   columns?: boolean;
+  /** For a page whose title already says the same. */
+  hideLegend?: boolean;
 }
 
 /** One choice from a few, as large radio cards. */
-export function ChoiceList<T extends string>({ legend, choices, value, onChange, error, columns = false }: ChoiceListProps<T>) {
+export function ChoiceList<T extends string>({ legend, choices, value, onChange, error, columns = false, hideLegend = false }: ChoiceListProps<T>) {
   const name = useId();
   return (
     <fieldset className="flex flex-col gap-2.5">
-      <legend className="pb-2.5 text-[15px] font-semibold">{legend}</legend>
+      <legend className={hideLegend ? 'sr-only' : 'pb-2.5 text-[15px] font-semibold'}>{legend}</legend>
       <div className={columns ? 'grid grid-cols-2 gap-2.5 sm:grid-cols-3' : 'flex flex-col gap-2.5'}>
         {choices.map((choice) => (
           <label
@@ -124,7 +126,7 @@ export function CheckboxList<T extends string>({ legend, hint, choices, values, 
         {choices.map((choice) => (
           <label
             key={choice.value}
-            className="flex min-h-11 cursor-pointer items-center gap-2 rounded-pill border-2 border-line bg-surface px-4 text-sm font-semibold has-checked:border-accent has-checked:bg-tint has-disabled:cursor-not-allowed has-disabled:opacity-50 has-focus-visible:outline-2 has-focus-visible:outline-focus"
+            className="flex min-h-12 cursor-pointer items-center gap-2 rounded-pill border-2 border-line bg-surface px-4 text-sm font-semibold has-checked:border-accent has-checked:bg-tint has-disabled:cursor-not-allowed has-disabled:opacity-50 has-focus-visible:outline-2 has-focus-visible:outline-focus"
           >
             <input
               type="checkbox"

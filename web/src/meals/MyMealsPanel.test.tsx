@@ -8,7 +8,7 @@ import { MealsScreen } from './MealsScreen';
 const OATS = food({ id: 'oats', nameSr: 'Ovsene pahuljice', nameEn: 'Rolled oats', category: 'GRAINS', per100g: { kcal: 379, proteinG: 13.2, fatG: 6.5, carbsG: 57.8, fiberG: 10.1 }, allergens: ['GLUTEN'], unit: undefined });
 
 async function openMyMeals(api = fakeApi()) {
-  await renderWithI18n(<MealsScreen api={api} today="2026-12-01" />);
+  await renderWithI18n(<MealsScreen api={api} today="2026-12-01" account="petar@mail.com" />);
   await userEvent.click(await screen.findByRole('button', { name: 'My meals' }));
   return api;
 }

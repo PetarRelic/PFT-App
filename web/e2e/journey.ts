@@ -133,3 +133,28 @@ export async function logEverySet(page: Page, weightKg: string) {
     await nextExercise.click();
   }
 }
+
+/** ORG-1a: a fixed time today, in UTC; Belgrade is one or two hours ahead, so 07:00 is morning and 18:00 is evening. */
+export async function setTimeToday(page: Page, utcTime: '07:00' | '12:00' | '18:00') {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Belgrade' }).format(new Date());
+  await page.clock.setFixedTime(new Date(`${today}T${utcTime}:00Z`));
+}
+
+export async function openTab(page: Page, name: string) {
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name, exact: true }).click();
+}
+
+/** ORG-5a: opens one page of Profile from the tab bar. */
+export async function openProfilePage(page: Page, row: string) {
+  await openTab(page, 'Profile');
+  await page.getByRole('button', { name: new RegExp(`^${row}`) }).click();
+  await expect(page.getByRole('heading', { level: 1, name: row })).toBeFocused();
+}
+
+/** ORG-1a: the weight from the questionnaire counts for the day of sign-up. Without it the morning card shows. */
+export async function deleteTodaysLog(page: Page) {
+  await openTab(page, 'Today');
+  await page.getByRole('button', { name: 'Edit sleep and weight' }).click();
+  await page.getByRole('form', { name: 'Log a day' }).getByRole('button', { name: 'Delete' }).click();
+  await expect(page.getByRole('form', { name: 'Good morning' })).toBeVisible();
+}

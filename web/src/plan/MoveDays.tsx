@@ -62,7 +62,7 @@ export function MoveDays({ trainingDays, onSave }: MoveDaysProps) {
       <p className="text-sm text-muted">{t('gym.plan.moveHint', { count: trainingDays.length })}</p>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {WEEKDAYS.map((day) => (
-          <label key={day} className="flex min-h-11 items-center gap-2 rounded-control bg-surface-2 px-3 text-sm font-semibold first-letter:uppercase">
+          <label key={day} className="flex min-h-12 items-center gap-2 rounded-control bg-surface-2 px-3 text-sm font-semibold first-letter:uppercase">
             <input type="checkbox" checked={chosen.includes(day)} onChange={() => toggle(day)} className="size-5 accent-accent" />
             <span className="first-letter:uppercase">{weekdayName(day, i18n.language)}</span>
           </label>

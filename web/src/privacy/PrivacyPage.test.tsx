@@ -52,7 +52,7 @@ describe('PrivacyPage', () => {
   it('PRIV-02c, UI-2: shows when it was last updated and has a way back', async () => {
     await renderWithI18n(<PrivacyPage />);
 
-    expect(screen.getByText('Last updated 22 December 2026')).toBeInTheDocument();
+    expect(screen.getByText('Last updated 23 December 2026')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Back to the app' })).toHaveAttribute('href', '/');
   });
 
