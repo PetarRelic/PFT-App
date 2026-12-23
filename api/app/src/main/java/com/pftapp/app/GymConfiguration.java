@@ -4,6 +4,7 @@ import com.pftapp.adapters.persistence.gym.JdbcOwnExercises;
 import com.pftapp.adapters.persistence.gym.JdbcTrainingSchedules;
 import com.pftapp.adapters.persistence.gym.JdbcWorkouts;
 import com.pftapp.adapters.rest.gym.GymController;
+import com.pftapp.application.AllOrNothing;
 import com.pftapp.application.account.UserAccounts;
 import com.pftapp.application.gym.FollowPlan;
 import com.pftapp.application.gym.GetWorkouts;
@@ -12,10 +13,12 @@ import com.pftapp.application.gym.LogWorkout;
 import com.pftapp.application.gym.MoveTrainingDays;
 import com.pftapp.application.gym.OwnExerciseStore;
 import com.pftapp.application.gym.OwnExercises;
+import com.pftapp.application.gym.SaveTraining;
 import com.pftapp.application.gym.ShowPlan;
 import com.pftapp.application.gym.TrainingScheduleStore;
 import com.pftapp.application.gym.WorkoutStore;
 import com.pftapp.application.onboarding.AnswersStore;
+import com.pftapp.application.onboarding.SaveAnswers;
 import com.pftapp.domain.gym.ExerciseCatalogue;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -56,6 +59,11 @@ class GymConfiguration {
     @Bean
     MoveTrainingDays moveTrainingDays(GymData data, TrainingScheduleStore schedules) {
         return new MoveTrainingDays(data, schedules);
+    }
+
+    @Bean
+    SaveTraining saveTraining(SaveAnswers saveAnswers, MoveTrainingDays moveTrainingDays, AllOrNothing allOrNothing) {
+        return new SaveTraining(saveAnswers, moveTrainingDays, allOrNothing);
     }
 
     @Bean

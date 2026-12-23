@@ -15,7 +15,7 @@ async function onboardLowCarb(page: Page, email: string) {
 }
 
 async function openMeals(page: Page) {
-  await page.getByRole('button', { name: 'Meals', exact: true }).click();
+  await page.getByRole('button', { name: 'Food', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Calories left' })).toBeVisible();
 }
 

@@ -45,9 +45,9 @@ The rules spec is newer and more exact, so it wins in these three places. The pr
 
 **GYM-06 Move training days.** New story for SPL-3, which the product spec does not have yet. **\[ASSUMPTION\]**
 
-- **GYM-06a** On the plan screen I can choose other weekdays for my training days (the same number of days as in my answers). The sessions keep their order and move to the chosen days.
+- **GYM-06a** On the plan screen I can choose other weekdays for my training days (the same number of days as in my answers). The sessions keep their order and move to the chosen days. *(Replaced on 23 Dec 2026 by ORG-8b and ORG-8c, the weekdays are chosen in Training settings: [redesign.md](redesign.md).)*
 - **GYM-06b** Given the new days break SPL-3 (the same muscle group on two days in a row, or a beginner lifting more than 2 days in a row), then nothing is saved and I see `SCHEDULE_CONFLICT` in plain words with the clashing days (example SPL-d). Sunday and the next Monday count as days in a row. Groups clash when the sessions share a muscle group: full body shares with every session, Upper with Push and Pull, Lower with Legs. **\[ASSUMPTION\]**
-- **GYM-06c** The moved days are kept until I move them again or change the number of training days in Profile, which brings back the SPL-2 defaults.
+- **GYM-06c** The moved days are kept until I move them again or change the number of training days in Profile, which brings back the SPL-2 defaults. *(Replaced on 23 Dec 2026 by ORG-8c, the number of days and the weekdays are saved together: [redesign.md](redesign.md).)*
 
 ## Today's workout (GYM-02)
 
@@ -104,13 +104,13 @@ The rules spec is newer and more exact, so it wins in these three places. The pr
 
 New story (Petar, 30 Nov 2026): users who follow their own plan can use the app only to track what they did, without following the generated plan.
 
-- **GYM-07a** On Today and on the Plan tab I can tap **Log my own workout** on any day, training day or not. It opens an empty Workout screen with today's date, which I can change to any of the 7 days before (GYM-03g).
+- **GYM-07a** On Today and on the Plan tab I can tap **Log my own workout** on any day, training day or not. It opens an empty Workout screen with today's date, which I can change to any of the 7 days before (GYM-03g). *(Replaced on 23 Dec 2026 by ORG-7c, my own workout is behind the Log button: [redesign.md](redesign.md).)*
 - **GYM-07b** I add exercises one at a time, by searching the catalogue in my language, and I can reorder or remove them. Each exercise has sets with weight and reps as in GYM-03f, and the optional RIR for the last set.
 - **GYM-07c** Given an exercise I need is not in the catalogue, I can add my own by name, with body weight yes or no. It is saved to my account and offered again next time. **\[ASSUMPTION\]**
 - **GYM-07d** I can start an own workout as a copy of one of my earlier workouts (exercises and sets pre-filled with what I lifted then), so my own plan is quick to repeat. **\[ASSUMPTION: copying earlier workouts covers "my own plan" in milestone 4; saved named routines could come later\]**
 - **GYM-07e** Own workouts use the same logging, deadline, offline sync and correction rules as planned ones (GYM-03b to GYM-03h, WRK-1 to WRK-6), and show "Last time" per exercise (GYM-03e).
 - **GYM-07f** A catalogue exercise logged in an own workout counts in its history, so when it comes up in the generated plan, PRG uses those sessions too. My own exercises get no suggestions, only "Last time". **\[ASSUMPTION\]**
-- **GYM-07g** In Profile, under Training, I can switch **Follow the app's gym plan** off (it is on by default). When it is off, Today and the Plan tab show no planned sessions, cardio days or deload notes, only **Log my own workout** and my logged workouts this week. Switching it back on brings back the plan from my training answers. **\[ASSUMPTION\]**
+- **GYM-07g** In Profile, under Training, I can switch **Follow the app's gym plan** off (it is on by default). When it is off, Today and the Plan tab show no planned sessions, cardio days or deload notes, only **Log my own workout** and my logged workouts this week. Switching it back on brings back the plan from my training answers. **\[ASSUMPTION\]** *(Replaced on 23 Dec 2026 by ORG-8b, for the place of the switch, which is in Training settings: [redesign.md](redesign.md).)*
 - **GYM-07h** An own workout logged on a planned training day does not replace the planned session; the planned one stays open until its deadline, and is then shown as missed. **\[ASSUMPTION\]**
 
 ## API and data

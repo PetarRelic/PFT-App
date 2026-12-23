@@ -46,25 +46,21 @@ describe('ProgressScreen', () => {
     expect(screen.getByText('Not logged yet')).toBeInTheDocument();
   });
 
-  it('UI-2: Log opens the form, and saving reloads the progress', async () => {
-    const api = fakeApi();
-    renderWithI18n(<ProgressScreen api={api} />);
+  it('ORG-7f, ORG-9a: has no Log button and no waist card', async () => {
+    renderWithI18n(<ProgressScreen api={fakeApi({ getProgress: vi.fn(async () => progress({ waistDue: true })) })} />);
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Log' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-
-    expect(api.saveDayLog).toHaveBeenCalledWith('2026-12-01', { weightKg: 95, steps: 6500 });
-    expect(api.getProgress).toHaveBeenCalledTimes(2);
+    await screen.findByText('95.2');
+    expect(screen.queryByRole('button', { name: /^Log/ })).not.toBeInTheDocument();
+    expect(screen.queryByText('Measure your waist')).not.toBeInTheDocument();
   });
 
-  it('PROG-05b: shows the waist reminder when due, and it opens the form', async () => {
-    const api = fakeApi({ getProgress: vi.fn(async () => progress({ waistDue: true })) });
-    renderWithI18n(<ProgressScreen api={api} />);
+  it('ORG-9b: opened from the line on Today, it starts at the check-in', async () => {
+    const suggestion = { kcalChange: -100, stepChange: 0, targetKcal: 2110, stepTarget: 8000 };
+    const api = fakeApi({ getProgress: vi.fn(async () => progress({ checkIn: checkIn({ result: 'TOO_SLOW', suggestion }) })) });
+    renderWithI18n(<ProgressScreen api={api} startAtCheckIn />);
 
-    const card = await screen.findByRole('region', { name: 'Measure your waist this week' });
-    await userEvent.click(within(card).getByRole('button', { name: 'Log waist' }));
-
-    expect(screen.getByLabelText('Waist')).toBeInTheDocument();
+    await screen.findByRole('button', { name: 'Accept' });
+    expect(document.activeElement).toContainElement(screen.getByRole('button', { name: 'Accept' }));
   });
 
   it('PROG-04b: answering the check-in reloads the progress', async () => {
@@ -97,16 +93,16 @@ describe('ProgressScreen', () => {
     expect(api.getWeekSummary).toHaveBeenLastCalledWith('2026-11-16');
   });
 
-  it('SLP-02d: a saved day loads the weekly summary again, on the week shown', async () => {
+  it('SLP-02d: a saved day loads the progress and the weekly summary again, on the week shown', async () => {
     const api = fakeApi();
-    await renderWithI18n(<ProgressScreen api={api} />);
+    const { rerender } = await renderWithI18n(<ProgressScreen api={api} dataVersion={0} />);
     await userEvent.click(within(await screen.findByRole('region', { name: /Week of/ })).getByRole('button', { name: 'Previous week' }));
     api.getWeekSummary.mockClear();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Log' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    rerender(<ProgressScreen api={api} dataVersion={1} />);
 
     await vi.waitFor(() => expect(api.getWeekSummary).toHaveBeenCalledWith('2026-11-16'));
+    expect(api.getProgress).toHaveBeenCalledTimes(2);
   });
 
   it('PROG-03e: shows the days on target out of 7 with the food-logged days', async () => {

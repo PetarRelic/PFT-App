@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 /** Shared steps of the Playwright journeys. */
 
@@ -105,17 +105,25 @@ export function todaysSessionOfWeek(): number {
   return earlierInWeek.length + 1;
 }
 
-/** GYM-06: moves the training days so that today is one, whatever weekday the test runs. */
+/** ORG-8c: picks three training days, today one of them, whatever weekday the test runs. */
 export async function moveDaysSoTodayIsTraining(page: Page) {
-  await page.getByRole('button', { name: 'Plan', exact: true }).click();
-  await page.getByRole('button', { name: 'Move days' }).click();
-  const form = page.getByRole('group', { name: 'Move days' });
+  await openTab(page, 'Training');
+  await page.getByRole('button', { name: 'Training settings' }).click();
   const wanted = trainingDaysWithToday();
+  await page.getByRole('group', { name: 'Days a week' }).getByRole('button', { name: String(wanted.length) }).click();
   for (const day of WEEKDAYS) {
-    await form.getByRole('checkbox', { name: day }).setChecked(wanted.includes(day));
+    await setPressed(page.getByRole('group', { name: 'Which days' }).getByRole('button', { name: day }), wanted.includes(day));
   }
-  await form.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Training days moved.')).toBeVisible();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(page.getByRole('list', { name: /^Week/ })).toBeVisible();
+}
+
+async function setPressed(toggle: Locator, wanted: boolean) {
+  if (((await toggle.getAttribute('aria-pressed')) === 'true') !== wanted) {
+    await toggle.click();
+  }
 }
 
 /** Fills every set's weight, exercise by exercise, until the last one (where Finish is). */
@@ -144,17 +152,37 @@ export async function openTab(page: Page, name: string) {
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name, exact: true }).click();
 }
 
-/** ORG-5a: opens one page of Profile from the tab bar. */
+/** ORG-7a: opens Profile from the icon at the top of the tab. */
+export async function openProfile(page: Page) {
+  await page.getByRole('button', { name: 'Profile', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Profile' })).toBeFocused();
+}
+
+/** ORG-5a: opens one page of Profile, from the tab I am on. */
 export async function openProfilePage(page: Page, row: string) {
-  await openTab(page, 'Profile');
+  await openProfile(page);
   await page.getByRole('button', { name: new RegExp(`^${row}`) }).click();
   await expect(page.getByRole('heading', { level: 1, name: row })).toBeFocused();
+}
+
+/** ORG-7c: opens one row of the Log button's sheet. */
+export async function openLog(page: Page, row: 'Describe' | 'Scan' | 'Search' | 'Sleep and weight' | 'Waist' | 'Steps' | 'My own workout') {
+  await page.getByRole('button', { name: 'Log', exact: true }).click();
+  await page.getByRole('dialog', { name: 'What do you want to log?' }).getByRole('button', { name: new RegExp(`^${row}`) }).click();
+}
+
+/** ORG-7e: opens the full log form, for any of the last 30 days. */
+export async function openDayForm(page: Page): Promise<Locator> {
+  await openLog(page, 'Sleep and weight');
+  await page.getByRole('button', { name: 'Another day' }).click();
+  return page.getByRole('form', { name: 'Log a day' });
 }
 
 /** ORG-1a: the weight from the questionnaire counts for the day of sign-up. Without it the morning card shows. */
 export async function deleteTodaysLog(page: Page) {
   await openTab(page, 'Today');
   await page.getByRole('button', { name: 'Edit sleep and weight' }).click();
+  await page.getByRole('button', { name: 'Another day' }).click();
   await page.getByRole('form', { name: 'Log a day' }).getByRole('button', { name: 'Delete' }).click();
   await expect(page.getByRole('form', { name: 'Good morning' })).toBeVisible();
 }

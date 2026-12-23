@@ -9,6 +9,7 @@ const loaders = {
   meals: () => import('../meals/MealsScreen').then((module) => ({ default: module.MealsScreen })),
   progress: () => import('../progress/ProgressScreen').then((module) => ({ default: module.ProgressScreen })),
   profile: () => import('../profile/ProfileScreen').then((module) => ({ default: module.ProfileScreen })),
+  log: () => import('../log/LogFlow').then((module) => ({ default: module.LogFlow })),
   workout: () => import('../workout/WorkoutScreen').then((module) => ({ default: module.WorkoutScreen })),
 };
 
@@ -16,6 +17,7 @@ export const PlanScreen = lazy(loaders.plan);
 export const MealsScreen = lazy(loaders.meals);
 export const ProgressScreen = lazy(loaders.progress);
 export const ProfileScreen = lazy(loaders.profile);
+export const LogFlow = lazy(loaders.log);
 export const WorkoutScreen = lazy(loaders.workout);
 export const Questionnaire = lazy(() => import('../onboarding/Questionnaire').then((module) => ({ default: module.Questionnaire })));
 

@@ -20,6 +20,7 @@ import com.pftapp.application.account.LoginAttempts;
 import com.pftapp.application.account.PasswordHasher;
 import com.pftapp.application.account.SignUp;
 import com.pftapp.application.account.UserAccounts;
+import com.pftapp.application.gym.SaveTraining;
 import com.pftapp.application.onboarding.AnswersStore;
 import com.pftapp.application.onboarding.CalorieAdjustments;
 import com.pftapp.application.onboarding.CompleteOnboarding;
@@ -135,9 +136,9 @@ class AccountsConfiguration {
     }
 
     @Bean
-    ProfileController profileController(SaveAnswers saveAnswers, ShowTargets showTargets,
+    ProfileController profileController(SaveAnswers saveAnswers, SaveTraining saveTraining, ShowTargets showTargets,
                                         CompleteOnboarding completeOnboarding, GetAccount getAccount) {
-        return new ProfileController(saveAnswers, showTargets, completeOnboarding, getAccount);
+        return new ProfileController(saveAnswers, saveTraining, showTargets, completeOnboarding, getAccount);
     }
 
     @Bean

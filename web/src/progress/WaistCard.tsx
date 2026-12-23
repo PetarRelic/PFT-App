@@ -1,16 +1,17 @@
 import { useTranslation } from 'react-i18next';
-import { Button } from '../ui/Button';
 
-/** PROG-05b: the weekly waist reminder, on Progress and on Today (HOME-01g). */
+/** PROG-05b, ORG-9c: the weekly waist reminder, one row on Today. */
 export function WaistCard({ onLog }: { onLog: () => void }) {
   const { t } = useTranslation();
   return (
-    <section aria-label={t('progress.waistCard.title')} className="flex flex-col gap-2 rounded-card bg-surface p-5">
-      <h2 className="text-[15px] font-semibold">{t('progress.waistCard.title')}</h2>
-      <p className="text-sm text-muted">{t('progress.waistCard.howTo')}</p>
-      <Button variant="secondary" onClick={onLog} className="self-start">
-        {t('progress.waistCard.action')}
-      </Button>
+    <section aria-label={t('progress.waistCard.title')} className="flex items-center gap-3 rounded-card bg-surface py-3 pr-4 pl-5">
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="text-[15px] font-semibold">{t('progress.waistCard.title')}</span>
+        <span className="text-[13px] text-muted">{t('progress.waistCard.hint')}</span>
+      </span>
+      <button type="button" aria-label={t('progress.waistCard.action')} onClick={onLog} className="min-h-12 rounded-pill bg-surface-2 px-5 text-sm font-semibold">
+        {t('progress.waistCard.log')}
+      </button>
     </section>
   );
 }

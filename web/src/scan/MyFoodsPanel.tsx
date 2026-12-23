@@ -19,20 +19,28 @@ type View = { kind: 'list' } | { kind: 'scan' } | { kind: 'add' } | { kind: 'edi
 
 interface MyFoodsPanelProps {
   api: MyFoodsApi;
-  onBack: () => void;
+  /** ORG-10a: whether a form or the scanner takes the whole page. */
+  onCover?: (covered: boolean) => void;
   scanTools?: ScanTools;
 }
 
 /** UFD-7, UI-15: my foods, with Scan, Add by hand, edit and delete. */
-export function MyFoodsPanel({ api, onBack, scanTools }: MyFoodsPanelProps) {
+export function MyFoodsPanel({ api, onCover, scanTools }: MyFoodsPanelProps) {
   const { t, i18n } = useTranslation();
-  const [view, setView] = useState<View>({ kind: 'list' });
+  const [view, showView] = useState<View>({ kind: 'list' });
   const [foods, setFoods] = useState<MyFood[]>();
   const [version, setVersion] = useState(0);
+  const setView = useCallback(
+    (next: View) => {
+      showView(next);
+      onCover?.(next.kind !== 'list');
+    },
+    [onCover],
+  );
   const backToList = useCallback(() => {
     setView({ kind: 'list' });
     setVersion((current) => current + 1);
-  }, []);
+  }, [setView]);
 
   useBack(() => setView({ kind: 'list' }), view.kind !== 'list');
 
@@ -64,8 +72,7 @@ export function MyFoodsPanel({ api, onBack, scanTools }: MyFoodsPanelProps) {
     );
   }
   return (
-    <section className="flex flex-col gap-4" aria-labelledby="my-foods-title">
-      <Header id="my-foods-title" title={t('myFoods.title')} backLabel={t('myFoods.back')} onBack={onBack} />
+    <div className="flex flex-col gap-4">
       <div className="grid grid-cols-2 gap-2.5">
         <Button onClick={() => setView({ kind: 'scan' })}>{t('myFoods.scan')}</Button>
         <Button variant="secondary" onClick={() => setView({ kind: 'add' })}>
@@ -81,7 +88,7 @@ export function MyFoodsPanel({ api, onBack, scanTools }: MyFoodsPanelProps) {
           ))}
         </ul>
       )}
-    </section>
+    </div>
   );
 }
 

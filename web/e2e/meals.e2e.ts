@@ -20,7 +20,7 @@ async function onboardNoFishButTuna(page: Page, email: string) {
 }
 
 async function openMeals(page: Page) {
-  await page.getByRole('button', { name: 'Meals', exact: true }).click();
+  await page.getByRole('button', { name: 'Food', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Calories left' })).toBeVisible();
 }
 
@@ -66,10 +66,13 @@ test('E2E-10: a day is planned, eaten, saved as a template and fills the same da
   await expect(sheet).toBeHidden();
   await expect(page.getByRole('list', { name: 'In this meal' }).getByRole('listitem')).toHaveCount(2);
 
-  const save = page.getByRole('button', { name: /^Save as (training|rest) day template$/ });
+  await page.getByRole('button', { name: 'Saved', exact: true }).click();
+  await page.getByRole('tab', { name: 'Day templates' }).click();
+  const save = page.getByRole('button', { name: /^Save this day as my (training|rest) day$/ });
   const kind = (await save.innerText()).includes('training') ? 'training day' : 'rest day';
   await save.click();
   await expect(page.getByText(`Saved. Your next ${kind} starts with these meals.`)).toBeVisible();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
 
   for (let day = 0; day < DAYS_TO_SAME_WEEKDAY; day++) {
     await page.getByRole('button', { name: 'Next day' }).click();

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { restStore } from './restStore';
 
-/** TMR-9: Profile, Training: the rest timer settings, saved on this phone like the dinner card time. */
+/** TMR-9, ORG-8b: Training settings: the rest timer settings, saved on this phone like the dinner card time. */
 export function WorkoutSettings() {
   const { t } = useTranslation();
   const [soundOn, setSoundOn] = useState(restStore.soundOn);
@@ -50,7 +50,7 @@ function Switch({ label, checked, onChange }: { label: string; checked: boolean;
   return (
     <label className="flex min-h-12 items-center justify-between gap-3 font-semibold">
       {label}
-      <input type="checkbox" role="switch" checked={checked} onChange={(event) => onChange(event.target.checked)} className="size-6 accent-accent" />
+      <input type="checkbox" role="switch" checked={checked} onChange={(event) => onChange(event.target.checked)} className="size-6 flex-none accent-accent" />
     </label>
   );
 }

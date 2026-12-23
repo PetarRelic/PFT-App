@@ -43,7 +43,7 @@ Draft written 21 Dec 2026 by Claude. Approved by Petar on 21 Dec 2026, decisions
 - **TMR-6 Last set.** No timer after the last set of the workout: when every set of every exercise that is not skipped is done.
 - **TMR-7 Offline.** The timer works offline and sends nothing to the server.
 - **TMR-8 Closed app.** An alert while the app is fully closed needs push notifications and comes later.
-- **TMR-9 Settings.** In Profile, the **Training** section holds the two settings (TMR-3, TMR-5) and **Reset rest times** (forgets the TMR-2a changes). They are saved on this phone.
+- **TMR-9 Settings.** In Profile, the **Training** section holds the two settings (TMR-3, TMR-5) and **Reset rest times** (forgets the TMR-2a changes). They are saved on this phone. *(Replaced on 23 Dec 2026 by ORG-8b, for the place of the settings, which is Training settings: [redesign.md](redesign.md).)*
 - **TMR-10 Accessible.** The countdown is not read out every second; the bar's label is read when the rest starts and the "Go" message is announced once (polite live region). All buttons are at least 44 px, and the bar works at 200% text size (A11Y rules of milestone 7).
 
 ## How-to (HOW)

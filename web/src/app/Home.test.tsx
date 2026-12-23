@@ -1,3 +1,4 @@
+import type { ComponentProps } from 'react';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ApiError } from '../api/ApiError';
@@ -11,28 +12,87 @@ import { Home } from './Home';
 
 const EMAIL = 'petar@mail.com';
 
-function setUp(api = fakeApi(), store = memoryStore()) {
-  renderWithI18n(<Home api={api} email={EMAIL} disclaimerVersion={1} workoutStore={store} onLogOut={vi.fn()} onDeleted={vi.fn()} />);
+const openTab = async (name: string) => userEvent.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name }));
+const screenTitle = (name: string) => screen.findByRole('heading', { level: 1, name });
+
+async function openProfile() {
+  await userEvent.click(await screen.findByRole('button', { name: 'Profile' }));
+  await screenTitle('Profile');
+}
+
+async function openLog(row: RegExp) {
+  await userEvent.click(await screen.findByRole('button', { name: 'Log' }));
+  await userEvent.click(await screen.findByRole('button', { name: row }));
+}
+
+function setUp(api = fakeApi(), store = memoryStore(), offline?: ComponentProps<typeof Home>['offline']) {
+  renderWithI18n(<Home api={api} email={EMAIL} disclaimerVersion={1} workoutStore={store} onLogOut={vi.fn()} onDeleted={vi.fn()} offline={offline} />);
   return { api, store };
 }
 
 describe('Home', () => {
-  it('UI-2: has Today, Plan and Profile', async () => {
+  it('ORG-7a: shows four tabs, and Profile returns to the tab it was opened from', async () => {
     setUp();
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Plan' }));
+    const nav = await screen.findByRole('navigation', { name: 'Main' });
+    expect(within(nav).getAllByRole('button').map((tab) => tab.textContent)).toEqual(['Today', 'Training', 'Food', 'Progress']);
+    await openTab('Food');
+    await openProfile();
+    expect(within(nav).getByRole('button', { name: 'Food' })).toHaveAttribute('aria-current', 'page');
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
 
-    expect(await screen.findByRole('heading', { name: 'Plan' })).toBeInTheDocument();
+    await screenTitle('Food');
   });
 
-  it('UI-1: has a Progress tab between Plan and Profile', async () => {
+  it('ORG-7a: a tab leaves Profile', async () => {
+    setUp();
+    await openProfile();
+
+    await openTab('Food');
+
+    await screenTitle('Food');
+  });
+
+  it('ORG-7b: shows the Log button on the four tabs only', async () => {
     setUp();
 
-    const tabs = await screen.findAllByRole('button', { name: /^(Today|Plan|Progress|Profile)$/ });
-    expect(tabs.map((tab) => tab.textContent)).toEqual(['Today', 'Plan', 'Progress', 'Profile']);
-    await userEvent.click(screen.getByRole('button', { name: 'Progress' }));
+    for (const tab of ['Today', 'Training', 'Food', 'Progress']) {
+      await openTab(tab);
+      await screenTitle(tab);
+      expect(await screen.findByRole('button', { name: 'Log' })).toBeInTheDocument();
+    }
+    await openProfile();
+    expect(screen.queryByRole('button', { name: 'Log' })).not.toBeInTheDocument();
+    await openTab('Training');
+    await userEvent.click(await screen.findByRole('button', { name: 'Training settings' }));
+    await screenTitle('Training settings');
+    expect(screen.queryByRole('button', { name: 'Log' })).not.toBeInTheDocument();
+    await openTab('Food');
+    await userEvent.click(await screen.findByRole('button', { name: 'Saved' }));
+    await screenTitle('Saved');
+    expect(screen.queryByRole('button', { name: 'Log' })).not.toBeInTheDocument();
+  });
 
-    expect(await screen.findByRole('heading', { name: 'Progress' })).toBeInTheDocument();
+  it('ORG-7e, ORG-9c: logs the waist from the Log button, says Saved and loads Today again', async () => {
+    const { api } = setUp();
+    await openLog(/^Waist/);
+    const loads = vi.mocked(api.getProgress).mock.calls.length;
+
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Waist' }), '90');
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText('Saved')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() => expect(vi.mocked(api.getProgress).mock.calls.length).toBeGreaterThan(loads));
+  });
+
+  it('ORG-7g: the Log button allows only My own workout offline', async () => {
+    setUp(fakeApi(), memoryStore(), { date: '2026-12-01', savedAt: '2026-12-01T07:00:00Z' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Log' }));
+
+    expect(await screen.findByRole('button', { name: /^My own workout/ })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /^Waist/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Profile' })).toBeDisabled();
   });
 
   it('LOOK-1: the tab bar comes after the screen, each tab with an icon, the current one marked', async () => {
@@ -74,7 +134,7 @@ describe('Home', () => {
   it('HOME-01h, ORG-5a: Profile starts with my targets', async () => {
     setUp();
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Profile' }));
+    await openProfile();
 
     expect(await screen.findByRole('heading', { name: 'My targets' })).toBeInTheDocument();
   });
@@ -144,10 +204,10 @@ describe('Home', () => {
     await waitFor(() => expect(api.saveWorkout).toHaveBeenCalledWith(done.id, expect.objectContaining({ date: '2026-12-01' })));
   });
 
-  it('GYM-07a: Log my own workout opens an empty own workout', async () => {
+  it('ORG-7c, GYM-07a: My own workout opens an empty own workout', async () => {
     setUp();
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Log my own workout' }));
+    await openLog(/^My own workout/);
 
     expect(await screen.findByRole('heading', { name: 'Own workout' })).toBeInTheDocument();
   });
@@ -162,12 +222,12 @@ describe('ORG-6: Back goes one step back', () => {
 
   it('ORG-6a: closes the sheet, then the sub-page, then goes to Today, then leaves', async () => {
     setUp();
-    await userEvent.click(await screen.findByRole('button', { name: 'Meals' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'My meals' }));
+    await openTab('Food');
+    await userEvent.click(await screen.findByRole('button', { name: 'Saved' }));
     await settled(2);
 
     await goBack();
-    expect(await screen.findByRole('heading', { level: 1, name: 'Meals' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Food' })).toBeInTheDocument();
     await userEvent.click(await screen.findByRole('button', { name: 'Search' }));
     await screen.findByRole('dialog');
     await settled(2);
@@ -181,7 +241,7 @@ describe('ORG-6: Back goes one step back', () => {
 
   it('ORG-6a: from any tab, Back goes to Today, also after going through several', async () => {
     setUp();
-    await userEvent.click(await screen.findByRole('button', { name: 'Plan' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Training' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Progress' }));
     await screen.findByRole('heading', { level: 1, name: 'Progress' });
     await settled(1);
@@ -189,6 +249,18 @@ describe('ORG-6: Back goes one step back', () => {
     await goBack();
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeInTheDocument();
+  });
+
+  it('ORG-6a, ORG-7a: Back from Profile goes to the tab it was opened from', async () => {
+    setUp();
+    await openTab('Progress');
+    await screenTitle('Progress');
+    await openProfile();
+    await settled(2);
+
+    await goBack();
+
+    await screenTitle('Progress');
   });
 
   it('ORG-6b: keeps the logged sets when Back leaves the workout', async () => {

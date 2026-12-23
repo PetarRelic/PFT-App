@@ -35,9 +35,9 @@ export function restText(minSeconds: number, maxSeconds: number): string {
   return minSeconds === maxSeconds ? clock(minSeconds) : `${clock(minSeconds)} to ${clock(maxSeconds)}`;
 }
 
-export function weekdayName(day: Weekday, language: string): string {
+export function weekdayName(day: Weekday, language: string, length: 'long' | 'short' = 'long'): string {
   const date = new Date(A_MONDAY + WEEKDAYS.indexOf(day) * DAY_MS);
-  return new Intl.DateTimeFormat(language, { weekday: 'long', timeZone: 'UTC' }).format(date);
+  return new Intl.DateTimeFormat(language, { weekday: length, timeZone: 'UTC' }).format(date);
 }
 
 export function weekdayOf(isoDate: string): Weekday {
@@ -50,6 +50,11 @@ export function dayLabel(isoDate: string, language: string): string {
   return new Intl.DateTimeFormat(language, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(
     new Date(`${isoDate}T00:00:00Z`),
   );
+}
+
+/** "Thu 3" or "čet 3". */
+export function shortDayLabel(isoDate: string, language: string): string {
+  return `${weekdayName(weekdayOf(isoDate), language, 'short')} ${Number(isoDate.slice(8))}`;
 }
 
 export function belgradeToday(now: Date = new Date()): string {

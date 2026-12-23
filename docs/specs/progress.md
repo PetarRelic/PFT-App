@@ -35,7 +35,7 @@ As in milestone 4, the rules spec wins, and the product spec stories are updated
 **PROG-05 Waist.**
 
 - **PROG-05a** On the same log form I can enter my waist in cm, measured at the navel, between 40 and 200 cm (steps of 0.1 cm), for the same dates as weight. **\[ASSUMPTION: range\]**
-- **PROG-05b** Given no waist entry in the last 7 days, then Progress shows a card "Measure your waist this week" with a short how-to (morning, before eating, at the navel). That card is the weekly reminder.
+- **PROG-05b** Given no waist entry in the last 7 days, then Progress shows a card "Measure your waist this week" with a short how-to (morning, before eating, at the navel). That card is the weekly reminder. *(Replaced on 23 Dec 2026 by ORG-9c, the reminder is one row on Today only: [redesign.md](redesign.md).)*
 
 **LOG Daily log mechanics and steps.**
 
@@ -86,7 +86,7 @@ The check-in runs on the last finished week. It is worked out when asked, from t
 
 **PROG-04 Suggestions.**
 
-- **PROG-04a** Given a `TOO_SLOW`, `TOO_FAST` or `FLOOR_REACHED` result, then Progress and Today show a card with the suggestion in plain words, the new number, and **Accept** and **Not now**.
+- **PROG-04a** Given a `TOO_SLOW`, `TOO_FAST` or `FLOOR_REACHED` result, then Progress and Today show a card with the suggestion in plain words, the new number, and **Accept** and **Not now**. *(Replaced on 23 Dec 2026 by ORG-9b, Today only has one line that opens the check-in on Progress: [redesign.md](redesign.md).)*
 - **PROG-04b** Given I accept, then the change is saved with the date, and from then on the calorie target is the CAL result plus the sum of all accepted changes, never below the CAL-4 floor. Macros are worked out again from the new target (MAC), and Today, Profile and the summary show the new numbers. A `FLOOR_REACHED` acceptance raises the step target by 1,500 instead.
 - **PROG-04c** Given I choose Not now, then my choice is saved, and the same suggestion is not shown again for 7 days. The next week's check-in may suggest it again.
 - **PROG-04d** A suggestion can only be answered once, and only while it is the current one; a second answer, or an answer to an older week, gives `409 SUGGESTION_CLOSED`. **\[ASSUMPTION\]**

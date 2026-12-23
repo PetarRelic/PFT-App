@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { fakeApi } from '../test/fakeApi';
 import { renderWithI18n } from '../test/renderWithI18n';
@@ -7,13 +7,18 @@ import { MealsScreen } from './MealsScreen';
 
 const OATS = food({ id: 'oats', nameSr: 'Ovsene pahuljice', nameEn: 'Rolled oats', category: 'GRAINS', per100g: { kcal: 379, proteinG: 13.2, fatG: 6.5, carbsG: 57.8, fiberG: 10.1 }, allergens: ['GLUTEN'], unit: undefined });
 
+async function openSaved(tab: string) {
+  await userEvent.click(await screen.findByRole('button', { name: 'Saved' }));
+  await userEvent.click(await screen.findByRole('tab', { name: tab }));
+}
+
 async function openMyMeals(api = fakeApi()) {
   await renderWithI18n(<MealsScreen api={api} today="2026-12-01" account="petar@mail.com" />);
-  await userEvent.click(await screen.findByRole('button', { name: 'My meals' }));
+  await openSaved('My meals');
   return api;
 }
 
-describe('My meals and templates', () => {
+describe('Saved page: my meals', () => {
   it('UI-8, MEAL-09a: a new meal is made from foods with grams, with live totals for one serving', async () => {
     const api = await openMyMeals(fakeApi({ searchFoods: vi.fn(async (query: string) => (query.startsWith('ov') ? [OATS] : [food()])) }));
 
@@ -38,7 +43,7 @@ describe('My meals and templates', () => {
         { foodId: 'egg', grams: 50 },
       ],
     });
-    expect(await screen.findByRole('heading', { name: 'My meals' })).toBeInTheDocument();
+    expect(await screen.findByRole('tab', { name: 'My meals' })).toBeVisible();
   });
 
   it('MEAL-09a: Save waits for a name, a meal type and a food', async () => {
@@ -62,22 +67,10 @@ describe('My meals and templates', () => {
     expect(api.deleteMyMeal).toHaveBeenCalledWith('m1');
   });
 
-  it('MEAL-10c: shows the saved templates and deletes one', async () => {
-    const template = { dayKind: 'TRAINING' as const, entries: [] };
-    const api = await openMyMeals(fakeApi({ listMealTemplates: vi.fn(async () => [template]) }));
-
-    const templates = screen.getByRole('region', { name: 'Day templates' });
-    expect(await within(templates).findByText('Meals: 0')).toBeInTheDocument();
-    expect(within(templates).getByText('Not saved')).toBeInTheDocument();
-    await userEvent.click(within(templates).getByRole('button', { name: 'Delete Training day template' }));
-
-    expect(api.deleteMealTemplate).toHaveBeenCalledWith('TRAINING');
-  });
-
   it('UI-8: Back returns to the day', async () => {
     const api = await openMyMeals(fakeApi({ getMealDay: vi.fn(async () => mealDay()) }));
 
-    await userEvent.click(screen.getByRole('button', { name: 'Back to meals' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
 
     expect(await screen.findByRole('region', { name: 'Calories left' })).toBeInTheDocument();
     expect(api.getMealDay).toHaveBeenCalled();

@@ -12,6 +12,7 @@ import { TodayScreen } from './TodayScreen';
 const at = (time: string, date = '2026-12-01') => () => new Date(`${date}T${time}:00Z`);
 const MORNING = at('08:00');
 const EVENING = at('17:00');
+const CHECK_IN_WAITS = 'Your weekly check-in is waiting for an answer';
 const line = () => screen.findByRole('region', { name: 'Sleep and weight' });
 
 function setUp(overrides: Partial<Parameters<typeof TodayScreen>[0]> = {}) {
@@ -20,7 +21,8 @@ function setUp(overrides: Partial<Parameters<typeof TodayScreen>[0]> = {}) {
     refreshKey: 0,
     localWorkouts: [],
     onStart: vi.fn(),
-    onLogOwn: vi.fn(),
+    onLog: vi.fn(),
+    onOpenCheckIn: vi.fn(),
     onEdit: vi.fn(),
     onContinue: vi.fn(),
     onDiscard: vi.fn(),
@@ -52,8 +54,8 @@ describe('TodayScreen', () => {
       const workout = await screen.findByRole('region', { name: 'Training day' });
       const calories = await screen.findByRole('region', { name: 'Calories today' });
       const meals = screen.getByRole('heading', { name: 'Meals' });
-      const waist = screen.getByRole('region', { name: 'Measure your waist this week' });
-      expect(inOrder(morning, workout, calories, meals, screen.getByText('Eat 100 kcal more: 2,310 kcal a day.'), waist)).toBe(true);
+      const waist = screen.getByRole('region', { name: 'Measure your waist' });
+      expect(inOrder(morning, workout, calories, meals, screen.getByRole('button', { name: CHECK_IN_WAITS }), waist)).toBe(true);
     });
 
     it('a rest day comes after the meals, with the workouts kept on this phone right after it, then sleep and weight', async () => {
@@ -151,21 +153,34 @@ describe('TodayScreen', () => {
     expect(await screen.findByText('Not finished yet')).toBeInTheDocument();
   });
 
-  it('ORG-1c: the line opens the full log form, also with waist and steps', async () => {
-    setUp();
+  it('ORG-7e: Add on the line opens the short sleep and weight form', async () => {
+    const { onLog } = setUp();
 
     await userEvent.click(await screen.findByRole('button', { name: 'Add sleep and weight' }));
 
-    expect(screen.getByLabelText('Steps')).toBeInTheDocument();
-    expect(screen.getByLabelText('Hours slept')).toBeInTheDocument();
+    expect(onLog).toHaveBeenCalledWith('sleepWeight');
   });
 
-  it('HOME-01g, PROG-04a: shows the check-in suggestion on Today', async () => {
+  describe('ORG-9b: the check-in line', () => {
     const suggestion = { kcalChange: 100, stepChange: 0, targetKcal: 2310, stepTarget: 8000 };
-    const progressApi = fakeApi({ getProgress: vi.fn(async () => progress({ checkIn: checkIn({ result: 'TOO_FAST', suggestion }) })) });
-    setUp({ progressApi });
+    const withCheckIn = (answer?: 'ACCEPTED' | 'DISMISSED') =>
+      setUp({ progressApi: fakeApi({ getProgress: vi.fn(async () => progress({ checkIn: checkIn({ result: 'TOO_FAST', suggestion, answer }) })) }) });
 
-    expect(await screen.findByText('Eat 100 kcal more: 2,310 kcal a day.')).toBeInTheDocument();
+    it('shows one check-in line on Today only while it waits for an answer', async () => {
+      const { onOpenCheckIn } = withCheckIn();
+
+      await userEvent.click(await screen.findByRole('button', { name: CHECK_IN_WAITS }));
+
+      expect(onOpenCheckIn).toHaveBeenCalled();
+      expect(screen.queryByRole('button', { name: 'Accept' })).not.toBeInTheDocument();
+    });
+
+    it('is gone once answered', async () => {
+      withCheckIn('ACCEPTED');
+
+      await line();
+      expect(screen.queryByRole('button', { name: CHECK_IN_WAITS })).not.toBeInTheDocument();
+    });
   });
 
   it('HOME-01g: a check-in with nothing to change stays on Progress only', async () => {
@@ -175,10 +190,12 @@ describe('TodayScreen', () => {
     expect(screen.queryByText(/On track/)).not.toBeInTheDocument();
   });
 
-  it('HOME-01g, PROG-05b: shows the waist reminder when it is due', async () => {
-    setUp({ progressApi: fakeApi({ getProgress: vi.fn(async () => progress({ waistDue: true })) }) });
+  it('ORG-9c, PROG-05b: shows the waist reminder when it is due, and Log opens its form', async () => {
+    const { onLog } = setUp({ progressApi: fakeApi({ getProgress: vi.fn(async () => progress({ waistDue: true })) }) });
 
-    expect(await screen.findByRole('region', { name: 'Measure your waist this week' })).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: 'Log waist' }));
+
+    expect(onLog).toHaveBeenCalledWith('waist');
   });
 
   describe('ORG-1a: morning card', () => {

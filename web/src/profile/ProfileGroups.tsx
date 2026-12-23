@@ -100,14 +100,13 @@ function PageRow({ name, value, focused, onOpen }: PageRowProps) {
   );
 }
 
-function useAnswerValues({ goal, body, food, training }: ProfileAnswers): Partial<Record<AnswersPage, string>> {
+function useAnswerValues({ goal, body, food }: ProfileAnswers): Partial<Record<AnswersPage, string>> {
   const { t, i18n } = useTranslation();
   const kg = (value: number) => t('profile.rows.goal', { kg: formatNumber(value, i18n.language) });
   return {
     GOAL: goal && kg(goal.goalWeightKg),
     BODY: body && kg(body.weightKg),
     FOOD: food && t(`onboarding.food.${food.carbStyle}`),
-    TRAINING: training && t('profile.rows.training', { days: training.daysPerWeek }),
   };
 }
 

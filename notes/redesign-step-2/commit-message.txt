@@ -1,0 +1,16 @@
+Four tabs and one Log button: redesign step 2
+
+- Tabs: Today, Training, Food and Progress. Profile opens from an icon at the
+  top and goes back to the tab it was opened from (ORG-7a).
+- One Log button on every tab for food, sleep and weight, waist, steps and my
+  own workout. Short forms keep the day's other values (ORG-7).
+- Training: today's workout on top, then the week as rows. All training
+  settings are on one page, and the number of days and the weekdays are saved
+  together (ORG-8).
+- Progress is only for looking. Today shows one line when the check-in waits
+  and one row for the waist (ORG-9).
+- Food: my foods, my meals and day templates are on one Saved page (ORG-10).
+- API: saving training accepts optional weekdays, all or nothing (ORG-12b).
+  No migration.
+
+Spec: docs/specs/redesign.md

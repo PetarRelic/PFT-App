@@ -7,7 +7,7 @@ import { WorkoutLine } from './WorkoutLine';
 import { workoutToDo } from './todayView';
 
 function renderCard(overrides: Parameters<typeof today>[0] = {}, language: 'en' | 'sr-Latn' = 'en') {
-  const handlers = { onStart: vi.fn(), onLogOwn: vi.fn(), onEdit: vi.fn() };
+  const handlers = { onStart: vi.fn(), onEdit: vi.fn() };
   const view = renderWithI18n(<Shown today={today(overrides)} {...handlers} />, language);
   return { ...handlers, view };
 }
@@ -89,20 +89,12 @@ describe('WorkoutCard', () => {
     expect(onEdit).toHaveBeenCalledWith(done, expect.objectContaining({ status: 'DONE' }));
   });
 
-  it('GYM-07a, ORG-4c: offers Log my own workout on any day', async () => {
-    const { onLogOwn } = renderCard({ day: { date: '2026-12-01', status: 'REST', workouts: [] } });
-
-    await userEvent.click(await screen.findByRole('button', { name: 'Log my own workout' }));
-    expect(onLogOwn).toHaveBeenCalled();
-  });
-
-  it('GYM-07g: without the plan shows only own workouts and Log my own workout', async () => {
+  it('GYM-07g: without the plan shows only own workouts', async () => {
     renderCard({ followPlan: false, day: { date: '2026-12-01', status: 'REST', workouts: [workout({ date: '2026-12-01', sessionType: undefined })] } });
 
     expect(await screen.findByText('Own workout, done today')).toBeInTheDocument();
     expect(screen.queryByText('Rest day')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Edit Own workout' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Log my own workout' })).toBeInTheDocument();
   });
 
   it('GYM-07g: without the plan and nothing logged says so', async () => {

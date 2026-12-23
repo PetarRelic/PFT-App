@@ -11,6 +11,9 @@ import { startBudgetPlugin } from './vite/startBudgetPlugin';
 
 const fromHere = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
+/** ORG-7d: logging food, which the Food screen and the Log button share. The Allow for the AI is read at start. */
+const FOOD_LOGGING = /[\\/]src[\\/](scan[\\/]|aiFood[\\/](?!aiConsent)|meals[\\/](FoodLogger|FoodSearchSheet|MealSelect|WaysToLogFood))/;
+
 export default defineConfig({
   plugins: [react(), tailwindcss(), precachePlugin(fromHere('./public')), fontPreloadPlugin(), startBudgetPlugin(), scannerFilesPlugin()],
   build: {
@@ -21,10 +24,12 @@ export default defineConfig({
         entryFileNames: (chunk) => (chunk.name === SERVICE_WORKER_ENTRY ? 'sw.js' : 'assets/[name]-[hash].js'),
         // PERF-1: code shared by the start and the lazy screens goes in one file, not a dozen small ones.
         // HOW-1: the how-to cues and picture list load with the Plan and Workout screens, not at start.
+        // PERF-4: neither does logging food.
         codeSplitting: {
           groups: [
-            { name: 'howto', test: /[\\/]src[\\/]howto[\\/](howtoCatalogue\.ts|catalogue[\\/])/, priority: 2 },
-            { name: 'shared', minShareCount: 2, priority: 1 },
+            { name: 'howto', test: /[\\/]src[\\/]howto[\\/](howtoCatalogue\.ts|catalogue[\\/])/, priority: 3 },
+            { name: 'shared', test: (id) => !FOOD_LOGGING.test(id), minShareCount: 2, priority: 2 },
+            { name: 'food', test: FOOD_LOGGING, minShareCount: 2, priority: 1 },
           ],
         },
       },

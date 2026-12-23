@@ -55,9 +55,9 @@ test('E2E-14, A11Y-3: the morning routine works with the keyboard alone', async 
   await page.keyboard.press('Enter');
   await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();
 
-  await tabTo(page, page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Meals', exact: true }));
+  await tabTo(page, page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Food', exact: true }));
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('heading', { level: 1, name: 'Meals' })).toBeFocused();
+  await expect(page.getByRole('heading', { level: 1, name: 'Food' })).toBeFocused();
   await tabTo(page, page.getByRole('button', { name: /^Add .* to breakfast$/ }).first());
   await page.keyboard.press('Enter');
   await expect(page.getByRole('tab', { name: 'Lunch' })).toHaveAttribute('aria-selected', 'true');

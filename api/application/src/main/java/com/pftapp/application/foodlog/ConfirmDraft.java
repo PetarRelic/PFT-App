@@ -1,5 +1,6 @@
 package com.pftapp.application.foodlog;
 
+import com.pftapp.application.AllOrNothing;
 import com.pftapp.application.account.InputProblem;
 import com.pftapp.application.account.InvalidInputException;
 import com.pftapp.application.account.UserId;

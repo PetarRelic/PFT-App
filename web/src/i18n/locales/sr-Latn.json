@@ -227,12 +227,12 @@
   },
   "nav": {
     "today": "Danas",
-    "plan": "Plan",
-    "meals": "Obroci",
     "progress": "Napredak",
     "profile": "Profil",
     "skip": "Preskoči na sadržaj",
-    "label": "Glavni meni"
+    "label": "Glavni meni",
+    "training": "Trening",
+    "food": "Hrana"
   },
   "today": {
     "weekLine": "{{day}} · {{week}}. nedelja",
@@ -275,7 +275,8 @@
       "add": "Upiši",
       "addLabel": "Upiši san i težinu",
       "editLabel": "Izmeni san i težinu"
-    }
+    },
+    "checkInWaiting": "Nedeljna provera čeka tvoj odgovor"
   },
   "profile": {
     "title": "Profil",
@@ -283,7 +284,6 @@
     "sections": {
       "BODY": "Telo",
       "GOAL": "Cilj i tempo",
-      "TRAINING": "Trening",
       "FOOD": "Hrana koju jedem",
       "HEALTH": "Zdravlje"
     },
@@ -309,7 +309,6 @@
     },
     "rows": {
       "goal": "{{kg}} kg",
-      "training": "{{days}} dana nedeljno",
       "dinner": "Ideje za večeru na Danas",
       "dinnerFrom": "od {{time}}",
       "install": "Instaliraj na ovaj telefon",
@@ -351,7 +350,6 @@
       "MISSED": "Propušteno"
     },
     "ownWorkout": "Sopstveni trening",
-    "logOwn": "Upiši svoj trening",
     "exerciseCount": "Vežbi: {{count}}",
     "setsReps": "{{sets}} × {{reps}}",
     "setsRepsKg": "{{sets}} × {{reps}} · {{kg}} kg",
@@ -375,19 +373,16 @@
       "hideExercises": "Sakrij vežbe"
     },
     "plan": {
-      "title": "Plan",
-      "week": "Nedelja {{number}}",
+      "week": "Nedelja {{number}} · {{from}} do {{to}}",
       "previous": "Prethodna nedelja",
       "next": "Sledeća nedelja",
       "volume": "Ove nedelje neke grupe mišića dobijaju manje ili više serija od preporučenog ({{groups}}). Pomoglo bi više dana treninga ili duži treninzi.",
-      "moveDays": "Pomeri dane",
-      "moveHint": "Izaberi {{count}} dana. Treninzi zadržavaju redosled.",
-      "moved": "Dani treninga su pomereni.",
       "conflict": {
         "TOO_MANY_DAYS_IN_A_ROW": "Početnici dižu najviše 2 dana zaredom, a {{days}} su zaredom.",
         "SAME_MUSCLES_IN_A_ROW": "{{days}} bi trenirali iste mišiće dva dana zaredom."
       },
-      "logLate": "Upiši"
+      "logLate": "Upiši",
+      "changeDays": "Promeni dane treninga"
     },
     "follow": {
       "label": "Prati plan treninga iz aplikacije",
@@ -505,11 +500,19 @@
         "reset": "Vrati vremena odmora",
         "resetDone": "Vremena odmora su vraćena na plan."
       }
+    },
+    "settings": {
+      "title": "Podešavanja treninga",
+      "days": "Moji dani treninga",
+      "perWeek": "Dana nedeljno",
+      "which": "Koji dani",
+      "choose": "Izaberi dana: {{count}}, sada je izabrano: {{chosen}}.",
+      "workout": "Tokom treninga",
+      "plan": "Plan treninga"
     }
   },
   "progress": {
     "average": "Prosek 7 dana",
-    "log": "Upiši",
     "range": {
       "label": "Raspon grafika",
       "FOUR_WEEKS": "4N",
@@ -545,9 +548,11 @@
       }
     },
     "waistCard": {
-      "title": "Izmeri struk ove nedelje",
+      "title": "Izmeri struk",
       "howTo": "Ujutru pre jela izmeri obim stomaka u visini pupka, opušteno, sa trakom vodoravno.",
-      "action": "Upiši struk"
+      "action": "Upiši struk",
+      "hint": "Jednom nedeljno, pre jela",
+      "log": "Upiši"
     },
     "form": {
       "title": "Upiši dan",
@@ -639,7 +644,6 @@
     }
   },
   "meals": {
-    "manage": "Moji obroci",
     "close": "Zatvori",
     "day": {
       "previous": "Prethodni dan",
@@ -728,19 +732,20 @@
       "mine": "Moja"
     },
     "template": {
-      "save": "Sačuvaj kao šablon – {{kind}}",
+      "save": "Sačuvaj ovaj dan kao {{kind}}",
       "saved": "Sačuvano. Sledeći dan ove vrste ({{kind}}) počinje ovim obrocima.",
       "filled": "Popunjeno iz šablona: {{kind}}",
       "title": "Šabloni dana",
-      "howTo": "Sačuvaj dan sa ekrana Obroci. Novi dan iste vrste počinje njegovim obrocima.",
+      "howTo": "Novi dan iste vrste počinje obrocima iz svog šablona.",
       "meals": "Obroka: {{count}}",
       "none": "Nije sačuvan",
       "delete": "Obriši šablon – {{kind}}",
-      "deleteShort": "Obriši"
+      "deleteShort": "Obriši",
+      "openDay": "Otvoren u Hrani: {{day}}",
+      "empty": "Ovaj dan još nema obroka."
     },
     "my": {
       "title": "Moji obroci",
-      "back": "Nazad na obroke",
       "new": "Novi obrok",
       "empty": "Još nemaš svojih obroka.",
       "edit": "Izmeni: {{name}}",
@@ -753,7 +758,6 @@
       "addFood": "Dodaj namirnicu",
       "perServing": "Jedna porcija"
     },
-    "myFoods": "Moje namirnice",
     "log": {
       "title": "Upiši hranu",
       "goesTo": "Ide u: {{meal}}",
@@ -761,6 +765,9 @@
       "scan": "Skeniraj",
       "search": "Pretraži",
       "foodTitle": "Upiši namirnicu"
+    },
+    "saved": {
+      "title": "Sačuvano"
     }
   },
   "offline": {
@@ -1010,7 +1017,6 @@
   },
   "myFoods": {
     "title": "Moje namirnice",
-    "back": "Nazad na obroke",
     "scan": "Skeniraj",
     "add": "Dodaj ručno",
     "addTitle": "Dodaj namirnicu",
@@ -1106,5 +1112,21 @@
       "notNow": "Ne sada, pretraži",
       "privacy": "Pročitaj obaveštenje o privatnosti"
     }
+  },
+  "log": {
+    "open": "Upiši",
+    "title": "Šta želiš da upišeš?",
+    "food": "Hrana",
+    "sleepWeight": "San i težina",
+    "waist": "Struk",
+    "steps": "Koraci",
+    "ownWorkout": "Svoj trening",
+    "ownWorkoutHint": "Van plana iz aplikacije",
+    "today": "Danas: {{value}}",
+    "notToday": "Danas nije upisano",
+    "waistMissing": "Nije izmeren ove nedelje",
+    "anotherDay": "Drugi dan",
+    "saved": "Sačuvano",
+    "cannotClear": "Da obrišeš vrednost, dodirni Drugi dan."
   }
 }

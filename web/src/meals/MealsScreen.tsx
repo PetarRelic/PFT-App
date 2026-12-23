@@ -1,34 +1,28 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAiConsent } from '../aiFood/aiConsent';
-import { AiConsentSheet } from '../aiFood/AiConsentSheet';
-import { DescribeMeal } from '../aiFood/DescribeMeal';
-import { MealDraftSheet } from '../aiFood/MealDraftSheet';
-import type { AiDraft } from '../api/aiFoodLogTypes';
 import type { EntryChange, EntryRequest, Food, FoodEntry, MealDay, MealSuggestions, MealType, SuggestedMeal } from '../api/mealTypes';
 import { DinnerTab } from '../dinner/DinnerTab';
 import { useBack } from '../navigation/useBack';
-import { MyFoodsPanel } from '../scan/MyFoodsPanel';
 import { foodOf } from '../scan/myFoodText';
 import { ScanScreen } from '../scan/ScanScreen';
 import type { ScanTools } from '../scan/scanTools';
+import { SavedIcon } from '../shell/icons';
+import { TabHeader } from '../shell/TabHeader';
 import { addDays } from '../progress/progressText';
 import { dayLabel } from '../workout/gymText';
 import { EntryList } from './EntryList';
 import { FilterLine } from './FilterLine';
-import { FoodSearchSheet } from './FoodSearchSheet';
+import { FoodLogger, type FoodWay } from './FoodLogger';
 import { KcalCard } from './KcalCard';
 import { LogFoodCard } from './LogFoodCard';
 import type { MealsApi } from './mealsApi';
 import { canEat, canGoBack, canGoForward, firstOpenSlot } from './mealsText';
 import { MealSheet } from './MealSheet';
-import { MyMealsPanel } from './MyMealsPanel';
-import { Sheet } from './Sheet';
+import { SavedPage } from './SavedPage';
 import { SuggestionList } from './SuggestionList';
 import { useMealDay } from './useMealDay';
 
-type OpenSheet = { kind: 'meal'; meal: SuggestedMeal } | { kind: 'food' } | { kind: 'allowAi' } | { kind: 'describe' } | { kind: 'draft'; draft: AiDraft };
-type View = 'day' | 'myMeals' | 'myFoods' | 'scan';
+type View = 'day' | 'saved' | 'scan';
 
 interface MealsScreenProps {
   api: MealsApi;
@@ -41,23 +35,22 @@ interface MealsScreenProps {
   account: string;
   /** AIL-7: the account has AI food logging. */
   canDescribeMeals?: boolean;
+  /** Changes when something was logged with the Log button. */
+  dataVersion?: number;
 }
 
-/** UI-6 to UI-8, UI-14, ORG-3: one day of meals with Log food on top, its suggestions, my meals and templates, and my foods. */
-export function MealsScreen({ api, today, initialSlot, scanTools, account, canDescribeMeals = false }: MealsScreenProps) {
+/** UI-6, UI-7, UI-14, ORG-3: one day of meals with Log food on top and its suggestions, and the Saved page (ORG-10). */
+export function MealsScreen({ api, today, initialSlot, scanTools, account, canDescribeMeals = false, dataVersion }: MealsScreenProps) {
   const { t } = useTranslation();
   const [date, setDate] = useState(today);
   const [view, setView] = useState<View>('day');
   const [scannedFood, setScannedFood] = useState<Food>();
   const [mealText, setMealText] = useState('');
-  const { day, failed, reload } = useMealDay(api.getMealDay, date);
-  useBack(() => setView('day'), view !== 'day');
+  const { day, failed, reload } = useMealDay(api.getMealDay, date, dataVersion);
+  useBack(() => setView('day'), view === 'scan');
 
-  if (view === 'myMeals') {
-    return <MyMealsPanel api={api} onBack={() => setView('day')} />;
-  }
-  if (view === 'myFoods') {
-    return <MyFoodsPanel api={api} scanTools={scanTools} onBack={() => setView('day')} />;
+  if (view === 'saved') {
+    return <SavedPage api={api} day={day} scanTools={scanTools} onBack={() => setView('day')} />;
   }
   return (
     <>
@@ -74,19 +67,14 @@ export function MealsScreen({ api, today, initialSlot, scanTools, account, canDe
       )}
       {/* UI-14: the day stays as it was while scanning, so I come back to the same meal type. */}
       <section hidden={view === 'scan'} className="flex flex-col gap-4" aria-labelledby="meals-title">
-        <div className="flex items-center justify-between gap-3">
-          <h1 id="meals-title" className="font-display text-3xl leading-tight font-bold tracking-tight">
-            {t('nav.meals')}
-          </h1>
-          <div className="flex gap-1.5">
-            <button type="button" onClick={() => setView('myFoods')} className="min-h-12 rounded-pill border border-line bg-surface px-4 text-[13px] font-semibold">
-              {t('meals.myFoods')}
+        {view === 'day' && (
+          <TabHeader id="meals-title" title={t('nav.food')}>
+            <button type="button" onClick={() => setView('saved')} className="flex min-h-12 items-center gap-2 rounded-pill border border-line bg-surface px-4 text-sm font-semibold">
+              <SavedIcon />
+              {t('meals.saved.title')}
             </button>
-            <button type="button" onClick={() => setView('myMeals')} className="min-h-12 rounded-pill border border-line bg-surface px-4 text-[13px] font-semibold">
-              {t('meals.manage')}
-            </button>
-          </div>
-        </div>
+          </TabHeader>
+        )}
         <DayPicker date={date} today={day?.today ?? today} onChange={setDate} />
         {!day && !failed && <p className="text-muted">{t('common.loading')}</p>}
         {failed && <p className="text-sm text-link">{t('common.unknownError')}</p>}
@@ -157,11 +145,10 @@ function MealDayView({
 }: MealDayViewProps) {
   const { t, i18n } = useTranslation();
   const [chosen, setChosen] = useState<MealType | undefined>(initialSlot);
-  const [sheet, setSheet] = useState<OpenSheet>();
+  const [openMeal, setOpenMeal] = useState<SuggestedMeal>();
+  const [logging, setLogging] = useState<FoodWay>();
   const [suggestions, setSuggestions] = useState<MealSuggestions>();
   const [problem, setProblem] = useState(false);
-  const [templateSaved, setTemplateSaved] = useState(false);
-  const ai = useAiConsent(account);
   const mealType = chosen ?? firstOpenSlot(day.slots, day.entries.map((entry) => entry.mealType));
   const eatable = canEat(day.date, day.today);
 
@@ -186,30 +173,20 @@ function MealDayView({
     onChanged();
   }
 
-  const closeSheet = () => {
-    setSheet(undefined);
+  const closeSheets = () => {
+    setOpenMeal(undefined);
+    setLogging(undefined);
     onScannedFoodDone();
   };
   const add = (request: Omit<EntryRequest, 'mealType'>) => {
-    closeSheet();
+    closeSheets();
     void act(() => api.addFoodEntry(day.date, { ...request, mealType }));
   };
   const change = (entry: FoodEntry, update: EntryChange) => void act(() => api.changeFoodEntry(entry.id, update));
   const remove = (entry: FoodEntry) => void act(() => api.deleteFoodEntry(entry.id));
-  const saveTemplate = () =>
-    void act(async () => {
-      await api.saveMealTemplate(day.dayKind, day.date);
-      setTemplateSaved(true);
-    });
-  const language = i18n.language.startsWith('sr') ? 'SR' : 'EN';
-  const draftConfirmed = (loggedAs: MealType) => {
-    onMealTextChange('');
+  const describedLogged = (loggedAs: MealType) => {
     setChosen(loggedAs);
     onChanged();
-  };
-  const allowAi = () => {
-    ai.allow();
-    setSheet({ kind: 'describe' });
   };
   const suggestionList = (shownIds?: string[]) =>
     suggestions?.mealType === mealType && (
@@ -218,7 +195,7 @@ function MealDayView({
         mealType={mealType}
         lowCarb={day.target.lowCarb}
         shownIds={shownIds}
-        onOpen={(meal) => setSheet({ kind: 'meal', meal })}
+        onOpen={setOpenMeal}
         onAdd={(meal) => add({ kind: meal.origin, refId: meal.id, amount: 1 })}
       />
     );
@@ -228,17 +205,11 @@ function MealDayView({
     <>
       <LogFoodCard
         mealType={mealType}
-        onDescribe={canDescribeMeals ? () => setSheet({ kind: ai.allowed ? 'describe' : 'allowAi' }) : undefined}
+        onDescribe={canDescribeMeals ? () => setLogging('describe') : undefined}
         onScan={onScan}
-        onSearch={() => setSheet({ kind: 'food' })}
+        onSearch={() => setLogging('search')}
       />
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-sm text-muted">{day.filledFromTemplate ? t('meals.template.filled', { kind: kindName.toLocaleLowerCase(i18n.language) }) : kindName}</span>
-        <button type="button" disabled={day.entries.length === 0} onClick={saveTemplate} className="min-h-12 rounded-pill border border-line bg-surface px-4 text-[13px] font-semibold disabled:opacity-40">
-          {t('meals.template.save', { kind: kindName.toLocaleLowerCase(i18n.language) })}
-        </button>
-      </div>
-      {templateSaved && <p className="text-sm font-semibold text-good">{t('meals.template.saved', { kind: kindName.toLocaleLowerCase(i18n.language) })}</p>}
+      <span className="px-1.5 text-sm text-muted">{day.filledFromTemplate ? t('meals.template.filled', { kind: kindName.toLocaleLowerCase(i18n.language) }) : kindName}</span>
       <KcalCard day={day} />
       <div role="tablist" aria-label={t('meals.typeTabs')} className="grid gap-1.5 rounded-pill bg-surface-2 p-1" style={{ gridTemplateColumns: `repeat(${day.slots.length}, minmax(0, 1fr))` }}>
         {day.slots.map((slot) => (
@@ -258,47 +229,29 @@ function MealDayView({
       {problem && <p className="text-sm font-semibold text-link">{t('meals.problem')}</p>}
       <EntryList entries={day.entries.filter((entry) => entry.mealType === mealType)} canEat={eatable} onChange={change} onRemove={remove} />
       {mealType === 'DINNER' ? <DinnerTab api={api} day={day} onAdded={onChanged} others={suggestionList} /> : suggestionList()}
-      {sheet?.kind === 'meal' && (
+      {openMeal && (
         <MealSheet
-          meal={sheet.meal}
+          meal={openMeal}
           canEat={eatable}
           api={api}
-          onAdd={(servings, eaten) => add({ kind: sheet.meal.origin, refId: sheet.meal.id, amount: servings, eaten })}
-          onClose={() => setSheet(undefined)}
+          onAdd={(servings, eaten) => add({ kind: openMeal.origin, refId: openMeal.id, amount: servings, eaten })}
+          onClose={closeSheets}
         />
       )}
-      {sheet?.kind === 'allowAi' && <AiConsentSheet onAllow={allowAi} onNotNow={() => setSheet({ kind: 'food' })} onClose={closeSheet} />}
-      {sheet?.kind === 'describe' && (
-        <Sheet title={t('aiFood.describe')} onClose={closeSheet}>
-          <DescribeMeal
-            text={mealText}
-            onTextChange={onMealTextChange}
-            draftFrom={(text) => api.draftMealFromText({ text, mealType, date: day.date, language })}
-            onDraft={(draft) => setSheet({ kind: 'draft', draft })}
-          />
-        </Sheet>
-      )}
-      {sheet?.kind === 'draft' && (
-        <MealDraftSheet
-          draft={sheet.draft}
-          today={day.today}
-          slots={day.slots}
-          allergies={day.filters.allergies}
-          search={api.searchFoods}
-          confirm={(confirmed) => api.confirmMealDraft({ ...confirmed, text: mealText.trim(), language })}
-          onConfirmed={draftConfirmed}
-          saveAsMyMeal={api.addMyMeal}
-          onClose={closeSheet}
-        />
-      )}
-      {(sheet?.kind === 'food' || scannedFood) && (
-        <FoodSearchSheet
-          key={scannedFood?.id ?? 'search'}
-          search={api.searchFoods}
-          canEat={eatable}
-          initialFood={scannedFood}
-          onAdd={(food, grams, eaten) => add({ kind: 'FOOD', refId: food.id, amount: grams, eaten })}
-          onClose={closeSheet}
+      {(logging || scannedFood) && (
+        <FoodLogger
+          key={scannedFood?.id ?? logging}
+          api={api}
+          way={scannedFood ? 'search' : (logging ?? 'search')}
+          day={day}
+          mealType={mealType}
+          account={account}
+          mealText={mealText}
+          onMealTextChange={onMealTextChange}
+          scannedFood={scannedFood}
+          onAdd={add}
+          onDescribedLogged={describedLogged}
+          onClose={closeSheets}
         />
       )}
     </>

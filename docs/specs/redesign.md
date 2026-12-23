@@ -195,3 +195,16 @@ Built 23 Dec 2026. What the build made clear:
 - On Meals, the template button and the My foods and My meals buttons stay where they were until step 2 (ORG-10).
 - When a described meal can’t be worked out, the search is not in the same sheet any more. Close it and tap **Search** (ORG-3b).
 - After an update of the app, everyone with AI logging is asked for Allow once on each phone (ORG-3c).
+
+## Build notes, step 2
+
+Built 23 Dec 2026, right after step 1. What the build made clear:
+
+- After saving from the Log button, “Saved” shows beside the button for 4 seconds, because the sheet is already closed (ORG-7e).
+- The short forms change values but don’t remove them. To remove one, tap **Another day**; the form says so (ORG-7e).
+- A food described from the Log button also goes to today’s first empty meal, unless the text names the meal (ORG-7d).
+- The Log button is also hidden while a scan is open, and Profile can’t be opened offline (ORG-7b, ORG-7g).
+- Training shows the workout card on top only while today’s workout is still to do. Once done, it is only a row in the week (ORG-8a).
+- With the gym plan off, the week shows only logged workouts, without **Change training days** (ORG-8a).
+- The API takes the weekdays as an optional `trainingDays` when training is saved. An app version without them works as before (ORG-12b).
+- Food logging loads after the start, so the first load stays as small as in step 1.

@@ -168,3 +168,48 @@ export function SearchIcon({ size = 24 }: { size?: number }) {
     </StrokeIcon>
   );
 }
+
+export function PlusIcon({ size = 28 }: { size?: number }) {
+  return (
+    <StrokeIcon size={size}>
+      <path d="M12 5v14M5 12h14" />
+    </StrokeIcon>
+  );
+}
+
+export function SettingsIcon({ size = 22 }: { size?: number }) {
+  return (
+    <StrokeIcon size={size}>
+      <path d="M4 7h10M18 7h2M4 17h2M10 17h10" />
+      <circle cx="16" cy="7" r="2" />
+      <circle cx="8" cy="17" r="2" />
+    </StrokeIcon>
+  );
+}
+
+export function SavedIcon({ size = 18 }: { size?: number }) {
+  return (
+    <StrokeIcon size={size}>
+      <path d="M7 4h10v16l-5-4-5 4z" />
+    </StrokeIcon>
+  );
+}
+
+export function WaistIcon({ size = 22 }: { size?: number }) {
+  return (
+    <StrokeIcon size={size}>
+      <circle cx="9" cy="10" r="5" />
+      <circle cx="9" cy="10" r="1.2" />
+      <path d="M9 15h12v-4M13 15v-2M17 15v-2" />
+    </StrokeIcon>
+  );
+}
+
+export function StepsIcon({ size = 22 }: { size?: number }) {
+  return (
+    <StrokeIcon size={size}>
+      <path d="M4 18v-9l5 2 3 4 8 1v2z" />
+      <path d="M4 14h6" />
+    </StrokeIcon>
+  );
+}

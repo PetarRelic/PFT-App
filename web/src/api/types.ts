@@ -65,6 +65,11 @@ export interface TrainingChoice {
   equipment: Equipment[];
 }
 
+/** ORG-12b: the weekdays, when given, are saved with the answers or not at all. */
+export interface TrainingRequest extends TrainingChoice {
+  trainingDays?: Weekday[];
+}
+
 export interface FoodChoice {
   dietType: DietType;
   allergies: Allergen[];

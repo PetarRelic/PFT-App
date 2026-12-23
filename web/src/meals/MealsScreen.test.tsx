@@ -173,16 +173,6 @@ describe('MealsScreen', () => {
     expect(api.addFoodEntry).toHaveBeenCalledWith(TODAY, { mealType: 'BREAKFAST', kind: 'FOOD', refId: 'my:f1', amount: 40, eaten: true });
   });
 
-  it('UFD-7: My foods opens the list of my foods next to My meals', async () => {
-    await openMeals();
-
-    await userEvent.click(screen.getByRole('button', { name: 'My foods' }));
-
-    expect(await screen.findByRole('heading', { level: 1, name: 'My foods' })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Back to meals' }));
-    expect(screen.getByRole('heading', { level: 1, name: 'Meals' })).toBeInTheDocument();
-  });
-
   it('DAY-3: days go 7 back and 7 ahead, and future days cannot be eaten', async () => {
     const api = await openMeals();
 
@@ -204,15 +194,6 @@ describe('MealsScreen', () => {
     }
 
     expect(screen.getByRole('button', { name: 'Next day' })).toBeDisabled();
-  });
-
-  it('MEAL-10a: saves the day as the template of its kind', async () => {
-    const api = await openMeals(fakeApi({ getMealDay: vi.fn(async () => mealDay({ entries: [entry()] })) }));
-
-    await userEvent.click(screen.getByRole('button', { name: 'Save as training day template' }));
-
-    expect(api.saveMealTemplate).toHaveBeenCalledWith('TRAINING', TODAY);
-    expect(await screen.findByText('Saved. Your next training day starts with these meals.')).toBeInTheDocument();
   });
 
   it('MEAL-10b: says when the day came from a template', async () => {

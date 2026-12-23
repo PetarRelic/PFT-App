@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { expectNoViolations } from './accessibility';
-import { onboardBeginner, openProfilePage, openTab, uniqueEmail } from './journey';
+import { onboardBeginner, openProfilePage, openLog, openTab, uniqueEmail } from './journey';
 
 const SYNC_URL = '/api/sync/steps';
 
@@ -23,8 +23,8 @@ test('E2E-27: a step sync key from Profile sends steps like the iPhone shortcut;
   expect(await synced.json()).toMatchObject({ steps: 8123 });
 
   await openTab(page, 'Progress');
-  await page.getByRole('button', { name: 'Log', exact: true }).click();
-  await expect(page.getByRole('form', { name: 'Log a day' }).getByLabel('Steps')).toHaveValue('8123');
+  await openLog(page, 'Steps');
+  await expect(page.getByRole('textbox', { name: 'Steps' })).toHaveValue('8123');
   await page.keyboard.press('Escape');
 
   await openProfilePage(page, 'Step sync');

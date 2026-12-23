@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PftApi } from '../api/apiClient';
 import type { ProfileAnswers, Targets } from '../api/types';
@@ -7,7 +7,7 @@ import { InstallApp } from '../pwa/PwaControls';
 import { Brand } from '../shell/Brand';
 import { StepSyncCard } from '../stepsync/StepSyncCard';
 import { TargetsCard } from '../today/TargetsCard';
-import { formatNumber } from '../ui/numbers';
+import { PageHeader } from '../ui/PageHeader';
 import { SubPage } from '../ui/SubPage';
 import { AnswersForm } from './AnswersForm';
 import { AppearanceSetting } from './AppearanceSetting';
@@ -16,12 +16,15 @@ import { LanguageSetting } from './LanguageSetting';
 import { LegalPage } from './LegalPage';
 import { ProfileGroups } from './ProfileGroups';
 import { isAnswersPage, PAGE_TITLES, type ProfilePage } from './profilePages';
+import { SavedNote } from './SavedNote';
 import { YourData } from './YourData';
 
 interface ProfileScreenProps {
   api: PftApi;
   email: string;
   disclaimerVersion: number;
+  /** ORG-7a: back to the tab that Profile was opened from. */
+  onClose: () => void;
   onLogOut: () => void;
   onDeleted: () => void;
 }
@@ -30,7 +33,7 @@ interface ProfileScreenProps {
  * ORG-5: my targets, then three groups of rows that each open their own page. PRF-05: every answer can be changed;
  * a save works the targets out again (PRF-05b).
  */
-export function ProfileScreen({ api, email, disclaimerVersion, onLogOut, onDeleted }: ProfileScreenProps) {
+export function ProfileScreen({ api, email, disclaimerVersion, onClose, onLogOut, onDeleted }: ProfileScreenProps) {
   const { t } = useTranslation();
   const [answers, setAnswers] = useState<ProfileAnswers>();
   const [targets, setTargets] = useState<Targets>();
@@ -91,9 +94,7 @@ export function ProfileScreen({ api, email, disclaimerVersion, onLogOut, onDelet
   }
   return (
     <section className="flex flex-col gap-5" aria-labelledby="profile-title">
-      <h1 id="profile-title" className="font-display text-3xl font-bold tracking-tight">
-        {t('profile.title')}
-      </h1>
+      <PageHeader id="profile-title" title={t('profile.title')} onBack={onClose} />
       {!answers && <p className="text-muted">{t('common.loading')}</p>}
       {savedKcal !== undefined && <SavedNote kcal={savedKcal} />}
       {answers && targets && (
@@ -107,17 +108,5 @@ export function ProfileScreen({ api, email, disclaimerVersion, onLogOut, onDelet
         <Brand />
       </div>
     </section>
-  );
-}
-
-/** PRF-05b: the new target after a save, brought into view, as the form that was open can be longer than this screen. */
-function SavedNote({ kcal }: { kcal: number }) {
-  const { t, i18n } = useTranslation();
-  const ref = useRef<HTMLParagraphElement>(null);
-  useEffect(() => ref.current?.focus(), []);
-  return (
-    <p ref={ref} role="status" tabIndex={-1} className="scroll-mt-20 rounded-control bg-tint px-4 py-3 text-sm font-semibold focus:outline-none">
-      {t('profile.saved', { kcal: formatNumber(kcal, i18n.language) })}
-    </p>
   );
 }

@@ -227,12 +227,12 @@
   },
   "nav": {
     "today": "Today",
-    "plan": "Plan",
-    "meals": "Meals",
     "progress": "Progress",
     "profile": "Profile",
     "skip": "Skip to content",
-    "label": "Main"
+    "label": "Main",
+    "training": "Training",
+    "food": "Food"
   },
   "today": {
     "weekLine": "{{day}} · Week {{week}}",
@@ -275,7 +275,8 @@
       "add": "Add",
       "addLabel": "Add sleep and weight",
       "editLabel": "Edit sleep and weight"
-    }
+    },
+    "checkInWaiting": "Your weekly check-in is waiting for an answer"
   },
   "profile": {
     "title": "Profile",
@@ -283,7 +284,6 @@
     "sections": {
       "BODY": "Body data",
       "GOAL": "Goal and pace",
-      "TRAINING": "Training",
       "FOOD": "Food I eat",
       "HEALTH": "Health"
     },
@@ -309,7 +309,6 @@
     },
     "rows": {
       "goal": "{{kg}} kg",
-      "training": "{{days}} days a week",
       "dinner": "Dinner ideas on Today",
       "dinnerFrom": "from {{time}}",
       "install": "Install on this phone",
@@ -351,7 +350,6 @@
       "MISSED": "Missed"
     },
     "ownWorkout": "Own workout",
-    "logOwn": "Log my own workout",
     "exerciseCount": "Exercises: {{count}}",
     "setsReps": "{{sets}} × {{reps}}",
     "setsRepsKg": "{{sets}} × {{reps}} · {{kg}} kg",
@@ -375,19 +373,16 @@
       "hideExercises": "Hide exercises"
     },
     "plan": {
-      "title": "Plan",
-      "week": "Week {{number}}",
+      "week": "Week {{number}} · {{from}} to {{to}}",
       "previous": "Previous week",
       "next": "Next week",
       "volume": "This week some muscle groups get fewer or more sets than recommended ({{groups}}). More training days or longer sessions would help.",
-      "moveDays": "Move days",
-      "moveHint": "Pick {{count}} days. The sessions keep their order.",
-      "moved": "Training days moved.",
       "conflict": {
         "TOO_MANY_DAYS_IN_A_ROW": "Beginners lift at most 2 days in a row, and {{days}} are in a row.",
         "SAME_MUSCLES_IN_A_ROW": "{{days}} would train the same muscles two days in a row."
       },
-      "logLate": "Log it"
+      "logLate": "Log it",
+      "changeDays": "Change training days"
     },
     "follow": {
       "label": "Follow the app's gym plan",
@@ -505,11 +500,19 @@
         "reset": "Reset rest times",
         "resetDone": "Rest times are back to the plan."
       }
+    },
+    "settings": {
+      "title": "Training settings",
+      "days": "My training days",
+      "perWeek": "Days a week",
+      "which": "Which days",
+      "choose": "Choose {{count}} days, {{chosen}} chosen now.",
+      "workout": "During a workout",
+      "plan": "Gym plan"
     }
   },
   "progress": {
     "average": "7-day average",
-    "log": "Log",
     "range": {
       "label": "Chart range",
       "FOUR_WEEKS": "4W",
@@ -545,9 +548,11 @@
       }
     },
     "waistCard": {
-      "title": "Measure your waist this week",
+      "title": "Measure your waist",
       "howTo": "In the morning before eating, measure around your belly at the navel, relaxed, tape level.",
-      "action": "Log waist"
+      "action": "Log waist",
+      "hint": "Once a week, before eating",
+      "log": "Log"
     },
     "form": {
       "title": "Log a day",
@@ -639,7 +644,6 @@
     }
   },
   "meals": {
-    "manage": "My meals",
     "close": "Close",
     "day": {
       "previous": "Previous day",
@@ -728,19 +732,20 @@
       "mine": "Mine"
     },
     "template": {
-      "save": "Save as {{kind}} template",
+      "save": "Save this day as my {{kind}}",
       "saved": "Saved. Your next {{kind}} starts with these meals.",
       "filled": "Filled from your {{kind}} template",
       "title": "Day templates",
-      "howTo": "Save a day from the Meals screen. A new day of the same kind starts with its meals.",
+      "howTo": "A new day of the same kind starts with the meals of its template.",
       "meals": "Meals: {{count}}",
       "none": "Not saved",
       "delete": "Delete {{kind}} template",
-      "deleteShort": "Delete"
+      "deleteShort": "Delete",
+      "openDay": "Open in Food: {{day}}",
+      "empty": "This day has no meals yet."
     },
     "my": {
       "title": "My meals",
-      "back": "Back to meals",
       "new": "New meal",
       "empty": "No meals of your own yet.",
       "edit": "Edit {{name}}",
@@ -753,7 +758,6 @@
       "addFood": "Add a food",
       "perServing": "One serving"
     },
-    "myFoods": "My foods",
     "log": {
       "title": "Log food",
       "goesTo": "Goes to: {{meal}}",
@@ -761,6 +765,9 @@
       "scan": "Scan",
       "search": "Search",
       "foodTitle": "Log a food"
+    },
+    "saved": {
+      "title": "Saved"
     }
   },
   "offline": {
@@ -1010,7 +1017,6 @@
   },
   "myFoods": {
     "title": "My foods",
-    "back": "Back to meals",
     "scan": "Scan",
     "add": "Add by hand",
     "addTitle": "Add a food",
@@ -1106,5 +1112,21 @@
       "notNow": "Not now, search instead",
       "privacy": "Read the privacy notice"
     }
+  },
+  "log": {
+    "open": "Log",
+    "title": "What do you want to log?",
+    "food": "Food",
+    "sleepWeight": "Sleep and weight",
+    "waist": "Waist",
+    "steps": "Steps",
+    "ownWorkout": "My own workout",
+    "ownWorkoutHint": "Not from the app's plan",
+    "today": "Today: {{value}}",
+    "notToday": "Not logged today",
+    "waistMissing": "Not measured this week",
+    "anotherDay": "Another day",
+    "saved": "Saved",
+    "cannotClear": "To remove a value, tap Another day."
   }
 }

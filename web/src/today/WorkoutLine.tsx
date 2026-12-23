@@ -6,12 +6,11 @@ import { dayLabel } from '../workout/gymText';
 
 interface WorkoutLineProps {
   today: Today;
-  onLogOwn: () => void;
   onEdit: (workout: Workout, day: PlanDay) => void;
 }
 
-/** ORG-4b, ORG-4c: today with nothing left to do: what was done with Edit, the rest day, or that nothing is logged. */
-export function WorkoutLine({ today, onLogOwn, onEdit }: WorkoutLineProps) {
+/** ORG-4b: today with nothing left to do: what was done with Edit, the rest day, or that nothing is logged. */
+export function WorkoutLine({ today, onEdit }: WorkoutLineProps) {
   const { t } = useTranslation();
   const { day } = today;
   return (
@@ -20,9 +19,6 @@ export function WorkoutLine({ today, onLogOwn, onEdit }: WorkoutLineProps) {
         <DoneLine key={logged.id} workout={logged} onEdit={() => onEdit(logged, day)} />
       ))}
       <QuietDay today={today} />
-      <button type="button" onClick={onLogOwn} className="min-h-12 self-start text-sm font-semibold text-link">
-        {t('gym.logOwn')}
-      </button>
     </section>
   );
 }
@@ -62,5 +58,5 @@ function QuietDay({ today }: { today: Today }) {
 }
 
 function Line({ children }: { children: ReactNode }) {
-  return <div className="flex min-h-12 flex-wrap items-center gap-x-3 border-b border-line text-[15px]">{children}</div>;
+  return <div className="flex min-h-12 flex-wrap items-center gap-x-3 border-b border-line text-[15px] last:border-b-0">{children}</div>;
 }

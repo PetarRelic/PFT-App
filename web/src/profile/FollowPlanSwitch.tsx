@@ -7,7 +7,7 @@ interface FollowPlanSwitchProps {
   setFollowPlan: (followPlan: boolean) => Promise<WeekPlan>;
 }
 
-/** GYM-07g: Profile, Training: follow the app's gym plan, or only log own workouts. */
+/** GYM-07g, ORG-8b: Training settings: follow the app's gym plan, or only log own workouts. */
 export function FollowPlanSwitch({ loadWeek, setFollowPlan }: FollowPlanSwitchProps) {
   const { t } = useTranslation();
   const [following, setFollowing] = useState<boolean>();
@@ -39,7 +39,7 @@ export function FollowPlanSwitch({ loadWeek, setFollowPlan }: FollowPlanSwitchPr
     <div className="flex flex-col gap-1">
       <label className="flex min-h-12 items-center justify-between gap-3 font-semibold">
         {t('gym.follow.label')}
-        <input type="checkbox" role="switch" checked={following} onChange={() => void toggle()} className="size-6 accent-accent" />
+        <input type="checkbox" role="switch" checked={following} onChange={() => void toggle()} className="size-6 flex-none accent-accent" />
       </label>
       <p className="text-sm text-muted">{t('gym.follow.hint')}</p>
       {failed && <p className="text-sm font-semibold text-link">{t('common.unknownError')}</p>}

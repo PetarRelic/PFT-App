@@ -1,27 +1,20 @@
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PftApi } from '../api/apiClient';
-import type { PlanDay, Workout } from '../api/gymTypes';
 import type { MealType } from '../api/mealTypes';
+import type { LogStep } from '../log/logSteps';
 import { useBack } from '../navigation/useBack';
-import { MealsIcon, PlanIcon, ProfileIcon, ProgressIcon, TodayIcon } from '../shell/icons';
+import { TabPageContext } from '../shell/tabPage';
 import { TodayScreen } from '../today/TodayScreen';
-import { editOf, startOwn, startPlanned, type WorkoutDraft } from '../workout/draft';
 import { belgradeTime, belgradeToday, dayLabel } from '../workout/gymText';
-import type { LocalWorkout, LocalWorkoutStore } from '../workout/localWorkouts';
+import type { LocalWorkoutStore } from '../workout/localWorkouts';
 import { useSyncSnapshot } from '../workout/useSync';
 import { WorkoutSync } from '../workout/workoutSync';
-import { MealsScreen, PlanScreen, prefetchScreens, ProfileScreen, ProgressScreen, WorkoutScreen } from './lazyScreens';
-
-type Tab = 'today' | 'plan' | 'meals' | 'progress' | 'profile';
-/** UI-5: Meals sits between Plan and Progress. LOOK-1: each tab has an icon. */
-const TABS: { tab: Tab; Icon: ComponentType<{ size?: number }> }[] = [
-  { tab: 'today', Icon: TodayIcon },
-  { tab: 'plan', Icon: PlanIcon },
-  { tab: 'meals', Icon: MealsIcon },
-  { tab: 'progress', Icon: ProgressIcon },
-  { tab: 'profile', Icon: ProfileIcon },
-];
+import { LogFlow, MealsScreen, PlanScreen, prefetchScreens, ProfileScreen, ProgressScreen, WorkoutScreen } from './lazyScreens';
+import { LogButton, TabBar, type Tab } from './TabBar';
+import { useOpenWorkout } from './useOpenWorkout';
+import { useSavedNote } from './useSavedNote';
+import { useScreenFocus } from './useScreenFocus';
 
 interface HomeProps {
   api: PftApi;
@@ -41,118 +34,121 @@ interface OfflineCopy {
   date: string;
 }
 
-/** The signed-in app: Today, Plan, Meals, Progress and Profile, and the Workout screen over them while a workout is open. */
+/**
+ * The signed-in app: Today, Training, Food and Progress, Profile over the tab it was opened from (ORG-7a), what the Log
+ * button opens (ORG-7c), and the Workout screen instead of them all while a workout is open.
+ */
 export function Home({ api, email, disclaimerVersion, workoutStore, onLogOut, onDeleted, canDescribeMeals = false, offline }: HomeProps) {
-  const { i18n } = useTranslation();
   const [tab, setTab] = useState<Tab>('today');
+  const [profileOpen, setProfileOpen] = useState(false);
   const [mealSlot, setMealSlot] = useState<MealType>();
-  const [open, setOpen] = useState<WorkoutDraft>();
-  const screenRef = useScreenFocus(tab);
+  const [startAtCheckIn, setStartAtCheckIn] = useState(false);
+  const [logStep, setLogStep] = useState<LogStep>();
+  const [logButtonShown, showLogButton] = useState(false);
+  const [mealText, setMealText] = useState('');
+  const [dataVersion, setDataVersion] = useState(0);
+  const { saved, showSaved } = useSavedNote();
   const sync = useMemo(() => new WorkoutSync(workoutStore, api.saveWorkout, email), [workoutStore, api, email]);
   const snapshot = useSyncSnapshot(sync);
+  const { open, start, startOwnWorkout, edit, continueWorkout, close } = useOpenWorkout(api, snapshot.workouts);
+  const screen = profileOpen ? 'profile' : tab;
+  const screenRef = useScreenFocus(screen);
   useWorkoutSending(sync);
   useEffect(prefetchScreens, []);
 
   const loadToday = useCallback(() => api.getToday(), [api]);
-  const loadWeek = useCallback((date?: string) => api.getWeekPlan(date), [api]);
   const openTab = (next: Tab) => {
     setMealSlot(undefined);
+    setStartAtCheckIn(false);
+    setLogStep(undefined);
+    setProfileOpen(false);
     setTab(next);
   };
   const openMeals = (slot?: MealType) => {
+    openTab('food');
     setMealSlot(slot);
-    setTab('meals');
+  };
+  const openCheckIn = () => {
+    openTab('progress');
+    setStartAtCheckIn(true);
+  };
+  const closeLog = () => setLogStep(undefined);
+  const somethingLogged = () => {
+    setDataVersion((current) => current + 1);
+    showSaved();
   };
   useBack(() => openTab('today'), tab !== 'today');
-  const kept = (id: string) => snapshot.workouts.find((workout) => workout.draft.id === id)?.draft;
-
-  function start(day: PlanDay, deload: boolean) {
-    const unfinished = snapshot.workouts.find(
-      (workout) => workout.state === 'open' && workout.draft.date === day.date && workout.draft.sessionType === day.session?.type,
-    );
-    if (unfinished) {
-      setOpen(unfinished.draft);
-    } else if (day.session) {
-      setOpen(startPlanned({ id: crypto.randomUUID(), date: day.date, session: day.session, deload }, i18n.language));
-    }
-  }
-
-  async function edit(workout: Workout, day: PlanDay) {
-    const catalogue = await api.listExercises().catch(() => []);
-    setOpen(kept(workout.id) ?? editOf(workout, day.session?.exercises ?? [], catalogue, i18n.language));
-  }
-
-  const workoutActions = {
-    onStart: start,
-    onLogOwn: () => setOpen(startOwn(crypto.randomUUID(), belgradeToday())),
-    onEdit: (workout: Workout, day: PlanDay) => void edit(workout, day),
-  };
+  useBack(() => setProfileOpen(false), profileOpen);
+  const tabPage = useMemo(() => ({ openProfile: offline ? undefined : () => setProfileOpen(true), showLogButton }), [offline]);
 
   if (open) {
     return (
       <Suspense fallback={<ScreenLoading />}>
-        <WorkoutScreen key={open.id} initial={open} sync={sync} api={api} onClose={() => setOpen(undefined)} />
+        <WorkoutScreen key={open.id} initial={open} sync={sync} api={api} onClose={close} />
       </Suspense>
     );
   }
+  const scanning = logStep === 'scan';
   return (
-    <>
+    <TabPageContext value={tabPage}>
       {offline && <OfflineBar copy={offline} />}
-      <div ref={screenRef} key={tab} className="motion-enter flex flex-col gap-4 pb-24">
+      {/* UI-14: the tab stays as it was while the Log button's scanner is open. */}
+      <div ref={screenRef} key={screen} hidden={scanning} className={scanning ? undefined : 'motion-enter flex flex-col gap-4 pb-44'}>
         <Suspense fallback={<ScreenLoading />}>
-        {tab === 'today' && (
-          <TodayScreen
-            date={offline?.date}
-            readOnly={offline !== undefined}
-            loadToday={loadToday}
-            refreshKey={snapshot.saved.size}
-            localWorkouts={snapshot.workouts}
-            onContinue={(workout: LocalWorkout) => setOpen(workout.draft)}
-            onDiscard={(id) => void sync.discard(id)}
-            progressApi={api}
-            loadMealDay={api.getMealDay}
-            onOpenMeals={openMeals}
-            dinnerApi={api}
-            {...workoutActions}
-          />
-        )}
-        {tab === 'plan' && <PlanScreen loadWeek={loadWeek} moveTrainingDays={api.moveTrainingDays} today={belgradeToday()} {...workoutActions} />}
-        {tab === 'meals' && (
-          <MealsScreen api={api} today={belgradeToday()} initialSlot={mealSlot} account={email} canDescribeMeals={canDescribeMeals} />
-        )}
-        {tab === 'progress' && <ProgressScreen api={api} />}
-        {tab === 'profile' && <ProfileScreen api={api} email={email} disclaimerVersion={disclaimerVersion} onLogOut={onLogOut} onDeleted={onDeleted} />}
+          {screen === 'today' && (
+            <TodayScreen
+              date={offline?.date}
+              readOnly={offline !== undefined}
+              loadToday={loadToday}
+              refreshKey={snapshot.saved.size}
+              dataVersion={dataVersion}
+              localWorkouts={snapshot.workouts}
+              onContinue={continueWorkout}
+              onDiscard={(id) => void sync.discard(id)}
+              progressApi={api}
+              loadMealDay={api.getMealDay}
+              onOpenMeals={openMeals}
+              onOpenCheckIn={openCheckIn}
+              onLog={setLogStep}
+              dinnerApi={api}
+              onStart={start}
+              onEdit={edit}
+            />
+          )}
+          {screen === 'training' && <PlanScreen api={api} today={belgradeToday()} onStart={start} onEdit={edit} />}
+          {screen === 'food' && (
+            <MealsScreen api={api} today={belgradeToday()} initialSlot={mealSlot} account={email} canDescribeMeals={canDescribeMeals} dataVersion={dataVersion} />
+          )}
+          {screen === 'progress' && <ProgressScreen api={api} dataVersion={dataVersion} startAtCheckIn={startAtCheckIn} />}
+          {screen === 'profile' && (
+            <ProfileScreen api={api} email={email} disclaimerVersion={disclaimerVersion} onClose={() => setProfileOpen(false)} onLogOut={onLogOut} onDeleted={onDeleted} />
+          )}
         </Suspense>
       </div>
+      {logStep && (
+        <Suspense fallback={null}>
+          <LogFlow
+            api={api}
+            today={belgradeToday()}
+            account={email}
+            canDescribeMeals={canDescribeMeals}
+            offline={offline !== undefined}
+            step={logStep}
+            onStep={setLogStep}
+            mealText={mealText}
+            onMealTextChange={setMealText}
+            onOwnWorkout={() => {
+              closeLog();
+              startOwnWorkout();
+            }}
+            onSaved={somethingLogged}
+            onClose={closeLog}
+          />
+        </Suspense>
+      )}
+      <LogButton shown={logButtonShown && !scanning} saved={saved} onClick={() => setLogStep('menu')} />
       <TabBar current={tab} onChange={openTab} onlyToday={offline !== undefined} />
-    </>
-  );
-}
-
-/** LOOK-1: the tabs at the bottom of the screen, above the phone's home indicator. */
-function TabBar({ current, onChange, onlyToday }: { current: Tab; onChange: (tab: Tab) => void; onlyToday: boolean }) {
-  const { t } = useTranslation();
-  return (
-    <nav aria-label={t('nav.label')} className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-surface pb-[max(env(safe-area-inset-bottom),8px)]">
-      <ul className="mx-auto grid max-w-xl grid-cols-5 px-2 pt-2">
-        {TABS.map(({ tab, Icon }) => (
-          <li key={tab} className="flex justify-center">
-            <button
-              type="button"
-              aria-current={current === tab ? 'page' : undefined}
-              disabled={onlyToday && tab !== 'today'}
-              onClick={() => onChange(tab)}
-              className="motion-press group disabled:opacity-40 flex min-h-13 w-full max-w-20 flex-col items-center justify-center gap-0.5 rounded-control text-[11px] font-medium text-muted aria-[current=page]:font-semibold aria-[current=page]:text-ink"
-            >
-              <span className="group-aria-[current=page]:text-accent">
-                <Icon size={22} />
-              </span>
-              {t(`nav.${tab}`)}
-            </button>
-          </li>
-        ))}
-      </ul>
-    </nav>
+    </TabPageContext>
   );
 }
 
@@ -168,43 +164,6 @@ function OfflineBar({ copy }: { copy: OfflineCopy }) {
       {text}
     </p>
   );
-}
-
-/** A11Y-4: after a tab change, focus goes to the new screen's title, so screen readers start there. */
-function useScreenFocus(tab: Tab) {
-  const ref = useRef<HTMLDivElement>(null);
-  const first = useRef(true);
-  useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return undefined;
-    }
-    return ref.current ? whenTitleShows(ref.current, focusTitle) : undefined;
-  }, [tab]);
-  return ref;
-}
-
-function focusTitle(title: HTMLHeadingElement) {
-  title.tabIndex = -1;
-  title.focus({ preventScroll: false });
-}
-
-/** PERF-4: a screen opened for the first time loads before its title shows, so this waits for it. */
-function whenTitleShows(screen: HTMLElement, act: (title: HTMLHeadingElement) => void): () => void {
-  const title = screen.querySelector('h1');
-  if (title) {
-    act(title);
-    return () => undefined;
-  }
-  const observer = new MutationObserver(() => {
-    const shown = screen.querySelector('h1');
-    if (shown) {
-      observer.disconnect();
-      act(shown);
-    }
-  });
-  observer.observe(screen, { childList: true, subtree: true });
-  return () => observer.disconnect();
 }
 
 /** WRK-4: unsent workouts go out when the app opens and whenever the connection comes back. */

@@ -5,10 +5,12 @@ import type { Food, FoodEntry, MealType, MyMealRequest } from '../api/mealTypes'
 import type { Allergen } from '../api/types';
 import { FoodPicker } from '../meals/FoodPicker';
 import { MacroLine } from '../meals/MacroLine';
+import { MealSelect } from '../meals/MealSelect';
 import { DAYS_AROUND_TODAY } from '../meals/mealsText';
 import { Sheet } from '../meals/Sheet';
 import { addDays } from '../progress/progressText';
 import { Button } from '../ui/Button';
+import { SELECT_CONTROL } from '../ui/selectLook';
 import { aiFoodProblemOf, type AiFoodProblem } from './aiFoodProblem';
 import { CouldNotWorkOut } from './CouldNotWorkOut';
 import { DraftRowCard } from './DraftRowCard';
@@ -91,50 +93,6 @@ export function MealDraftSheet({ draft, today, slots, allergies, search, confirm
   );
 }
 
-const CONTROL = 'min-h-12 w-full min-w-0 rounded-control border border-line bg-surface px-3 text-base font-semibold';
-
-function MealSelect({ slots, value, onChange }: { slots: MealType[]; value: MealType; onChange: (mealType: MealType) => void }) {
-  const { t } = useTranslation();
-  const id = useId();
-  return (
-    <div className="flex min-w-0 flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm font-semibold">
-        {t('aiFood.meal')}
-      </label>
-      <div className="relative">
-        <select id={id} value={value} onChange={(event) => onChange(event.target.value as MealType)} className={`${CONTROL} appearance-none pr-9`}>
-          {slots.map((slot) => (
-            <option key={slot} value={slot}>
-              {t(`meals.types.${slot}`)}
-            </option>
-          ))}
-        </select>
-        <SelectArrow />
-      </div>
-    </div>
-  );
-}
-
-/** Replaces the arrow that a select loses with its native look (A11Y-6: that look is only 28 px high on an iPhone). */
-function SelectArrow() {
-  return (
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2"
-    >
-      <path d="M6 9l6 6 6-6" />
-    </svg>
-  );
-}
-
 /** DAY-3: 7 days back to 7 days ahead. */
 function DayInput({ today, value, onChange }: { today: string; value: string; onChange: (date: string) => void }) {
   const { t } = useTranslation();
@@ -151,7 +109,7 @@ function DayInput({ today, value, onChange }: { today: string; value: string; on
         max={addDays(today, DAYS_AROUND_TODAY)}
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className={CONTROL}
+        className={SELECT_CONTROL}
       />
     </div>
   );

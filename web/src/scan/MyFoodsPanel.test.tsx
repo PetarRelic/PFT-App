@@ -21,9 +21,9 @@ const noCamera: ScanTools = {
 };
 
 async function openPanel(api = fakeApi({ listMyFoods: vi.fn(async () => [AJVAR, TORTILLA]) })) {
-  const onBack = vi.fn();
-  await renderWithI18n(<MyFoodsPanel api={api} onBack={onBack} scanTools={noCamera} />);
-  return { api, onBack };
+  const onCover = vi.fn();
+  await renderWithI18n(<MyFoodsPanel api={api} onCover={onCover} scanTools={noCamera} />);
+  return { api, onCover };
 }
 
 describe('MyFoodsPanel', () => {
@@ -60,7 +60,7 @@ describe('MyFoodsPanel', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save to my foods' }));
 
     expect(api.addMyFood).toHaveBeenCalledWith(expect.objectContaining({ name: 'Kuvana jaja', source: 'MANUAL', per100g: { kcal: 143, proteinG: 12.6, fatG: 9.5, carbsG: 0.7 } }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'My foods' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Add by hand' })).toBeInTheDocument();
     expect(api.listMyFoods).toHaveBeenCalledTimes(2);
   });
 
@@ -97,13 +97,15 @@ describe('MyFoodsPanel', () => {
   });
 
   it('UI-14: Scan opens the Scan a food screen, and its back button returns to the list', async () => {
-    await openPanel();
+    const { onCover } = await openPanel();
 
     await userEvent.click(await screen.findByRole('button', { name: 'Scan' }));
     expect(screen.getByRole('heading', { level: 1, name: 'Scan a food' })).toBeInTheDocument();
+    expect(onCover).toHaveBeenLastCalledWith(true);
     await userEvent.click(screen.getByRole('button', { name: 'Back' }));
 
-    expect(screen.getByRole('heading', { level: 1, name: 'My foods' })).toBeInTheDocument();
+    expect(await screen.findByRole('list', { name: 'My foods' })).toBeInTheDocument();
+    expect(onCover).toHaveBeenLastCalledWith(false);
   });
 
   it('UFD-5: a scanned barcode I already have opens that food to edit', async () => {

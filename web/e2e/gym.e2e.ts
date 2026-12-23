@@ -1,12 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
-import { logEverySet, moveDaysSoTodayIsTraining, onboardBeginner, uniqueEmail } from './journey';
+import { logEverySet, moveDaysSoTodayIsTraining, onboardBeginner, openLog, openTab, uniqueEmail } from './journey';
 
 /** The first row of the plan, this week or next, with a planned session of this name (GYM-01b). */
 async function nextPlannedSession(page: Page, sessionName: string) {
-  const planned = page.getByRole('listitem').filter({ has: page.getByText(sessionName, { exact: true }) }).filter({ hasText: 'Planned ·' });
+  const planned = page.getByRole('listitem').filter({ has: page.getByText(sessionName, { exact: true }) }).filter({ hasText: /Exercises: \d/ });
   if ((await planned.count()) === 0) {
     await page.getByRole('button', { name: 'Next week' }).click();
-    await expect(page.getByText(/^Week \d+$/)).toBeVisible();
+    await expect(page.getByText(/^Week \d+ ·/)).toBeVisible();
   }
   return planned.first();
 }
@@ -37,16 +37,16 @@ test('E2E-3, E2E-4: a beginner logs today\'s session offline, it syncs when back
   await page.reload();
   await expect(page.getByText(/, done today$/)).toBeVisible();
 
-  await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  await openTab(page, 'Training');
   const nextSession = await nextPlannedSession(page, sessionName);
-  await nextSession.getByText('Planned ·').click();
+  await nextSession.getByRole('button', { name: sessionName }).click();
   await expect(nextSession.getByRole('listitem').first()).toContainText(/· (?!40 kg)\d+(\.\d+)? kg/);
 });
 
 test('E2E-5, GYM-03g: an own workout logged 2 days back, with a catalogue and an own exercise, is copied into a new own workout', async ({ page }) => {
   await onboardBeginner(page, uniqueEmail('own'));
 
-  await page.getByRole('button', { name: 'Log my own workout' }).click();
+  await openLog(page, 'My own workout');
   await page.getByRole('combobox', { name: 'Date' }).selectOption({ index: 2 });
   await page.getByRole('button', { name: 'Add exercise' }).click();
   await page.getByRole('searchbox', { name: 'Search exercises' }).fill('barbell bench');
@@ -63,7 +63,7 @@ test('E2E-5, GYM-03g: an own workout logged 2 days back, with a catalogue and an
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Back to Today' }).click();
 
-  await page.getByRole('button', { name: 'Log my own workout' }).click();
+  await openLog(page, 'My own workout');
   await page.getByRole('button', { name: 'Copy an earlier workout' }).click();
   await page.getByRole('button', { name: /Barbell bench press, Sled push/ }).click();
 

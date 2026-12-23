@@ -11,7 +11,7 @@ async function kcalLeft(page: Page): Promise<number> {
 }
 
 async function openMeals(page: Page) {
-  await openTab(page, 'Meals');
+  await openTab(page, 'Food');
   await expect(page.getByRole('region', { name: 'Calories left' })).toBeVisible();
 }
 
@@ -71,9 +71,9 @@ test('E2E-28: a meal in words becomes a draft, is edited, confirmed, counted tod
   expect(Math.abs((await kcalLeft(page)) - (before - 366))).toBeLessThanOrEqual(1);
   await expect(page.getByRole('list', { name: 'In this meal' }).getByText('Jaja')).toBeVisible();
 
-  await page.getByRole('button', { name: 'My meals' }).click();
+  await page.getByRole('button', { name: 'Saved', exact: true }).click();
+  await page.getByRole('tab', { name: 'My meals' }).click();
   await expect(page.getByText('Jaja i hleb')).toBeVisible();
-  await page.getByRole('button', { name: 'Back to meals' }).click();
-  await page.getByRole('button', { name: 'My foods' }).click();
+  await page.getByRole('tab', { name: 'My foods' }).click();
   await expect(page.getByRole('list', { name: 'My foods' }).getByText('AI estimate')).toHaveCount(2);
 });

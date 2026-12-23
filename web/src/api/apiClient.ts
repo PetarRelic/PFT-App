@@ -37,7 +37,7 @@ import type {
   ProfileAnswers,
   Session,
   Targets,
-  TrainingChoice,
+  TrainingRequest,
   Weekday,
 } from './types';
 
@@ -58,7 +58,7 @@ export interface PftApi {
   getProfile(): Promise<ProfileAnswers>;
   saveBody(body: BodyData): Promise<ProfileAnswers>;
   saveGoal(goal: GoalChoice): Promise<ProfileAnswers>;
-  saveTraining(training: TrainingChoice): Promise<ProfileAnswers>;
+  saveTraining(training: TrainingRequest): Promise<ProfileAnswers>;
   saveFood(food: FoodChoice): Promise<ProfileAnswers>;
   saveHealth(health: HealthChoice): Promise<ProfileAnswers>;
   previewTargets(goal: GoalChoice): Promise<Targets>;

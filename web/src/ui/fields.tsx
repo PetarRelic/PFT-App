@@ -11,6 +11,18 @@ export function FieldMessage({ id, message }: { id: string; message?: string }) 
   );
 }
 
+/** What went wrong with the form as a whole. */
+export function FormProblem({ message }: { message?: string }) {
+  if (!message) {
+    return null;
+  }
+  return (
+    <p role="alert" className="text-sm font-medium text-link">
+      {message}
+    </p>
+  );
+}
+
 interface NumberFieldProps {
   label: string;
   unit: string;

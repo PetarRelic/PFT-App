@@ -1,10 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CHART_RANGES, type ChartRange, type Progress } from '../api/progressTypes';
+import { TabHeader } from '../shell/TabHeader';
 import { formatNumber } from '../ui/numbers';
 import { CheckInCard } from './CheckInCard';
-import { WaistCard } from './WaistCard';
-import { LogForm } from './LogForm';
 import type { ProgressApi } from './progressApi';
 import { signedNumber } from './progressText';
 import { useProgress } from './useProgress';
@@ -14,13 +13,25 @@ import { WeightChart } from './WeightChart';
 /** PROG-02h: the chart needs 2 weights. */
 const WEIGHTS_FOR_CHART = 2;
 
-/** UI-1: the trend, the tiles, the check-in, the waist reminder and the weekly summary. */
-export function ProgressScreen({ api }: { api: ProgressApi }) {
+interface ProgressScreenProps {
+  api: ProgressApi;
+  /** Changes when something was logged with the Log button. */
+  dataVersion?: number;
+  /** ORG-9b: opened from the line on Today. */
+  startAtCheckIn?: boolean;
+}
+
+/** UI-1, ORG-9a: the trend, the tiles, the check-in and the weekly summary. Logging is behind the Log button. */
+export function ProgressScreen({ api, dataVersion = 0, startAtCheckIn = false }: ProgressScreenProps) {
   const { t } = useTranslation();
   const [range, setRange] = useState<ChartRange>('FOUR_WEEKS');
-  const [logging, setLogging] = useState(false);
-  const { progress, version, reload } = useProgress(api, range);
+  const { progress, version, reload } = useProgress(api, range, dataVersion);
   const checkIn = progress?.checkIn;
+  const checkInRef = useRef<HTMLDivElement>(null);
+  const loaded = progress !== undefined;
+  useEffect(() => {
+    if (startAtCheckIn && loaded) checkInRef.current?.focus();
+  }, [startAtCheckIn, loaded]);
 
   async function answer(weekStart: string, accept: boolean) {
     await api.answerCheckIn(weekStart, accept).catch(() => undefined);
@@ -29,39 +40,19 @@ export function ProgressScreen({ api }: { api: ProgressApi }) {
 
   return (
     <section className="flex flex-col gap-4" aria-labelledby="progress-title">
-      <div className="flex items-center justify-between gap-3">
-        <h1 id="progress-title" className="font-display text-3xl leading-tight font-bold tracking-tight">
-          {t('nav.progress')}
-        </h1>
-        {!logging && (
-          <button type="button" onClick={() => setLogging(true)} className="min-h-12 rounded-pill bg-accent px-5 text-sm font-semibold text-accent-ink">
-            {t('progress.log')}
-          </button>
-        )}
-      </div>
+      <TabHeader id="progress-title" title={t('nav.progress')} />
       {!progress && <p className="text-muted">{t('common.loading')}</p>}
-      {progress && logging && (
-        <LogForm
-          today={progress.today}
-          days={progress.days}
-          latestWeightKg={progress.latestWeightKg}
-          save={api.saveDayLog}
-          remove={api.deleteDayLog}
-          onDone={() => {
-            setLogging(false);
-            reload();
-          }}
-          onCancel={() => setLogging(false)}
-        />
-      )}
       {progress && (
         <>
           <TrendCard progress={progress} range={range} onRange={setRange} />
           <Tiles progress={progress} />
-          {checkIn && <CheckInCard checkIn={checkIn} targetKcal={progress.targetKcal} onAnswer={(accept) => void answer(checkIn.weekStart, accept)} />}
-          {progress.waistDue && !logging && <WaistCard onLog={() => setLogging(true)} />}
+          {checkIn && (
+            <div ref={checkInRef} tabIndex={-1} className="scroll-mt-4 focus:outline-none">
+              <CheckInCard checkIn={checkIn} targetKcal={progress.targetKcal} onAnswer={(accept) => void answer(checkIn.weekStart, accept)} />
+            </div>
+          )}
           {progress.firstWeek && progress.lastFinishedWeek && (
-            <WeekSummaryCard key={progress.lastFinishedWeek} firstWeek={progress.firstWeek} lastFinishedWeek={progress.lastFinishedWeek} loadWeek={api.getWeekSummary} version={version} />
+            <WeekSummaryCard key={progress.lastFinishedWeek} firstWeek={progress.firstWeek} lastFinishedWeek={progress.lastFinishedWeek} loadWeek={api.getWeekSummary} version={version + dataVersion} />
           )}
         </>
       )}

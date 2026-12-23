@@ -6,9 +6,6 @@ import { BodyStep } from '../onboarding/steps/BodyStep';
 import { FoodStep } from '../onboarding/steps/FoodStep';
 import { GoalStep } from '../onboarding/steps/GoalStep';
 import { HealthStep } from '../onboarding/steps/HealthStep';
-import { TrainingStep } from '../onboarding/steps/TrainingStep';
-import { WorkoutSettings } from '../workout/restTimer/WorkoutSettings';
-import { FollowPlanSwitch } from './FollowPlanSwitch';
 import type { AnswersPage } from './profilePages';
 
 interface AnswersFormProps {
@@ -23,7 +20,6 @@ interface AnswersFormProps {
 export function AnswersForm({ page, api, answers, disclaimerVersion, onSave }: AnswersFormProps) {
   const { t } = useTranslation();
   const preview = useCallback((goal: GoalChoice) => api.previewTargets(goal), [api]);
-  const loadWeek = useCallback(() => api.getWeekPlan(), [api]);
   const submitLabel = t('common.save');
 
   switch (page) {
@@ -37,15 +33,5 @@ export function AnswersForm({ page, api, answers, disclaimerVersion, onSave }: A
       return <FoodStep initial={answers.food} submitLabel={submitLabel} foods={api} onSave={(value) => onSave(api.saveFood(value))} />;
     case 'HEALTH':
       return <HealthStep initial={answers.health} disclaimerVersion={disclaimerVersion} submitLabel={submitLabel} onSave={(value) => onSave(api.saveHealth(value))} />;
-    case 'TRAINING':
-      return (
-        <>
-          <div className="flex flex-col gap-3 rounded-card bg-surface px-5 py-3">
-            <FollowPlanSwitch loadWeek={loadWeek} setFollowPlan={api.setFollowPlan} />
-            <WorkoutSettings />
-          </div>
-          <TrainingStep initial={answers.training} submitLabel={submitLabel} onSave={(value) => onSave(api.saveTraining(value))} />
-        </>
-      );
   }
 }

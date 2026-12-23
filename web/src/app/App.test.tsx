@@ -69,7 +69,7 @@ describe('App', () => {
     });
     await renderWithI18n(<App workoutStore={memoryStore()} api={api} loadApiStatus={up} />);
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Meals' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Food' }));
     await screen.findByRole('button', { name: 'Scan' });
 
     expect(screen.queryAllByRole('button', { name: 'Describe' })).toHaveLength(offered ? 1 : 0);
@@ -175,7 +175,7 @@ describe('App', () => {
 
       expect(await screen.findByRole('region', { name: 'Sleep and weight' })).toHaveTextContent('Needs a connection');
       expect(screen.getAllByText('Needs a connection').length).toBeGreaterThan(0);
-      expect(screen.getByRole('button', { name: 'Meals' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Food' })).toBeDisabled();
       expect(screen.getByRole('button', { name: 'Today' })).toBeEnabled();
     });
 
@@ -203,7 +203,7 @@ describe('App', () => {
       window.dispatchEvent(new Event('online'));
 
       await vi.waitFor(() => expect(screen.queryByText(/^Offline/)).not.toBeInTheDocument());
-      expect(await screen.findByRole('button', { name: 'Meals' })).toBeEnabled();
+      expect(await screen.findByRole('button', { name: 'Food' })).toBeEnabled();
     });
 
     it('PWA-5: signed in, the Today reads are kept on this phone', async () => {

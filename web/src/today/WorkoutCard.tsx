@@ -11,20 +11,16 @@ import { weightIncrease } from './todayView';
 interface WorkoutCardProps {
   today: Today;
   onStart: (day: PlanDay) => void;
-  onLogOwn: () => void;
   onEdit: (workout: Workout, day: PlanDay) => void;
 }
 
 /** UI-1, ORG-4a: the workout or cardio still to do today (GYM-02). Afterwards WorkoutLine takes its place. */
-export function WorkoutCard({ today, onStart, onLogOwn, onEdit }: WorkoutCardProps) {
+export function WorkoutCard({ today, onStart, onEdit }: WorkoutCardProps) {
   const { t } = useTranslation();
   return (
     <section aria-label={t('gym.today.trainingDay')} className="flex flex-col gap-4 rounded-card bg-ink p-5 text-bg">
       <PlannedDay today={today} onStart={onStart} />
       <LoggedWorkouts day={today.day} onEdit={onEdit} />
-      <button type="button" onClick={onLogOwn} className="min-h-12 self-start rounded-pill border border-bg/40 px-4 text-sm font-semibold hover:bg-bg/10">
-        {t('gym.logOwn')}
-      </button>
     </section>
   );
 }

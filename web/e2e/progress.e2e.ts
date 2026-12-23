@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { onboardBeginner, uniqueEmail } from './journey';
+import { onboardBeginner, openDayForm, openProfile, uniqueEmail } from './journey';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const WEIGH_IN_DAYS = 4;
@@ -26,16 +26,10 @@ async function openProgress(page: Page) {
   await expect(page.getByRole('heading', { name: 'Progress', level: 1 })).toBeVisible();
 }
 
-async function logDay(page: Page, date: string, values: { weightKg?: string; waistCm?: string }) {
-  await page.getByRole('button', { name: 'Log', exact: true }).click();
-  const form = page.getByRole('form', { name: 'Log a day' });
+async function logDay(page: Page, date: string, weightKg: string) {
+  const form = await openDayForm(page);
   await form.getByLabel('Date').selectOption(date);
-  if (values.weightKg) {
-    await form.getByLabel('Weight').fill(values.weightKg);
-  }
-  if (values.waistCm) {
-    await form.getByLabel('Waist').fill(values.waistCm);
-  }
+  await form.getByLabel('Weight').fill(weightKg);
   await form.getByRole('button', { name: 'Save' }).click();
   await expect(form).toBeHidden();
 }
@@ -45,7 +39,7 @@ async function logThreeWeeks(page: Page, weeklyWeightsKg: string[]) {
   const mondays = lastThreeFinishedMondays();
   for (const [week, monday] of mondays.entries()) {
     for (let day = 0; day < WEIGH_IN_DAYS; day++) {
-      await logDay(page, addDays(monday, day), { weightKg: weeklyWeightsKg[week] ?? '' });
+      await logDay(page, addDays(monday, day), weeklyWeightsKg[week] ?? '');
     }
   }
 }
@@ -64,25 +58,26 @@ test('E2E-6: backdated weights that barely move give the chart, the tiles and th
 
 test('E2E-7: weights falling more than 1% a week give +100 kcal, which Today shows once accepted', async ({ page }) => {
   await onboardBeginner(page, uniqueEmail('progress-fast'));
-  await openProgress(page);
-
   await logThreeWeeks(page, ['97', '95.9', '94.8']);
+  await page.getByRole('button', { name: 'Your weekly check-in is waiting for an answer' }).click();
+  await expect(page.getByRole('heading', { name: 'Progress', level: 1 })).toBeVisible();
   await expect(page.getByText('Eat 100 kcal more: 2,310 kcal a day.').first()).toBeVisible();
   await page.getByRole('button', { name: 'Accept' }).click();
   await expect(page.getByText('New target saved: 2,310 kcal a day.')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Profile', exact: true }).click();
+  await openProfile(page);
   await expect(page.getByRole('heading', { name: 'My targets' })).toBeVisible();
   await expect(page.getByText(/2,310/).first()).toBeVisible();
 });
 
 test('E2E-8: logging a waist puts the waist reminder away', async ({ page }) => {
   await onboardBeginner(page, uniqueEmail('progress-waist'));
-  await openProgress(page);
-  const reminder = page.getByRole('region', { name: 'Measure your waist this week' });
-  await expect(reminder).toBeVisible();
+  const reminder = page.getByRole('region', { name: 'Measure your waist' });
 
-  await logDay(page, todayInBelgrade(), { waistCm: '100' });
+  await reminder.getByRole('button', { name: 'Log waist' }).click();
+  const form = page.getByRole('dialog', { name: 'Waist' });
+  await form.getByRole('textbox', { name: 'Waist' }).fill('100');
+  await form.getByRole('button', { name: 'Save' }).click();
 
   await expect(reminder).toBeHidden();
 });

@@ -1,21 +1,16 @@
 import { useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ChartDay, DayLog, DayLogRequest } from '../api/progressTypes';
-import { useBack } from '../navigation/useBack';
 import { Button } from '../ui/Button';
-import { NumberField } from '../ui/fields';
-import { formatDate, parseDecimal, toInputText } from '../ui/numbers';
+import { FormProblem, NumberField } from '../ui/fields';
+import { formatDate } from '../ui/numbers';
+import { entryOf, requestOf, type DayLogEntry } from './dayLogEntry';
 import { errorsFrom, type LogErrors as Errors } from './logErrors';
 import { daysBack } from './progressText';
 import { SleepQualityField } from './SleepQualityField';
 
 /** PROG-01b. */
 const DAYS_BACK = 30;
-/** SLP-01a: 7.25 has two decimals. */
-const QUARTER_HOUR_DIGITS = 2;
-type Texts = Record<'weightKg' | 'waistCm' | 'steps' | 'sleepHours', string>;
-/** What the form holds: the typed texts and the chosen sleep quality. */
-type Entry = Texts & { sleepQuality?: number };
 
 interface LogFormProps {
   today: string;
@@ -33,20 +28,18 @@ export function LogForm({ today, days, latestWeightKg, save, remove, onDone, onC
   const { t, i18n } = useTranslation();
   const dateId = useId();
   const [date, setDate] = useState(today);
-  const [entry, setEntry] = useState<Entry>(() => entryFor(today, days, latestWeightKg, i18n.language));
+  const [entry, setEntry] = useState<DayLogEntry>(() => startOf(today, days, latestWeightKg, i18n.language));
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
   const existing = days.some((day) => day.date === date);
 
-  useBack(onCancel);
-
   function chooseDate(next: string) {
     setDate(next);
-    setEntry(entryFor(next, days, latestWeightKg, i18n.language));
+    setEntry(startOf(next, days, latestWeightKg, i18n.language));
     setErrors({});
   }
 
-  function change(values: Partial<Entry>) {
+  function change(values: Partial<DayLogEntry>) {
     setEntry({ ...entry, ...values });
   }
 
@@ -73,8 +66,7 @@ export function LogForm({ today, days, latestWeightKg, save, remove, onDone, onC
   }
 
   return (
-    <form onSubmit={submit} aria-label={t('progress.form.title')} className="flex flex-col gap-3 rounded-card border border-line p-4">
-      <h2 className="font-display text-xl font-bold">{t('progress.form.title')}</h2>
+    <form onSubmit={submit} aria-label={t('progress.form.title')} className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-3 rounded-card bg-surface px-5 py-4">
         <label htmlFor={dateId} className="text-[15px] font-semibold">
           {t('progress.form.date')}
@@ -113,11 +105,7 @@ export function LogForm({ today, days, latestWeightKg, save, remove, onDone, onC
       <div className="rounded-card bg-surface px-5 py-4">
         <SleepQualityField value={entry.sleepQuality} onChange={(sleepQuality) => change({ sleepQuality })} error={errors.sleepQuality} />
       </div>
-      {errors.form && (
-        <p role="alert" className="text-sm font-medium text-link">
-          {errors.form}
-        </p>
-      )}
+      <FormProblem message={errors.form} />
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={busy}>
           {t('common.save')}
@@ -136,27 +124,7 @@ export function LogForm({ today, days, latestWeightKg, save, remove, onDone, onC
 }
 
 /** A logged day starts with its values; a new day starts with the latest weight (UI-2). */
-function entryFor(date: string, days: ChartDay[], latestWeightKg: number | undefined, language: string): Entry {
+function startOf(date: string, days: ChartDay[], latestWeightKg: number | undefined, language: string): DayLogEntry {
   const day = days.find((logged) => logged.date === date);
-  return {
-    weightKg: toInputText(day ? day.weightKg : latestWeightKg, language),
-    waistCm: toInputText(day?.waistCm, language),
-    steps: day?.steps === undefined ? '' : String(day.steps),
-    sleepHours: toInputText(day?.sleepHours, language, QUARTER_HOUR_DIGITS),
-    sleepQuality: day?.sleepQuality,
-  };
-}
-
-function requestOf(entry: Entry): DayLogRequest {
-  const request: DayLogRequest = {};
-  const weightKg = parseDecimal(entry.weightKg);
-  const waistCm = parseDecimal(entry.waistCm);
-  const steps = parseDecimal(entry.steps);
-  const sleepHours = parseDecimal(entry.sleepHours);
-  if (weightKg !== undefined) request.weightKg = weightKg;
-  if (waistCm !== undefined) request.waistCm = waistCm;
-  if (steps !== undefined) request.steps = Math.round(steps);
-  if (sleepHours !== undefined) request.sleepHours = sleepHours;
-  if (entry.sleepQuality !== undefined) request.sleepQuality = entry.sleepQuality;
-  return request;
+  return entryOf(day ?? { date, weightKg: latestWeightKg }, language);
 }

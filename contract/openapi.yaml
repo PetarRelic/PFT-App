@@ -357,22 +357,37 @@ paths:
     put:
       operationId: saveTraining
       summary: Step 3, training days, session length, experience and equipment (PRF-03)
+      description: >
+        With trainingDays, the answers and the weekdays are saved together or not at all (ORG-12b). That needs a
+        finished questionnaire. Without trainingDays only the answers are saved.
       tags: [profile]
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/TrainingChoice"
+              $ref: "#/components/schemas/TrainingRequest"
       responses:
         "200":
           $ref: "#/components/responses/SavedAnswers"
+        "400":
+          description: trainingDays does not have exactly daysPerWeek different days. Nothing is saved.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "409":
           $ref: "#/components/responses/StepMissing"
         "422":
-          $ref: "#/components/responses/RuleViolation"
+          description: >
+            An answer breaks a rule, or the weekdays break SPL-3 (code SCHEDULE_CONFLICT, with the clashing days as in
+            moveTrainingDays). Nothing is saved.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
   /api/profile/food:
     put:
       operationId: saveFood
@@ -1881,6 +1896,17 @@ components:
           items:
             type: string
             enum: [BARBELL, DUMBBELLS, BENCH, CABLE_MACHINE, WEIGHT_MACHINES, PULL_UP_BAR]
+    TrainingRequest:
+      allOf:
+        - $ref: "#/components/schemas/TrainingChoice"
+        - type: object
+          properties:
+            trainingDays:
+              description: ORG-12b. The weekdays, as many as daysPerWeek.
+              type: array
+              uniqueItems: true
+              items:
+                $ref: "#/components/schemas/Weekday"
     FoodChoice:
       type: object
       required: [dietType, allergies, dislikedGroups, mealsPerDay, carbStyle]

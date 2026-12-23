@@ -16,7 +16,7 @@ const complete = answers({
 
 async function renderProfile(api = fakeApi({ getProfile: vi.fn(async () => complete) })) {
   const onLogOut = vi.fn();
-  await renderWithI18n(<ProfileScreen api={api} email="petar@mail.com" disclaimerVersion={1} onLogOut={onLogOut} onDeleted={vi.fn()} />);
+  await renderWithI18n(<ProfileScreen api={api} email="petar@mail.com" disclaimerVersion={1} onClose={vi.fn()} onLogOut={onLogOut} onDeleted={vi.fn()} />);
   return { onLogOut };
 }
 
@@ -59,7 +59,6 @@ describe('ProfileScreen', () => {
       ['Goal and pace', '85 kg', 'Goal weight'],
       ['Body data', '95 kg', 'Current weight'],
       ['Food I eat', 'Low carb', 'Low carb'],
-      ['Training', '4 days a week', 'Session length'],
       ['Health', '', 'I have kidney disease'],
       ['Language', 'English', 'Srpski'],
       ['Appearance', 'Same as phone', 'Dark'],
@@ -84,14 +83,13 @@ describe('ProfileScreen', () => {
       expect(await screen.findByText('Last sync: never')).toBeInTheDocument();
     });
 
-    it('ORG-5b: the training page holds the gym plan switch and the rest timer settings', async () => {
-      await renderProfile();
+  });
 
-      await openPage(/^Training/);
+  it('ORG-8b: has no training settings, they are on Training', async () => {
+    await renderProfile();
 
-      expect(await screen.findByRole('switch', { name: "Follow the app's gym plan" })).toBeInTheDocument();
-      expect(screen.getByRole('switch', { name: 'Sound at end of rest' })).toBeInTheDocument();
-    });
+    await screen.findByRole('heading', { name: 'My targets' });
+    expect(screen.queryByRole('button', { name: /^Training/ })).not.toBeInTheDocument();
   });
 
   it('ORG-5e, ACC-03b: deletes the account only from its own page, with the typed email', async () => {
@@ -149,7 +147,7 @@ describe('ProfileScreen', () => {
     const offer = { kind: 'prompt', install } as const;
     await renderWithI18n(
       <PwaProvider install={{ current: () => offer, subscribe: () => () => undefined }} updates={NO_UPDATES}>
-        <ProfileScreen api={fakeApi({ getProfile: vi.fn(async () => complete) })} email="petar@mail.com" disclaimerVersion={1} onLogOut={vi.fn()} onDeleted={vi.fn()} />
+        <ProfileScreen api={fakeApi({ getProfile: vi.fn(async () => complete) })} email="petar@mail.com" disclaimerVersion={1} onClose={vi.fn()} onLogOut={vi.fn()} onDeleted={vi.fn()} />
       </PwaProvider>,
     );
 

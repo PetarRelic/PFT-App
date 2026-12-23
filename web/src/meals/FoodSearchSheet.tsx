@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Food, HouseholdUnit } from '../api/mealTypes';
 import { Button } from '../ui/Button';
-import { NumberField } from '../ui/fields';
+import { FormProblem, NumberField } from '../ui/fields';
 import { formatNumber, parseDecimal, toInputText } from '../ui/numbers';
 import { FoodPicker } from './FoodPicker';
 import { MacroLine } from './MacroLine';
@@ -16,10 +16,13 @@ interface FoodSearchSheetProps {
   onClose: () => void;
   /** UI-14: the food just scanned, chosen with one serving or 100 g. */
   initialFood?: Food;
+  /** ORG-7d: from the Log button the meal is chosen here; on Food it is the one in the tabs. */
+  meal?: ReactNode;
+  problem?: string;
 }
 
 /** FOOD-6, MEAL-03b, ORG-3b: find a single food, or take the one just scanned (UI-14), and log it in grams or household units. */
-export function FoodSearchSheet({ search, canEat, onAdd, onClose, initialFood }: FoodSearchSheetProps) {
+export function FoodSearchSheet({ search, canEat, onAdd, onClose, initialFood, meal, problem }: FoodSearchSheetProps) {
   const { t, i18n } = useTranslation();
   const [food, setFood] = useState<Food | undefined>(initialFood);
   const [gramsText, setGramsText] = useState(() => (initialFood ? startingGrams(initialFood, i18n.language) : ''));
@@ -44,7 +47,9 @@ export function FoodSearchSheet({ search, canEat, onAdd, onClose, initialFood }:
           </div>
           <NumberField label={t('meals.search.grams')} unit={t('common.g')} value={gramsText} onChange={setGramsText} error={gramsText && !valid ? t('meals.search.gramsRange') : undefined} />
           {food.unit && <UnitButtons unit={food.unit} onPick={(grams) => setGramsText(toInputText(grams, i18n.language))} />}
+          {meal}
           {valid && <MacroLine nutrients={forGrams(food, grams)} />}
+          <FormProblem message={problem} />
           <Button disabled={!valid} onClick={() => grams !== undefined && onAdd(food, grams, false)}>
             {t('meals.sheet.add')}
           </Button>

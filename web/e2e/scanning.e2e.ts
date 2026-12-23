@@ -53,7 +53,7 @@ async function openScan(page: Page) {
 test('E2E-22: a barcode nobody knows, then the label read on the phone, saved, logged, and found again by the next scan', async ({ page }) => {
   test.setTimeout(180_000);
   await onboardBeginner(page, uniqueEmail('scanning'));
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Meals', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Food', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Calories left' })).toBeVisible();
   const before = await kcalLeft(page);
 

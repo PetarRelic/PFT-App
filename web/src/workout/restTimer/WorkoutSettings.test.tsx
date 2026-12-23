@@ -4,7 +4,7 @@ import { renderWithI18n } from '../../test/renderWithI18n';
 import { restStore } from './restStore';
 import { WorkoutSettings } from './WorkoutSettings';
 
-describe('TMR-9: Profile, Training: the workout settings on this phone', () => {
+describe('TMR-9, ORG-8b: Training settings: the workout settings on this phone', () => {
   beforeEach(() => localStorage.clear());
 
   it('TMR-3, TMR-5: sound and keep screen on start on and can be turned off', async () => {

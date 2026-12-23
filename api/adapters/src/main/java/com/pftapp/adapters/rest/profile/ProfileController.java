@@ -3,6 +3,7 @@ package com.pftapp.adapters.rest.profile;
 import com.pftapp.adapters.rest.CurrentUser;
 import com.pftapp.application.account.GetAccount;
 import com.pftapp.application.account.UserId;
+import com.pftapp.application.gym.SaveTraining;
 import com.pftapp.application.onboarding.CompleteOnboarding;
 import com.pftapp.application.onboarding.SaveAnswers;
 import com.pftapp.application.onboarding.ShowTargets;
@@ -20,13 +21,15 @@ import org.springframework.web.bind.annotation.RestController;
 public class ProfileController {
 
     private final SaveAnswers saveAnswers;
+    private final SaveTraining saveTraining;
     private final ShowTargets showTargets;
     private final CompleteOnboarding completeOnboarding;
     private final GetAccount getAccount;
 
-    public ProfileController(SaveAnswers saveAnswers, ShowTargets showTargets, CompleteOnboarding completeOnboarding,
-                             GetAccount getAccount) {
+    public ProfileController(SaveAnswers saveAnswers, SaveTraining saveTraining, ShowTargets showTargets,
+                             CompleteOnboarding completeOnboarding, GetAccount getAccount) {
         this.saveAnswers = saveAnswers;
+        this.saveTraining = saveTraining;
         this.showTargets = showTargets;
         this.completeOnboarding = completeOnboarding;
         this.getAccount = getAccount;
@@ -51,9 +54,9 @@ public class ProfileController {
     }
 
     @PutMapping("/api/profile/training")
-    ProfileAnswersResponse saveTraining(@AuthenticationPrincipal Jwt accessToken, @RequestBody TrainingDto training) {
+    ProfileAnswersResponse saveTraining(@AuthenticationPrincipal Jwt accessToken, @RequestBody TrainingRequest request) {
         UserId user = CurrentUser.of(accessToken);
-        return respond(user, saveAnswers.saveTraining(user, training.toDomain()));
+        return respond(user, saveTraining.save(user, request.training(), request.weekdays()));
     }
 
     @PutMapping("/api/profile/food")

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { expectNoViolations } from './accessibility';
 import { expectTapTargets } from './tapTargets';
-import { answerBody, answerGoal, answerTraining, moveDaysSoTodayIsTraining, next, onboardBeginner, setTimeToday, signUp, uniqueEmail, createPlanAndSeeToday, deleteTodaysLog } from './journey';
+import { answerBody, answerGoal, answerTraining, moveDaysSoTodayIsTraining, next, onboardBeginner, openDayForm, openLog, openProfile, setTimeToday, signUp, uniqueEmail, createPlanAndSeeToday, deleteTodaysLog } from './journey';
 
 const THEMES = ['light', 'dark'] as const;
 const MAX_TABS = 80;
@@ -22,7 +22,6 @@ const PROFILE_PAGES = [
   'Body data',
   'Food I eat',
   'Health',
-  'Training',
   'Language',
   'Appearance',
   'Step sync',
@@ -63,7 +62,12 @@ for (const theme of THEMES) {
     await checkScreen(page, 'onboarding summary');
     await createPlanAndSeeToday(page);
     await moveDaysSoTodayIsTraining(page);
-    await checkScreen(page, 'Plan');
+    await checkScreen(page, 'Training');
+    await page.getByRole('list', { name: /^Week/ }).getByRole('button', { name: /Exercises: \d/ }).first().click();
+    await checkScreen(page, 'Training with a day open');
+    await page.getByRole('button', { name: 'Training settings' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Training settings' })).toBeVisible();
+    await checkScreen(page, 'Training settings');
 
     await setTimeToday(page, '18:00');
     await openTab(page, 'Today');
@@ -92,7 +96,7 @@ for (const theme of THEMES) {
     await page.getByRole('button', { name: 'Back', exact: true }).click();
     await page.getByRole('dialog', { name: 'Leave this workout?' }).getByRole('button', { name: 'Discard' }).click();
 
-    await openTab(page, 'Meals');
+    await openTab(page, 'Food');
     await checkScreen(page, 'Meals');
     await page.getByRole('button', { name: 'Search' }).click();
     await expect(page.getByRole('dialog', { name: 'Log a food' })).toBeVisible();
@@ -101,13 +105,29 @@ for (const theme of THEMES) {
     await page.getByRole('tab', { name: 'Dinner' }).click();
     await expect(page.getByRole('list', { name: 'Dinners' })).toBeVisible();
     await checkScreen(page, 'Meals, dinner');
+    await page.getByRole('button', { name: 'Saved', exact: true }).click();
+    for (const name of ['My foods', 'My meals', 'Day templates']) {
+      await page.getByRole('tab', { name }).click();
+      await checkScreen(page, `Saved, ${name}`);
+    }
 
     await openTab(page, 'Progress');
     await checkScreen(page, 'Progress');
     await page.getByRole('button', { name: 'Log', exact: true }).click();
-    await checkScreen(page, 'Progress with the log form');
-    await page.getByRole('button', { name: 'Cancel' }).click();
-    await openTab(page, 'Profile');
+    await expect(page.getByRole('dialog', { name: 'What do you want to log?' })).toBeVisible();
+    await checkScreen(page, 'Log');
+    await page.keyboard.press('Escape');
+    for (const row of ['Sleep and weight', 'Waist', 'Steps'] as const) {
+      await openLog(page, row);
+      await expect(page.getByRole('button', { name: 'Another day' })).toBeVisible();
+      await checkScreen(page, `Log, ${row}`);
+      await page.keyboard.press('Escape');
+    }
+    const dayForm = await openDayForm(page);
+    await expect(dayForm).toBeVisible();
+    await checkScreen(page, 'Log, another day');
+    await page.keyboard.press('Escape');
+    await openProfile(page);
     await expect(page.getByRole('heading', { name: 'My targets' })).toBeVisible();
     await checkScreen(page, 'Profile');
     for (const name of PROFILE_PAGES) {

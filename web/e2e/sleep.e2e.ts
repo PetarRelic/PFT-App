@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { expectNoViolations } from './accessibility';
-import { deleteTodaysLog, onboardBeginner, openTab, setTimeToday, uniqueEmail } from './journey';
+import { deleteTodaysLog, onboardBeginner, openDayForm, openTab, setTimeToday, uniqueEmail } from './journey';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -19,8 +19,7 @@ function lastFinishedMonday(): string {
 }
 
 async function logSleep(page: Page, date: string, hours: string, quality: string) {
-  await page.getByRole('button', { name: 'Log', exact: true }).click();
-  const form = page.getByRole('form', { name: 'Log a day' });
+  const form = await openDayForm(page);
   await form.getByLabel('Date').selectOption(date);
   await form.getByLabel('Weight').fill('');
   await form.getByLabel('Hours slept').fill(hours);
@@ -46,8 +45,7 @@ test('E2E-25, ORG-1b: last night and the weight are logged on Today with one Sav
   await expect(card).toBeHidden();
 
   await openTab(page, 'Progress');
-  await page.getByRole('button', { name: 'Log', exact: true }).click();
-  const form = page.getByRole('form', { name: 'Log a day' });
+  const form = await openDayForm(page);
   await expect(form.getByLabel('Weight')).toHaveValue('94.6');
   await expect(form.getByLabel('Hours slept')).toHaveValue('7.25');
   await expect(form.getByRole('button', { name: '4, good' })).toHaveAttribute('aria-pressed', 'true');

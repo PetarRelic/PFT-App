@@ -8,6 +8,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.net.http.HttpResponse;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -166,6 +167,50 @@ class GymApiTest extends ApiTest {
         assertThat(response.statusCode()).isEqualTo(200);
         assertEquals("[\"MONDAY\",\"WEDNESDAY\",\"FRIDAY\",\"SATURDAY\"]",
                 new JSONObject(response.body()).getJSONArray("trainingDays").toString(), true);
+    }
+
+    @Test
+    @DisplayName("ORG-12b: the number of training days and the weekdays are saved together")
+    void trainingWithWeekdays() throws JSONException {
+        HttpResponse<String> response = api.put("/api/profile/training", trainingRequest(3, "TUESDAY", "THURSDAY", "SATURDAY"));
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(savedDaysPerWeek()).isEqualTo(3);
+        assertEquals("[\"TUESDAY\",\"THURSDAY\",\"SATURDAY\"]", plannedDays().toString(), true);
+    }
+
+    @Test
+    @DisplayName("ORG-12b: refuses a clash without changing the number of days")
+    void trainingWithClashingWeekdays() throws JSONException {
+        HttpResponse<String> response = api.put("/api/profile/training", trainingRequest(3, "MONDAY", "TUESDAY", "WEDNESDAY"));
+
+        assertThat(response.statusCode()).isEqualTo(422);
+        assertThat(new JSONObject(response.body()).getString("code")).isEqualTo("SCHEDULE_CONFLICT");
+        assertThat(savedDaysPerWeek()).isEqualTo(4);
+        assertEquals("[\"MONDAY\",\"TUESDAY\",\"THURSDAY\",\"FRIDAY\"]", plannedDays().toString(), true);
+    }
+
+    @Test
+    @DisplayName("ORG-12b: weekdays that do not match the number of days save nothing")
+    void trainingWithTooFewWeekdays() throws JSONException {
+        HttpResponse<String> response = api.put("/api/profile/training", trainingRequest(3, "MONDAY", "WEDNESDAY"));
+
+        assertThat(response.statusCode()).isEqualTo(400);
+        assertThat(savedDaysPerWeek()).isEqualTo(4);
+    }
+
+    private static String trainingRequest(int daysPerWeek, String... weekdays) {
+        return """
+                {"daysPerWeek":%d,"sessionMinutes":60,"experience":"BEGINNER","equipment":["BARBELL"],"trainingDays":%s}"""
+                .formatted(daysPerWeek, new JSONArray(List.of(weekdays)));
+    }
+
+    private int savedDaysPerWeek() throws JSONException {
+        return new JSONObject(api.get("/api/profile").body()).getJSONObject("training").getInt("daysPerWeek");
+    }
+
+    private JSONArray plannedDays() throws JSONException {
+        return new JSONObject(api.get("/api/plan/week").body()).getJSONArray("trainingDays");
     }
 
     @Test
