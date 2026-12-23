@@ -1,0 +1,8 @@
+Fix Back and Saved timing in redesign step 2
+
+- Back pressed right after opening a page closes only that page, not the tab
+  under it too (ORG-6a).
+- "Saved" from the Log button is not shown on pages without that button, so it
+  can't be taken for their own Save (ORG-7e).
+- E2E-31 waits for the training save and for the browser history, as a person
+  does. It failed in CI on both.

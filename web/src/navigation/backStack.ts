@@ -47,17 +47,22 @@ export function createBackStack(browser: Window): BackStack {
     }
   }
 
-  function onPopState(event: PopStateEvent) {
-    const reached = depthOf(event.state);
-    const wentBack = !travelling && reached < depth;
-    travelling = false;
-    depth = reached;
-    if (wentBack) {
+  /** Counts from the thing opened last, as a quick Back can come before the history has an entry for it. */
+  function closeLast(count: number) {
+    if (count > 0) {
       layers
-        .slice(reached)
+        .slice(-count)
         .reverse()
         .forEach((layer) => layer.onBack());
     }
+  }
+
+  function onPopState(event: PopStateEvent) {
+    const reached = depthOf(event.state);
+    const stepsBack = travelling ? 0 : depth - reached;
+    travelling = false;
+    depth = reached;
+    closeLast(Math.min(stepsBack, layers.length - reached));
     settleSoon();
   }
 

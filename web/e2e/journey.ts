@@ -115,7 +115,7 @@ export async function moveDaysSoTodayIsTraining(page: Page) {
     await setPressed(page.getByRole('group', { name: 'Which days' }).getByRole('button', { name: day }), wanted.includes(day));
   }
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Saved. Your new daily target is' })).toBeVisible();
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page.getByRole('list', { name: /^Week/ })).toBeVisible();
 }
@@ -150,6 +150,17 @@ export async function setTimeToday(page: Page, utcTime: '07:00' | '12:00' | '18:
 
 export async function openTab(page: Page, name: string) {
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name, exact: true }).click();
+}
+
+/** ORG-6a: the browser's history catches up a moment after a tab, a page on it or a sheet opens or closes. */
+export async function expectOpenPages(page: Page, count: number) {
+  await expect.poll(() => page.evaluate('history.state?.pftBack ?? 0')).toBe(count);
+}
+
+/** Goes Back as a person does: after the screen and the history have settled. */
+export async function goBackFrom(page: Page, openPages: number) {
+  await expectOpenPages(page, openPages);
+  await page.goBack();
 }
 
 /** ORG-7a: opens Profile from the icon at the top of the tab. */

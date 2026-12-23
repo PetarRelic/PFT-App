@@ -146,7 +146,7 @@ export function Home({ api, email, disclaimerVersion, workoutStore, onLogOut, on
           />
         </Suspense>
       )}
-      <LogButton shown={logButtonShown && !scanning} saved={saved} onClick={() => setLogStep('menu')} />
+      <LogButton shown={logButtonShown && !scanning} justSaved={saved} onClick={() => setLogStep('menu')} />
       <TabBar current={tab} onChange={openTab} onlyToday={offline !== undefined} />
     </TabPageContext>
   );

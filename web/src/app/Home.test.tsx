@@ -86,6 +86,20 @@ describe('Home', () => {
     await waitFor(() => expect(vi.mocked(api.getProgress).mock.calls.length).toBeGreaterThan(loads));
   });
 
+  it('ORG-7e: Saved from the Log button is not shown on a page with its own Save', async () => {
+    setUp();
+    await openTab('Training');
+    await openLog(/^Waist/);
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Waist' }), '90');
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save' }));
+    await screen.findByText('Saved');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Training settings' }));
+
+    await screenTitle('Training settings');
+    expect(screen.queryByText('Saved')).not.toBeInTheDocument();
+  });
+
   it('ORG-7g: the Log button allows only My own workout offline', async () => {
     setUp(fakeApi(), memoryStore(), { date: '2026-12-01', savedAt: '2026-12-01T07:00:00Z' });
     await userEvent.click(await screen.findByRole('button', { name: 'Log' }));

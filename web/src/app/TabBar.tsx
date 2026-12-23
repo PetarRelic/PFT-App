@@ -44,12 +44,12 @@ export function TabBar({ current, onChange, onlyToday }: TabBarProps) {
 }
 
 /** ORG-7b: floats just above the tabs, at the right edge of the page. "Saved" shows beside it after something was logged. */
-export function LogButton({ shown, saved, onClick }: { shown: boolean; saved: boolean; onClick: () => void }) {
+export function LogButton({ shown, justSaved, onClick }: { shown: boolean; justSaved: boolean; onClick: () => void }) {
   const { t } = useTranslation();
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-[calc(max(env(safe-area-inset-bottom),8px)+77px)] z-10 mx-auto flex max-w-xl items-center justify-end gap-3 px-5">
       <p role="status" className="rounded-pill bg-ink px-4 py-2 text-sm font-semibold text-bg empty:hidden">
-        {saved ? t('log.saved') : ''}
+        {shown && justSaved ? t('log.saved') : ''}
       </p>
       {shown && (
         <button

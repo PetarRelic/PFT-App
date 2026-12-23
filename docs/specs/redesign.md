@@ -200,7 +200,7 @@ Built 23 Dec 2026. What the build made clear:
 
 Built 23 Dec 2026, right after step 1. What the build made clear:
 
-- After saving from the Log button, “Saved” shows beside the button for 4 seconds, because the sheet is already closed (ORG-7e).
+- After saving from the Log button, “Saved” shows beside the button for 4 seconds, because the sheet is already closed. It hides on pages without the button, such as Training settings, which have their own Save (ORG-7e).
 - The short forms change values but don’t remove them. To remove one, tap **Another day**; the form says so (ORG-7e).
 - A food described from the Log button also goes to today’s first empty meal, unless the text names the meal (ORG-7d).
 - The Log button is also hidden while a scan is open, and Profile can’t be opened offline (ORG-7b, ORG-7g).
@@ -208,3 +208,4 @@ Built 23 Dec 2026, right after step 1. What the build made clear:
 - With the gym plan off, the week shows only logged workouts, without **Change training days** (ORG-8a).
 - The API takes the weekdays as an optional `trainingDays` when training is saved. An app version without them works as before (ORG-12b).
 - Food logging loads after the start, so the first load stays as small as in step 1.
+- Back right after opening a page closes only that page, even before the browser's history has caught up (ORG-6a).

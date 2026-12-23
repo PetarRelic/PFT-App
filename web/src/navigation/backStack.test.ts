@@ -12,6 +12,12 @@ function open(stack: ReturnType<typeof createBackStack>, name: string, closed: s
   return close;
 }
 
+/** The browser is back at the entry of Today, at once. history.back() is too slow to come before the stack settles. */
+function arriveAtTheFirstEntry() {
+  window.history.replaceState(null, '');
+  window.dispatchEvent(new PopStateEvent('popstate', { state: null }));
+}
+
 describe('ORG-6: Back goes one step back', () => {
   let stack: ReturnType<typeof createBackStack>;
 
@@ -63,6 +69,20 @@ describe('ORG-6: Back goes one step back', () => {
     window.history.back();
 
     await vi.waitFor(() => expect(closed).toEqual(['scan']));
+  });
+
+  it('ORG-6a: a quick Back, before the history has the last opened thing, still closes only that one', async () => {
+    const closed: string[] = [];
+    open(stack, 'tab', closed);
+    await settled(1);
+
+    open(stack, 'sub-page', closed);
+    arriveAtTheFirstEntry();
+
+    await vi.waitFor(() => expect(closed).toEqual(['sub-page']));
+    await settled(1);
+    window.history.back();
+    await vi.waitFor(() => expect(closed).toEqual(['sub-page', 'tab']));
   });
 
   it('ORG-6b: a screen that stays open after Back, to ask first, can be left with Back again', async () => {

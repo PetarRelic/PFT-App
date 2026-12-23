@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { expectNoViolations } from './accessibility';
-import { deleteTodaysLog, moveDaysSoTodayIsTraining, onboardBeginner, openLog, openProfile, openTab, setTimeToday, uniqueEmail } from './journey';
+import { deleteTodaysLog, expectOpenPages, goBackFrom, moveDaysSoTodayIsTraining, onboardBeginner, openLog, openProfile, openTab, setTimeToday, uniqueEmail } from './journey';
 import { allowAiFoodLogging } from './support/entitlements';
 
 const dinners = (page: Page) => page.getByRole('list', { name: 'Dinners' });
@@ -37,7 +37,7 @@ test('E2E-30: a day with the tidied-up app, from the morning card to dinner, Des
     await page.getByRole('button', { name: 'See all dinners' }).click();
     await expect(dinners(page)).toBeVisible();
     expect(await dinners(page).getByRole('heading').allInnerTexts()).toEqual(onToday);
-    await page.goBack();
+    await goBackFrom(page, 1);
     await expect(title(page, 'Today')).toBeVisible();
     await dinners(page).getByRole('button', { name: /^Add .* to dinner$/ }).first().click();
     await expect(page.getByText('Dinner · planned')).toBeVisible();
@@ -50,7 +50,7 @@ test('E2E-30: a day with the tidied-up app, from the morning card to dinner, Des
     await page.getByRole('textbox', { name: 'Describe your meal' }).fill('2 jaja i parče hleba');
     await page.getByRole('button', { name: 'Calculate' }).click();
     await expect(page.getByRole('dialog', { name: 'Check your meal' })).toBeVisible();
-    await page.goBack();
+    await goBackFrom(page, 2);
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(title(page, 'Food')).toBeVisible();
   });
@@ -65,9 +65,9 @@ test('E2E-30: a day with the tidied-up app, from the morning card to dinner, Des
   });
 
   await test.step('ORG-6: Back from the page to Profile, then to Today, also after a reload', async () => {
-    await page.goBack();
+    await goBackFrom(page, 2);
     await expect(page.getByRole('button', { name: 'Appearance Dark' })).toBeVisible();
-    await page.goBack();
+    await goBackFrom(page, 1);
     await expect(title(page, 'Today')).toBeVisible();
     await openTab(page, 'Progress');
     await expect(title(page, 'Progress')).toBeVisible();
@@ -75,7 +75,7 @@ test('E2E-30: a day with the tidied-up app, from the morning card to dinner, Des
     await expect(title(page, 'Today')).toBeVisible();
     await openTab(page, 'Food');
     await expect(title(page, 'Food')).toBeVisible();
-    await page.goBack();
+    await goBackFrom(page, 1);
     await expect(title(page, 'Today')).toBeVisible();
   });
 });
@@ -123,9 +123,10 @@ test('E2E-31: waist and food from the Log button, the training days, Saved, and 
 
   await test.step('ORG-10a: Saved has my foods, my meals and the day templates', async () => {
     await openTab(page, 'Food');
+    await expectOpenPages(page, 1);
     await page.getByRole('button', { name: 'Saved', exact: true }).click();
     await expect(page.getByRole('tab')).toHaveText(['My foods', 'My meals', 'Day templates']);
-    await page.goBack();
+    await goBackFrom(page, 2);
     await expect(title(page, 'Food')).toBeVisible();
   });
 
